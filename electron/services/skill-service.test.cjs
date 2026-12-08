@@ -188,3 +188,124 @@ test('agent-provided skills remain usable when bundled resolution is unavailable
   assert.equal(result.skills[0].trustStatus, 'trusted');
   fs.rmSync(bundledRoot, { recursive: true, force: true });
 });
+
+test('bundled task-management instructions fit beside Goals and Loops', () => {
+  const skillIds = ['omvra-mcp-task-management', 'omvra-goals-loops'];
+  const userDataPath = fs.mkdtempSync(path.join(os.tmpdir(), 'omvra-dispatch-test-'));
+  try {
+    for (const requested of [skillIds.slice(0, 1), skillIds]) {
+      const result = resolveInstructionSkills(`Skills: ${requested.join(', ')}`, { skillsRoot, userDataPath });
+      assert.deepEqual([...result.requestedSkillIds].sort(), [...requested].sort());
+      assert.deepEqual(result.deferred, []);
+      assert.deepEqual(result.skills.map(skill => skill.skillId).sort(), [...requested].sort());
+      assert.ok(result.skills.every(skill => skill.authority === 'omvra-managed' && skill.content));
+    }
+  } finally {
+    fs.rmSync(userDataPath, { recursive: true, force: true });
+  }
+});
+
+test('task-management reference is retrievable by its documented MCP skill ID', () => {
+  const options = { skillsRoot, userDataPath: fs.mkdtempSync(path.join(os.tmpdir(), 'omvra-reference-test-')) };
+  try {
+    const core = getAvailableSkill('omvra-mcp-task-management', options);
+    const referenceId = core.content.match(/skillId: "([^"]+)"/)?.[1];
+    assert.equal(referenceId, 'omvra-mcp-task-management-reference');
+    const reference = getAvailableSkill(referenceId, options);
+    assert.ok(reference);
+    assert.equal(reference.entrypoint, 'omvra/omvra-mcp-task-management/REFERENCE.md');
+    assert.match(reference.content, /Live MCP and interrupted writes/);
+    assert.match(reference.content, /Execution contracts and fallbacks/);
+  } finally {
+    fs.rmSync(options.userDataPath, { recursive: true, force: true });
+  }
+});
+
+const workflowSkillIds = ['omvra-resume-work', 'omvra-review-handoff', 'omvra-blocked-decision', 'omvra-plan-drift-review'];
+const workflowStages = ['shaping', 'design', 'implementation', 'qa', 'human-acceptance'];
+const workflowPersonas = ['backend-engineer', 'content-strategist', 'copywriter', 'frontend-engineer', 'fullstack-engineer', 'marketing', 'product-architect', 'product-manager', 'qa', 'ux-designer'];
+
+test('workflow skills are selectable, lean and injected individually without a Goal', () => {
+  const userDataPath = fs.mkdtempSync(path.join(os.tmpdir(), 'omvra-workflow-skills-'));
+  try {
+    const options = { skillsRoot, userDataPath };
+    const catalog = listAvailableSkills(options);
+    for (const skillId of workflowSkillIds) {
+      assert.equal(catalog.filter(skill => skill.skillId === skillId).length, 1);
+      const available = getAvailableSkill(skillId, options);
+      assert.equal(available.entrypoint, `omvra/${skillId}/SKILL.md`);
+      assert.match(available.content, new RegExp(`^---\\nname: ${skillId}\\n`));
+      const bytes = Buffer.byteLength(available.content, 'utf8');
+      assert.ok(bytes >= 1024 && bytes <= 2048, `${skillId}: ${bytes} bytes`);
+      const injected = resolveInstructionSkills(`Skills: ${skillId}`, options);
+      assert.deepEqual(injected.requestedSkillIds, [skillId]);
+      assert.deepEqual(injected.skills.map(skill => skill.skillId), [skillId]);
+      assert.equal(injected.skills[0].content, available.content);
+      assert.equal(injected.skills[0].authority, 'omvra-managed');
+      assert.deepEqual(injected.deferred, []);
+      assert.deepEqual(injected.unavailable, []);
+    }
+    for (const instructions of ['Resume the task.', 'Skills: omvra-mcp-task-management']) {
+      const injected = resolveInstructionSkills(instructions, options);
+      assert.ok(injected.skills.every(skill => !workflowSkillIds.includes(skill.skillId)), 'Workflow skills must be opt-in');
+    }
+  } finally {
+    fs.rmSync(userDataPath, { recursive: true, force: true });
+  }
+});
+
+test('workflow skill stage/persona declarations use the existing resolver semantics', () => {
+  const userDataPath = fs.mkdtempSync(path.join(os.tmpdir(), 'omvra-workflow-eligibility-'));
+  try {
+    const options = { skillsRoot, userDataPath };
+    for (const skillId of workflowSkillIds) {
+      const skill = getAvailableSkill(skillId, options);
+      assert.deepEqual(skill.supportedStages, workflowStages);
+      assert.deepEqual(skill.supportedPersonas, workflowPersonas);
+      for (const stage of workflowStages) {
+        for (const persona of workflowPersonas) {
+          const result = resolveRequiredSkills([{ skillId, stage, persona }], options);
+          assert.equal(result.ok, true, `${skillId}: ${stage}/${persona}`);
+          assert.equal(result.skills[0].source, 'omvra-bundled');
+        }
+      }
+      for (const requirement of [{ skillId, stage: 'unsupported-stage' }, { skillId, persona: 'unsupported-persona' }]) {
+        const result = resolveRequiredSkills([requirement], options);
+        assert.equal(result.ok, false);
+        assert.equal(result.blockingResults[0].code, 'INCOMPATIBLE_SKILL');
+      }
+    }
+  } finally {
+    fs.rmSync(userDataPath, { recursive: true, force: true });
+  }
+});
+
+test('representative workflow bundles fit the unchanged shared instruction budget', () => {
+  const userDataPath = fs.mkdtempSync(path.join(os.tmpdir(), 'omvra-workflow-budget-'));
+  const management = 'omvra-mcp-task-management';
+  const goals = 'omvra-goals-loops';
+  const combinations = [
+    [management, 'omvra-resume-work', 'omvra-review-handoff'],
+    [management, 'omvra-resume-work', 'omvra-blocked-decision'],
+    [management, 'omvra-plan-drift-review'],
+    [goals, 'omvra-plan-drift-review'],
+    [goals, 'omvra-resume-work', 'omvra-review-handoff'],
+  ];
+  try {
+    const options = { skillsRoot, userDataPath };
+    for (const requested of combinations) {
+      const result = resolveInstructionSkills(`Skills: ${requested.join(', ')}`, options);
+      assert.deepEqual([...result.requestedSkillIds].sort(), [...requested].sort());
+      assert.deepEqual(result.skills.map(skill => skill.skillId).sort(), [...requested].sort());
+      assert.deepEqual(result.deferred, []);
+      assert.deepEqual(result.unavailable, []);
+      const bytes = result.skills.reduce((sum, skill) => sum + Buffer.byteLength(skill.content, 'utf8'), 0);
+      assert.ok(bytes <= 16 * 1024, `${requested.join(' + ')}: ${bytes} bytes`);
+    }
+    const overBudget = resolveInstructionSkills(`Skills: ${management}, ${goals}, omvra-resume-work`, options);
+    assert.deepEqual(overBudget.skills.map(skill => skill.skillId).sort(), [management, goals].sort());
+    assert.deepEqual(overBudget.deferred.map(skill => skill.skillId), ['omvra-resume-work']);
+  } finally {
+    fs.rmSync(userDataPath, { recursive: true, force: true });
+  }
+});

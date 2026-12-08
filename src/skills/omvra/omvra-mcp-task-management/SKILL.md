@@ -1,13 +1,6 @@
 ---
 name: omvra-mcp-task-management
 description: Create or update real Omvra tasks through the local MCP server when the user asks to assign tracked work, enrich a saved task from repo docs, or wire tasks into milestones with verified dependencies, dates, and estimates.
-argument-hint: "[task request, task id, or roadmap update]"
-disable-model-invocation: true
-user-invocable: false
-allowed-tools:
-  - Read
-  - Grep
-  - Bash
 ---
 
 # Omvra MCP task management
@@ -37,22 +30,22 @@ Do not use this when:
 7. If the workflow executes or rewrites task execution guidance, use `task.assigneeId` for deterministic assignee-context lookup before any broader persona discovery.
 8. If the user explicitly asked for MCP work, keep the target on the live MCP path; do not pivot to app-storage or local-store inspection unless the user changes scope.
 9. If exact task or milestone IDs return `null`, identify the running Omvra listener/store before proceeding; a default development port can be a different workspace.
-9. For multi-agent work, identify the accountable orchestrator, contributors, delegation-eligibility meaning, benchmark controls, and whether the user wants live task/milestone writes or only an architecture draft.
+10. For multi-agent work, identify the accountable orchestrator, contributors, delegation-eligibility meaning, benchmark controls, and whether the user wants live task/milestone writes or only an architecture draft.
 
 ## Procedure
 
-1. Resolve the live MCP endpoint from the user, current app configuration, or the listener that owns the exact requested IDs. Do not treat `127.0.0.1:3456/mcp` as a default: it has been a separate dev store, while `127.0.0.1:3490/mcp` was authoritative in a later verified run.
+1. Use the connected Omvra MCP tools when available. For direct HTTP, resolve the configured endpoint that owns the requested IDs and use its configured authentication.
 2. For the live HTTP MCP path, include `Accept: application/json, text/event-stream`.
 3. Do not rely on `/health`; the working path is `POST /mcp`.
 4. If the user says the dev app is running and "had its mcp on," treat that live app as the source of truth instead of a bare stdio script pointed at some other store.
 5. Discover the live workspace shape only as much as needed:
-   - confirm the target project and assignee
+   - confirm the target project and assignee. Before repository work, verify the project folder against the intended checkout. A matching project name or ID alone cannot establish repository identity.
    - confirm the working status column
    - cache the ids once found
-   - if multiple local MCP instances exist, read the exact requested id from each likely live endpoint and use the instance that owns it; in one verified Plumy QA run this was `127.0.0.1:3490/mcp`, while 3456 was a separate dev store
+   - if multiple local MCP instances exist, read the exact requested id from each likely live endpoint and use the instance that owns it
 6. If you need to inspect available tools, remember that `tools/list` can be incomplete.
 7. For a new task:
-   - create the task with the real title
+   - create the task with the real title and any requested start date. Read back the saved schedule and disclose a defaulted end date.
    - include the spec/PRD body, todo list, and acceptance criteria in `notes`
    - assign it to the named assignee using the live assignee record form the workspace expects; do not default to Codex if the user named someone else
    - if the request says "assign it to yourself" but the workspace has no `Codex` record, resolve the live agentic owner/proxy that exists and say which record you used
@@ -66,19 +59,20 @@ Do not use this when:
 9. For roadmap/dependency work:
    - confirm whether milestone membership already exists, but do not treat that as proof that dependency order is correct
    - derive the dependency chain from the authoritative rollout docs or current project plan
-   - write explicit dependency updates and then re-read the task to confirm the stored `dependencyIds`
+   - use `milestones_link_tasks` with the current milestone revision to write membership and explicit dependency updates and then re-read the task to confirm the stored `dependencyIds`
    - if the request includes milestone dates, estimates, or schedule alignment, update the child tasks' own `startDate`, `endDate`, `size`, and `priority` fields after linking; milestone membership alone is not enough
    - expect revision bumps after linking tasks to milestones and re-read the tasks before any follow-up updates
 10. Verify the final persisted task with `tasks.get` or `tasks_get`.
-11. Inspect the raw verification envelope before extracting fields; some MCP builds return the task directly under `structuredContent` rather than `structuredContent.task`.
+11. Inspect the tool response before extracting fields. Use a project-filtered task list to verify saved project and dates if the single-task read presents execution context instead of a task record.
 12. If the task touches execution flow or executor guidance, prefer task-first context resolution:
    - read the task before acting
    - capture `expectedRevision`
    - `tasks.get` automatically returns the same execution contract as `agent.resolve_task_context`; use the explicit preflight when validation or diagnostics are needed and verify the exact-id chain `taskId -> task.assigneeId -> omvra://agents/{personId}/assigned`
+   - resolve repository context fresh through the current Timeline project linked by `task.swimlaneId`. Apply a task-level `repositoryFolder` override first. Keep `timelineProject` and `workspaceResolution` visible without copying project data onto the task.
    - apply the returned execution contract in order: behavioural persona, operational instructions, resolved skill instructions, then task details and bounded context
    - treat task/node-specific instructions as additional operational context; do not merge them into the canonical persona or let them replace it
    - interpret skill resolution by authority: `omvra-managed` content is resolved by Omvra, `runtime-advertised` status is evidence from the selected runtime, and `provider-runtime / runtime-unverified` requires checking the consumer's native catalogue
-   - `runtime-unverified` is not missing and does not degrade persona fidelity; if the native runtime provides the skill, use it normally
+   - `runtime-unverified` is not missing and does not degrade persona fidelity; if the native runtime provides the skill, use it normally. Strict Goal-required skills need Omvra-managed or runtime-advertised resolution before dispatch.
    - only runtime-confirmed missing or permission-denied skills require an allowed fallback and a task-resolution note; never install a skill or widen permissions without a separate user request
    - for an Existing agent, preserve the full context order: canonical persona, canonical operational instructions, resolved persona skills/work instructions, then task/node instructions
    - for an Ephemeral agent, use only its requested capability/name and task/node instructions; do not invent or attach a canonical persona profile
@@ -107,7 +101,7 @@ Do not use this when:
 7. Stop after the first successful `workspace_get_snapshot` unless the write fails on schema/assignee shape or a revision mismatch forces a refresh.
 8. If the task already provides `assigneeId`, do not spend extra calls on heuristic assignee discovery; use the exact-id preflight path first.
 9. If the user explicitly asked to "retry the MCP," do not spend extra calls on store/file inspection; retry the live MCP write/read loop directly.
-10. If a Node socket write to `127.0.0.1:3456` fails with `EPERM`, do not keep debugging the socket path; switch to `curl` against the same MCP endpoint.
+10. If preflight or a read is interrupted, retry a targeted read and verify the current record before writing. After an interrupted create, search for the record before retrying to avoid duplicates.
 11. For a milestone with many linked tasks, use one initial discovery call, then targeted milestone/task reads; avoid repeatedly loading a large workspace snapshot.
 
 ## Pitfalls and fixes

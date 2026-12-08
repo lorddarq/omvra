@@ -1,0 +1,4 @@
+interface:
+  display_name: "Architecture Discussion"
+  short_description: "Debate, document, and track architecture"
+  default_prompt: "Use $architecture-discussion to explore the options with me, then document the agreed design and log follow-ups in Omvra."

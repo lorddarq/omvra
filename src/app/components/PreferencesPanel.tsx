@@ -74,10 +74,6 @@ interface PreferencesPanelProps {
   onRestoreMilestones: (milestoneIds: string[]) => void;
   onExportArchive: () => Promise<boolean>;
   onImportArchive: (file: File) => Promise<void>;
-  importFeedback?: {
-    type: 'success' | 'error';
-    message: string;
-  } | null;
   mcpAgentAccessEnabled: boolean;
   mcpAddress: string;
   mcpBindHost: string;
@@ -151,7 +147,6 @@ export function PreferencesPanel({
   onRestoreMilestones,
   onExportArchive,
   onImportArchive,
-  importFeedback,
   mcpAgentAccessEnabled,
   mcpAddress,
   mcpBindHost,
@@ -503,7 +498,6 @@ export function PreferencesPanel({
         onNukeLocalData={onNukeLocalData}
         onExportWorkspaceBackup={onExportWorkspaceBackup}
         onImportTasksAndProjects={onImportTasksAndProjects}
-        importFeedback={importFeedback}
       />
 
       <AboutSettingsSection

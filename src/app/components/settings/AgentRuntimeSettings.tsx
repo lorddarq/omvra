@@ -1,5 +1,6 @@
+import { toast } from 'sonner';
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import type { Task, TimelineSwimlane } from '../../types';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
@@ -30,14 +31,12 @@ export function AgentRuntimeSettings({ projects, tasks }: { projects: TimelineSw
   const [selectedTaskId, setSelectedTaskId] = useState('');
   const [contextReference, setContextReference] = useState('');
   const [prompt, setPrompt] = useState('');
-  const [feedback, setFeedback] = useState('');
   const [busy, setBusy] = useState(false);
   const runtimeBridge = window.electron?.agentRuntime;
 
   const load = async () => {
     if (!runtimeBridge) {
       setState({ schemaVersion: 1, profiles: [], defaults: { acpRuntimeAccessEnabled: true, globalProfileId: null, globalWorkspacePath: null, projectProfileIds: {} }, observations: {} });
-      setFeedback('Agent runtime execution is available in the Omvra desktop app.');
       return;
     }
     const result = await runtimeBridge.getState();
@@ -45,7 +44,7 @@ export function AgentRuntimeSettings({ projects, tasks }: { projects: TimelineSw
       setState(result.value);
       setGlobalWorkspacePath(result.value.defaults.globalWorkspacePath || '');
     }
-    else setFeedback(result.error || 'Unable to load runtime profiles.');
+    else toast.error(result.error || 'Unable to load runtime profiles.');
   };
 
   useEffect(() => { void load(); }, []);
@@ -63,7 +62,7 @@ export function AgentRuntimeSettings({ projects, tasks }: { projects: TimelineSw
   })();
 
   const saveProfile = async () => {
-    if (!runtimeBridge) return setFeedback('Agent runtime profiles can be saved in the Omvra desktop app.');
+    if (!runtimeBridge) return toast.error('Agent runtime profiles can be saved in the Omvra desktop app.');
     setBusy(true);
     const id = draft.id || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `runtime-${Date.now()}`);
     const result = await runtimeBridge.saveProfile({
@@ -75,15 +74,15 @@ export function AgentRuntimeSettings({ projects, tasks }: { projects: TimelineSw
       modelPreference: draft.modelPreference?.trim() || undefined,
     });
     setBusy(false);
-    if (!result.ok) return setFeedback(result.error || 'Unable to save runtime profile.');
+    if (!result.ok) return toast.error(result.error || 'Unable to save runtime profile.');
     setDraft(EMPTY_PROFILE);
     setFixedArgsText('');
-    setFeedback('Runtime profile saved.');
+    toast.success('Runtime profile saved.');
     await load();
   };
 
   const saveDefault = async (scope: 'global' | 'project', profileId: string) => {
-    if (!state || !runtimeBridge) return setFeedback('Runtime defaults can be saved in the Omvra desktop app.');
+    if (!state || !runtimeBridge) return toast.error('Runtime defaults can be saved in the Omvra desktop app.');
     const defaults = {
       ...state.defaults,
       globalProfileId: scope === 'global' ? (profileId || null) : state.defaults.globalProfileId,
@@ -93,36 +92,36 @@ export function AgentRuntimeSettings({ projects, tasks }: { projects: TimelineSw
     };
     if (scope === 'project' && selectedProjectId && !profileId) delete defaults.projectProfileIds[selectedProjectId];
     const result = await runtimeBridge.saveDefaults(defaults);
-    if (!result.ok) return setFeedback(result.error || 'Unable to save runtime defaults.');
-    setFeedback('Runtime default saved.');
+    if (!result.ok) return toast.error(result.error || 'Unable to save runtime defaults.');
+    toast.success('Runtime default saved.');
     await load();
   };
 
   const saveGlobalWorkspacePath = async () => {
-    if (!state || !runtimeBridge) return setFeedback('Runtime defaults can be saved in the Omvra desktop app.');
+    if (!state || !runtimeBridge) return toast.error('Runtime defaults can be saved in the Omvra desktop app.');
     setBusy(true);
     const result = await runtimeBridge.saveDefaults({
       ...state.defaults,
       globalWorkspacePath: globalWorkspacePath.trim() || null,
     });
     setBusy(false);
-    if (!result.ok) return setFeedback(result.error || 'Unable to save the global working location.');
-    setFeedback(globalWorkspacePath.trim() ? 'Global working location saved.' : 'Global working location cleared; repo-less tasks will use isolated scratch workspaces.');
+    if (!result.ok) return toast.error(result.error || 'Unable to save the global working location.');
+    toast.success(globalWorkspacePath.trim() ? 'Global working location saved.' : 'Global working location cleared; repo-less tasks will use isolated scratch workspaces.');
     await load();
   };
 
   const toggleAcpRuntimeAccess = async (enabled: boolean) => {
-    if (!state || !runtimeBridge) return setFeedback('ACP runtime access can be changed in the Omvra desktop app.');
+    if (!state || !runtimeBridge) return toast.error('ACP runtime access can be changed in the Omvra desktop app.');
     setBusy(true);
     const result = await runtimeBridge.saveDefaults({ ...state.defaults, acpRuntimeAccessEnabled: enabled });
     setBusy(false);
-    if (!result.ok) return setFeedback(result.error || 'Unable to change ACP runtime access.');
-    setFeedback(enabled ? 'ACP enabled.' : 'ACP disabled; MCP access remains available.');
+    if (!result.ok) return toast.error(result.error || 'Unable to change ACP runtime access.');
+    toast.success(enabled ? 'ACP enabled.' : 'ACP disabled; MCP access remains available.');
     await load();
   };
 
   const testResolvedConnection = async () => {
-    if (!runtimeBridge) return setFeedback('Connection testing requires the Omvra desktop app.');
+    if (!runtimeBridge) return toast.error('Connection testing requires the Omvra desktop app.');
     setBusy(true);
     const result = await runtimeBridge.testConnection({
       workspacePath,
@@ -130,12 +129,12 @@ export function AgentRuntimeSettings({ projects, tasks }: { projects: TimelineSw
       executionProfileId: executionProfileId || undefined,
     });
     setBusy(false);
-    setFeedback(result.ok ? `Connection ready: ${result.observation?.implementationName || resolved?.name || 'agent runtime'}.` : result.error || `Connection state: ${result.state}.`);
+    (result.ok ? toast.success : toast.error)(result.ok ? `Connection ready: ${result.observation?.implementationName || resolved?.name || 'agent runtime'}.` : result.error || `Connection state: ${result.state}.`);
     await load();
   };
 
   const openExternal = async () => {
-    if (!selectedTask || !runtimeBridge) return setFeedback('External handoff requires the Omvra desktop app.');
+    if (!selectedTask || !runtimeBridge) return toast.error('External handoff requires the Omvra desktop app.');
     setBusy(true);
     const result = await runtimeBridge.openExternal({
       workspacePath,
@@ -146,11 +145,12 @@ export function AgentRuntimeSettings({ projects, tasks }: { projects: TimelineSw
       executionProfileId: executionProfileId || undefined,
     });
     setBusy(false);
-    setFeedback(result.ok ? 'External handoff opened. Omvra recorded intent only; task state was not changed.' : result.error || `Handoff state: ${result.state}.`);
+    (result.ok ? toast.success : toast.error)(result.ok ? 'External handoff opened. Omvra recorded intent only; task state was not changed.' : result.error || `Handoff state: ${result.state}.`);
   };
 
   return (
     <div className="space-y-8">
+      {!runtimeBridge && <p className="text-xs text-[#7f8796]">Agent runtime execution is available in the Omvra desktop app.</p>}
       <p className="max-w-[38rem] text-xs leading-5 text-[#7f8796]">
         Profiles contain configuration only—never credentials. Omvra uses the exact resolved profile and does not silently fall back to another runtime.
       </p>
@@ -186,8 +186,10 @@ export function AgentRuntimeSettings({ projects, tasks }: { projects: TimelineSw
                 <p className="mt-1 text-xs text-[#7f8796]">Observed: {observation?.state || 'not tested'}</p>
               </button>
               <button type="button" aria-label={`Delete ${profile.name}`} className="rounded-lg p-2 text-[#a1a1aa] hover:bg-red-50 hover:text-red-600" onClick={async () => {
-                if (!runtimeBridge) return setFeedback('Runtime profiles can be deleted in the Omvra desktop app.');
-                await runtimeBridge.deleteProfile(profile.id);
+                if (!runtimeBridge) return toast.error('Runtime profiles can be deleted in the Omvra desktop app.');
+                const result = await runtimeBridge.deleteProfile(profile.id);
+                if (!result.ok) return toast.error(result.error || 'Unable to delete runtime profile.');
+                toast.success('Runtime profile deleted.');
                 await load();
               }}><Trash2 className="size-4" /></button>
             </div>
@@ -248,10 +250,8 @@ export function AgentRuntimeSettings({ projects, tasks }: { projects: TimelineSw
             <button type="button" onClick={() => void openExternal()} disabled={busy || !workspacePath.trim() || !selectedTask || !contextReference.trim() || !prompt.trim()} className={PRIMARY_BUTTON_CLASS}>Open externally</button>
           </div>
         )}
-        {feedback && <p role="status" className="flex items-start gap-2 rounded-xl bg-[#f8f8fa] p-3 text-xs leading-5 text-[#5f6068]"><CheckCircle2 className="mt-0.5 size-4 shrink-0" />{feedback}</p>}
       </section>
       </>}
-      {!acpRuntimeAccessEnabled && feedback && <p role="status" className="flex items-start gap-2 rounded-xl bg-[#f8f8fa] p-3 text-xs leading-5 text-[#5f6068]"><CheckCircle2 className="mt-0.5 size-4 shrink-0" />{feedback}</p>}
     </div>
   );
 }

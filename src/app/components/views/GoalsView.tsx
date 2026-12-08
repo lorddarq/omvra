@@ -1,4 +1,4 @@
-import { LockKeyhole } from 'lucide-react';
+import { toast } from 'sonner';
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import type { GoalAgentConfiguration, GoalArtifactReference, GoalConditionBranch, GoalConnectorSide, GoalElement, GoalElementType, GoalPolicy, GoalPolicyDimension, GoalPolicyDimensionOverride, GoalRecord, GoalRuntimeProjection, GoalSchedule, Person, ProjectMilestone, SupportingArtifactType, Task, TimelineSwimlane } from '../../types.ts';
 import type { GoalPolicyV1 } from '../../utils/goalPolicy.ts';
@@ -72,7 +72,7 @@ export function GoalsView({ people = [], tasks = [], milestones = [], projects =
   const [connectorSourceSide, setConnectorSourceSide] = useState<GoalConnectorSide>('right');
   const [connectorSourceBranch, setConnectorSourceBranch] = useState<GoalConditionBranch | undefined>();
   const [rewireConnectorId, setRewireConnectorId] = useState<string | null>(null);
-  const [connectorError, setConnectorError] = useState<string | null>(null);
+  const notifyConnectorError = (message: string) => toast.error(message, { id: 'goal-connector-error', duration: 10000, closeButton: true });
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [resetExecutionDialogOpen, setResetExecutionDialogOpen] = useState(false);
   const [newGoalDialogOpen, setNewGoalDialogOpen] = useState(false);
@@ -90,7 +90,7 @@ export function GoalsView({ people = [], tasks = [], milestones = [], projects =
   const localMutationRef = useRef(false);
   const rendererWritesPendingRef = useRef(0);
   const scheduleWritesPendingRef = useRef(0);
-  const [editNotice, setEditNotice] = useState<string | null>(null);
+  const notifyEditNotice = (message: string) => toast.warning(message, { id: 'goal-edit-notice', duration: 10000, closeButton: true });
   const [goalCopyState, setGoalCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const canvasRef = useRef<HTMLDivElement>(null);
   const {
@@ -432,7 +432,7 @@ export function GoalsView({ people = [], tasks = [], milestones = [], projects =
   }, [drag, selectedGoalId, zoom]);
 
   const updateElement = (updates: Partial<GoalElement>) => {
-    if (selectedElementLocked) { setEditNotice('This node is locked while execution is active. Pause or reconcile the lifecycle before editing it.'); return; }
+    if (selectedElementLocked) { notifyEditNotice('This node is locked while execution is active. Pause or reconcile the lifecycle before editing it.'); return; }
     setGoals(current => current.map(goal => goal.id !== selectedGoalId ? goal : ({ ...goal, revision: goalRevision(goal) + 1, updatedAt: new Date().toISOString(), elements: goal.elements.map(element => element.id === selectedElement?.id ? { ...element, ...updates } : element) })));
   };
   const updateArtifactReferences = async (nextReferences: GoalArtifactReference[]) => {
@@ -440,7 +440,7 @@ export function GoalsView({ people = [], tasks = [], milestones = [], projects =
     const submittedRevision = goalRevision(activeGoal);
     const result = await window.electron?.goals?.updateArtifacts?.({ goalId: activeGoal.id, elementId: selectedElement.id, artifactReferences: nextReferences, expectedRevision: submittedRevision, idempotencyKey: createStableId('artifact-mutation') });
     if (!result?.ok || !result.goal) {
-      setEditNotice(result?.message ?? 'Artifact links could not be updated. Refresh the Goal and try again.');
+      notifyEditNotice(result?.message ?? 'Artifact links could not be updated. Refresh the Goal and try again.');
       return;
     }
     canonicalGoalsRef.current = canonicalGoalsRef.current.map(goal => goal.id === result.goal.id ? result.goal : goal);
@@ -476,7 +476,7 @@ export function GoalsView({ people = [], tasks = [], milestones = [], projects =
     updateElement({ title: name, agentConfiguration: { ...current, version: 1 as const, requestedName: name } });
   };
   const updateGoal = (updates: Partial<GoalRecord>) => {
-    if (selectedElementLocked) { setEditNotice('This Goal is locked while execution is active. Pause or reconcile the lifecycle before editing it.'); return; }
+    if (selectedElementLocked) { notifyEditNotice('This Goal is locked while execution is active. Pause or reconcile the lifecycle before editing it.'); return; }
     setGoals(current => current.map(goal => goal.id === selectedGoalId ? { ...goal, ...updates, revision: goalRevision(goal) + 1, updatedAt: new Date().toISOString() } : goal));
   };
   const resetGoalExecution = async () => {
@@ -484,7 +484,7 @@ export function GoalsView({ people = [], tasks = [], milestones = [], projects =
     setResetExecutionDialogOpen(false);
     const result = await window.electron?.goals?.resetExecution?.({ goalId: activeGoal.id });
     if (!result?.ok) {
-      setEditNotice(result?.message ?? 'The execution could not be reset. Refresh the Goal and try again.');
+      notifyEditNotice(result?.message ?? 'The execution could not be reset. Refresh the Goal and try again.');
       return;
     }
     const refreshed = await window.electron?.goals?.getRuntime?.(activeGoal.id);
@@ -537,7 +537,7 @@ export function GoalsView({ people = [], tasks = [], milestones = [], projects =
   };
   const deleteElement = () => {
     if (!selectedElement) return;
-    if (selectedElementLocked) { setEditNotice('This node cannot be deleted during active execution.'); return; }
+    if (selectedElementLocked) { notifyEditNotice('This node cannot be deleted during active execution.'); return; }
     if (selectedElement.type === 'goal') {
       setDeleteDialogOpen(true);
       return;
@@ -620,7 +620,7 @@ export function GoalsView({ people = [], tasks = [], milestones = [], projects =
     const connection = activeGoal?.elements.find(element => element.id === connectionId);
     const source = activeGoal?.elements.find(element => element.id === connection?.sourceId);
     const target = activeGoal?.elements.find(element => element.id === connection?.targetId);
-    if (isExecutionLocked(connection) || isExecutionLocked(source) || isExecutionLocked(target)) { setEditNotice('This connection participates in active execution and cannot be changed.'); return; }
+    if (isExecutionLocked(connection) || isExecutionLocked(source) || isExecutionLocked(target)) { notifyEditNotice('This connection participates in active execution and cannot be changed.'); return; }
     setGoals(current => current.map(goal => goal.id === selectedGoalId
       ? { ...goal, revision: goalRevision(goal) + 1, updatedAt: new Date().toISOString(), elements: goal.elements.filter(element => element.id !== connectionId) }
       : goal));
@@ -630,29 +630,29 @@ export function GoalsView({ people = [], tasks = [], milestones = [], projects =
   const connectNodes = (targetId: string, targetSide: GoalConnectorSide = 'left') => {
     if (!connectorSourceId) return;
     if (connectorSourceId === targetId) {
-      setConnectorError('A connector needs two different nodes.');
+      notifyConnectorError('A connector needs two different nodes.');
       return;
     }
     if (!activeGoal?.elements.some(element => element.id === connectorSourceId && element.type !== 'connector') || !activeGoal.elements.some(element => element.id === targetId && element.type !== 'connector')) {
-      setConnectorError('Both connector endpoints must be valid nodes.');
+      notifyConnectorError('Both connector endpoints must be valid nodes.');
       return;
     }
     const source = activeGoal.elements.find(element => element.id === connectorSourceId);
     const target = activeGoal.elements.find(element => element.id === targetId);
     if (isExecutionLocked(source) || isExecutionLocked(target)) {
-      setConnectorError('Active or committed nodes cannot be rewired. Pause, cancel, or amend the lifecycle first.');
+      notifyConnectorError('Active or committed nodes cannot be rewired. Pause, cancel, or amend the lifecycle first.');
       return;
     }
     if (source?.type === 'retry' && !isValidRetryTarget(activeGoal.elements, source.id, targetId, rewireConnectorId)) {
-      setConnectorError('A retry must target an earlier connected workflow step.');
+      notifyConnectorError('A retry must target an earlier connected workflow step.');
       return;
     }
     if (source?.type === 'retry' && activeGoal.elements.some(element => element.type === 'connector' && element.id !== rewireConnectorId && element.sourceId === source.id)) {
-      setConnectorError('A retry node can target one earlier workflow step. Rewire its existing connector instead.');
+      notifyConnectorError('A retry node can target one earlier workflow step. Rewire its existing connector instead.');
       return;
     }
     if (source?.type !== 'retry' && wouldCreateGoalCycle(activeGoal.elements, connectorSourceId, targetId, rewireConnectorId)) {
-      setConnectorError('That connection would create a cycle.');
+      notifyConnectorError('That connection would create a cycle.');
       return;
     }
     setGoals(current => current.map(goal => {
@@ -666,19 +666,19 @@ export function GoalsView({ people = [], tasks = [], milestones = [], projects =
     setConnectorSourceId(null);
     setConnectorSourceBranch(undefined);
     setRewireConnectorId(null);
-    setConnectorError(null);
+    toast.dismiss('goal-connector-error');
   };
 
   const beginConnection = (elementId: string, side: GoalConnectorSide, branch?: GoalConditionBranch) => {
     if (isExecutionLocked(activeGoal?.elements.find(element => element.id === elementId))) {
-      setConnectorError('Active or committed nodes cannot be rewired. Pause, cancel, or amend the lifecycle first.');
+      notifyConnectorError('Active or committed nodes cannot be rewired. Pause, cancel, or amend the lifecycle first.');
       return;
     }
     setConnectorMode(true);
     setConnectorSourceId(elementId);
     setConnectorSourceSide(side);
     setConnectorSourceBranch(branch);
-    setConnectorError(null);
+    toast.dismiss('goal-connector-error');
   };
 
   const beginCanvasPan = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -753,10 +753,8 @@ export function GoalsView({ people = [], tasks = [], milestones = [], projects =
     <GoalsCanvasSurface canvasRef={canvasRef} spacePressed={spacePressed} panMode={panMode} pan={pan} zoom={zoom} emptyState={!activeGoal ? <GoalsCanvasEmptyState onNewGoal={openNewGoalDialog} /> : undefined} onPointerDown={beginCanvasPan} onPointerMove={moveCanvasPan} onPointerUp={endCanvasPan} onPointerCancel={endCanvasPan} onLostPointerCapture={event => { if (panSessionRef.current?.pointerId === event.pointerId) panSessionRef.current = null; }}>
         {runtimeProjection?.execution?.state && (() => { const attention = goalExecutionAttention(runtimeProjection.execution.state); const toneClass = attention.tone === 'danger' ? 'border-red-200 bg-red-50' : attention.tone === 'warning' ? 'border-amber-200 bg-amber-50' : attention.tone === 'success' ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-white/95'; return <div role={attention.tone === 'danger' ? 'alert' : 'status'} className={`absolute left-4 top-4 z-10 max-w-[min(520px,calc(100%-2rem))] rounded-md border px-3 py-2 text-xs text-slate-600 shadow-sm ${toneClass}`}><div className="flex items-start gap-3"><span aria-hidden="true" className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border border-current text-[10px] font-bold">{attention.symbol}</span><span className="min-w-0"><span className="font-semibold text-slate-800">{attention.label}</span><span className="mt-0.5 block text-[11px] text-slate-500">{attention.description}</span>{runtimeProjection.execution.state === 'working' && runtimeProjection.execution.workerDelegationStatus === 'required' && <span className="mt-1 block text-[11px] text-amber-700">Subagent recruitment required before dependent work proceeds.</span>}<span className="mt-1 block text-[11px] text-slate-600"><span className="font-semibold text-slate-700">Next step:</span> {attention.nextStep}</span></span><button type="button" onClick={() => setResetExecutionDialogOpen(true)} className="shrink-0 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:border-slate-300 hover:bg-slate-50">Reset execution</button></div></div>; })()}
         <GoalsConnectorLayer connections={connections} elements={activeGoal?.elements ?? []} selectedElementId={selectedElement?.id} connectorPath={connection => goalConnectorPath(activeGoal?.elements ?? [], connection, canvasElementHeights)} onSelectConnector={connectionId => { setSelectedElementId(connectionId); setConnectorMode(false); setConnectorSourceId(null); setConnectorSourceBranch(undefined); }} onMoveSelection={moveCanvasSelection} />
-        {connectorError && <div role="alert" className="absolute left-1/2 top-4 z-10 -translate-x-1/2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700 shadow-sm">{connectorError}</div>}
         <GoalsCanvasNodes elements={activeGoal?.elements ?? []} selectedElementId={selectedElement?.id} connectorMode={connectorMode} connectorSourceId={connectorSourceId} connectorSourceSide={connectorSourceSide} connectorSourceBranch={connectorSourceBranch} panMode={panMode} spaceHeld={spaceHeldRef.current} canvasElementHeight={element => goalCanvasElementHeight(element, canvasElementHeights)} getElementTitle={element => getElementTitle(element, people)} getElementBody={element => getElementBody(element, people)} isConnected={elementId => isGoalElementConnected(activeGoal?.elements ?? [], elementId)} isExecutionLocked={isRuntimeExecutionLocked} nodeClass={nodeClass} elementIcon={elementIcon} conditionPositiveLabel={conditionPositiveLabel} conditionNegativeLabel={conditionNegativeLabel} readinessForElement={readinessForElement} readinessLabel={readinessLabel} readinessChipClass={readinessChipClass} isCompletionElement={isCompletionElement} compactChipClass={compactChipClass} statusChipClass={statusChipClass} statusLabel={statusLabel} StatusIcon={StatusIcon} runtimeStatusForElement={element => runtimeStatusForElement(element, runtimeProjection)} onSelectElement={setSelectedElementId} onNodeClick={element => { if (connectorMode) { if (connectorSourceId) connectNodes(element.id); else beginConnection(element.id, 'right'); } else setSelectedElementId(element.id); }} onMoveSelection={moveCanvasSelection} onStartDrag={(element, event) => { if (spaceHeldRef.current || panMode || connectorMode || isRuntimeExecutionLocked(element)) return; setSelectedElementId(element.id); setDrag({ id: element.id, startX: event.clientX, startY: event.clientY, originX: element.x, originY: element.y }); }} onConnectNode={connectNodes} onBeginConnection={beginConnection} />
     </GoalsCanvasSurface>
-    {editNotice && <div role="status" className="absolute bottom-16 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 shadow-sm"><LockKeyhole className="size-3.5 shrink-0" />{editNotice}<button type="button" className="ml-1 font-semibold text-amber-900" onClick={() => setEditNotice(null)}>Dismiss</button></div>}
 
     {selectedElement && (
       <GoalsInspector selectedElement={selectedElement} selectedElementLocked={selectedElementLocked} onDelete={deleteElement} goalCopyState={goalCopyState} onCopyGoalDetails={() => { void copyGoalDetails(); }}>

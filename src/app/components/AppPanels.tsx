@@ -63,10 +63,6 @@ export interface PreferencesPanelState {
   markdownAppearance: MarkdownAppearance;
   showCompletedTimelineTasks: boolean;
   storageMeter: StorageMeter;
-  importFeedback?: {
-    type: 'success' | 'error';
-    message: string;
-  } | null;
   mcpAgentAccessEnabled: boolean;
   mcpAddress: string;
   mcpBindHost: string;
@@ -278,7 +274,6 @@ export function AppPanels({
         milestones: workspace.milestones,
         timelineSwimlanes: workspace.timelineSwimlanes,
         storageMeter: preferences.storageMeter,
-        importFeedback: preferences.importFeedback,
         onNukeLocalData: adminActions.onNukeLocalData,
         onExportWorkspaceBackup: adminActions.onExportWorkspaceBackup,
         onExportGoalPolicyBackup: adminActions.onExportGoalPolicyBackup,

@@ -1,3 +1,5 @@
+import { notifyDataOperation } from '../utils/dataOperationFeedback.ts';
+import { toast } from 'sonner';
 import { buildArchiveBackup, mergeArchiveBackup } from '../services/archiveBackup.ts';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { Task, TaskStatus } from '../types.ts';
@@ -147,7 +149,6 @@ export function useAppShell(): AppShellState {
     selectedMilestone,
     detailsMilestone,
     isMilestoneDialogOpen,
-    importFeedback,
     resetLocalDataConfirmOpen,
     currentView,
     switchView,
@@ -159,7 +160,6 @@ export function useAppShell(): AppShellState {
     restoreImportedUiState,
     viewRefreshKey,
     bumpViewRefreshKey,
-    setImportFeedback,
     setResetLocalDataConfirmOpen,
     openPreferences,
     closePreferences,
@@ -230,7 +230,7 @@ export function useAppShell(): AppShellState {
   const handleArchiveTask = useCallback((taskId: string) => {
     const blockedTaskIds = archiveTasks([taskId]);
     if (blockedTaskIds.includes(taskId)) {
-      window.alert('This task cannot be archived while it has active dependencies.');
+      toast.error('This task cannot be archived while it has active dependencies.');
     }
   }, [archiveTasks]);
   const handleRestoreTask = useCallback((taskId: string) => {
@@ -407,9 +407,9 @@ export function useAppShell(): AppShellState {
       buildArchiveBackup({ tasks, milestones, projects: timelineSwimlanes, people, statusColumns }),
       { fileNamePrefix: 'omvra-archive' },
     );
-    setImportFeedback({ type: exported ? 'success' : 'error', message: exported ? 'Archive exported as JSON.' : 'Could not export archive.' });
+    notifyDataOperation({ type: exported ? 'success' : 'error', message: exported ? 'Archive exported as JSON.' : 'Could not export archive.' });
     return exported;
-  }, [tasks, milestones, timelineSwimlanes, people, statusColumns, setImportFeedback]);
+  }, [tasks, milestones, timelineSwimlanes, people, statusColumns]);
 
   const handleImportArchive = useCallback(async (file: File) => {
     try {
@@ -417,11 +417,11 @@ export function useAppShell(): AppShellState {
       const current = archiveWorkspaceRef.current;
       const imported = mergeArchiveBackup(payload, current);
       replaceWorkspaceSnapshot({ tasks: imported.tasks, milestones: imported.milestones, timelineSwimlanes: imported.projects, people: imported.people, statusColumns: imported.statusColumns, preferences: current.preferences, goalPolicy: current.goalPolicy });
-      setImportFeedback({ type: 'success', message: `Imported ${imported.tasks.length - current.tasks.length} archived tasks and ${imported.milestones.length - current.milestones.length} archived milestones. Existing records were kept.` });
+      notifyDataOperation({ type: 'success', message: `Imported ${imported.tasks.length - current.tasks.length} archived tasks and ${imported.milestones.length - current.milestones.length} archived milestones. Existing records were kept.` });
     } catch (error) {
-      setImportFeedback({ type: 'error', message: error instanceof Error ? error.message : 'Could not import archive.' });
+      notifyDataOperation({ type: 'error', message: error instanceof Error ? error.message : 'Could not import archive.' });
     }
-  }, [tasks, milestones, timelineSwimlanes, people, statusColumns, preferences, goalPolicy, replaceWorkspaceSnapshot, setImportFeedback]);
+  }, [tasks, milestones, timelineSwimlanes, people, statusColumns, preferences, goalPolicy, replaceWorkspaceSnapshot]);
 
   const handleExportGoalPolicyBackup = useCallback(async () => (
     downloadWorkspaceBackupPayload(
@@ -434,35 +434,34 @@ export function useAppShell(): AppShellState {
     try {
       const parsed = parseWorkspaceBackupJson(await file.text());
       if (!parsed.ok || !parsed.payload) {
-        setImportFeedback({ type: 'error', message: parsed.error || 'Could not import policy backup.' });
+        notifyDataOperation({ type: 'error', message: parsed.error || 'Could not import policy backup.' });
         return;
       }
 
       const repaired = repairGoalPolicyBackupPayload(parsed.payload, goalPolicy);
       if (!repaired.ok) {
-        setImportFeedback({ type: 'error', message: repaired.error || 'Could not import policy backup.' });
+        notifyDataOperation({ type: 'error', message: repaired.error || 'Could not import policy backup.' });
         return;
       }
 
       setGoalPolicy(repaired.policy);
-      setImportFeedback({
+      notifyDataOperation({
         type: 'success',
         message: repaired.warnings.length > 0
           ? `Policy restored with warnings: ${repaired.warnings.join(' ')}`
           : `Policy restored (revision ${repaired.policy.policyRevision}).`,
       });
     } catch {
-      setImportFeedback({ type: 'error', message: 'Could not import policy backup.' });
+      notifyDataOperation({ type: 'error', message: 'Could not import policy backup.' });
     }
-  }, [goalPolicy, setGoalPolicy, setImportFeedback]);
+  }, [goalPolicy, setGoalPolicy]);
 
   const handleImportTasksAndProjects = useCallback(async (file: File) => {
     try {
-      setImportFeedback(null);
       const text = await file.text();
       const parsed = parseWorkspaceBackupJson(text);
       if (!parsed.ok || !parsed.payload) {
-        setImportFeedback({
+        notifyDataOperation({
           type: 'error',
           message: parsed.error || 'Could not import backup. Please select a valid JSON export file.',
         });
@@ -471,12 +470,12 @@ export function useAppShell(): AppShellState {
 
       const parsedPayload = parsed.payload as Record<string, unknown>;
       if (parsedPayload.kind === 'omvra-archive') {
-        setImportFeedback({ type: 'error', message: 'Use Import archive JSON to merge this archive into your workspace.' });
+        notifyDataOperation({ type: 'error', message: 'Use Import archive JSON to merge this archive into your workspace.' });
         return;
       }
 
       if (!Array.isArray(parsedPayload.tasks) || !Array.isArray(parsedPayload.projects)) {
-        setImportFeedback({
+        notifyDataOperation({
           type: 'error',
           message: 'Invalid backup format. Expected "tasks" and "projects" arrays.',
         });
@@ -495,7 +494,7 @@ export function useAppShell(): AppShellState {
       });
 
       if (!repaired.ok) {
-        setImportFeedback({
+        notifyDataOperation({
           type: 'error',
           message: repaired.error || 'Could not import backup. Please select a valid JSON export file.',
         });
@@ -522,7 +521,7 @@ export function useAppShell(): AppShellState {
         goalPolicy: repaired.goalPolicy,
       });
       await restoreImportedUiState(repaired.ui, repaired.projects, repaired.people);
-      setImportFeedback({
+      notifyDataOperation({
         type: 'success',
         message: repaired.warnings.length > 0
           ? `Restored workspace with warnings: ${repaired.warnings.join(' ')}`
@@ -530,7 +529,7 @@ export function useAppShell(): AppShellState {
       });
       bumpViewRefreshKey();
     } catch {
-      setImportFeedback({
+      notifyDataOperation({
         type: 'error',
         message: 'Could not import backup. Please select a valid JSON export file.',
       });
@@ -542,7 +541,6 @@ export function useAppShell(): AppShellState {
     preferences,
     replaceWorkspaceSnapshot,
     restoreImportedUiState,
-    setImportFeedback,
     statusColumns,
     tasks,
     timelineSwimlanes,
@@ -693,7 +691,6 @@ export function useAppShell(): AppShellState {
         condensedUI: preferences.condensedUI,
         goalPolicy,
         storageMeter,
-        importFeedback,
         mcpAgentAccessEnabled: preferences.mcpAgentAccessEnabled,
         mcpAddress: preferences.mcpServerAddress,
         mcpBindHost: preferences.mcpBindHost,

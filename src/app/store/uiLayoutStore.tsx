@@ -35,11 +35,6 @@ interface ImportedUiStatePayload {
   timeline?: unknown;
 }
 
-interface ImportFeedbackState {
-  type: 'success' | 'error';
-  message: string;
-}
-
 interface UiLayoutStoreValue {
   hasHydratedUiState: boolean;
   hydratedViewStates: ReturnType<typeof sanitizeViewStates>;
@@ -64,7 +59,6 @@ interface UiLayoutStoreValue {
   selectedMilestone: ProjectMilestone | null;
   detailsMilestone: ProjectMilestone | null;
   isMilestoneDialogOpen: boolean;
-  importFeedback: ImportFeedbackState | null;
   resetLocalDataConfirmOpen: boolean;
   currentView: ViewType;
   switchView: (view: ViewType) => void;
@@ -85,7 +79,6 @@ interface UiLayoutStoreValue {
   ) => Promise<void>;
   viewRefreshKey: number;
   bumpViewRefreshKey: () => void;
-  setImportFeedback: Dispatch<SetStateAction<ImportFeedbackState | null>>;
   setResetLocalDataConfirmOpen: Dispatch<SetStateAction<boolean>>;
   openPreferences: () => void;
   closePreferences: () => void;
@@ -143,7 +136,6 @@ export function UiLayoutStoreProvider({
   const [selectedMilestone, setSelectedMilestone] = useState<ProjectMilestone | null>(null);
   const [detailsMilestoneId, setDetailsMilestoneId] = useState<string | null>(null);
   const [isMilestoneDialogOpen, setIsMilestoneDialogOpen] = useState(false);
-  const [importFeedback, setImportFeedback] = useState<ImportFeedbackState | null>(null);
   const [resetLocalDataConfirmOpen, setResetLocalDataConfirmOpen] = useState(false);
   const viewState = useViewState('timeline', hydratedViewStates);
   const timelineScrollStateRef = useRef<ViewScrollState>(DEFAULT_SCROLL_STATE);
@@ -329,7 +321,6 @@ export function UiLayoutStoreProvider({
     setSelectedMilestone(null);
     setDetailsMilestoneId(null);
     setIsMilestoneDialogOpen(false);
-    setImportFeedback(null);
     setResetLocalDataConfirmOpen(false);
     setViewRefreshKey(0);
     dialogs.handleCloseTaskDialog();
@@ -397,7 +388,6 @@ export function UiLayoutStoreProvider({
     selectedMilestone,
     detailsMilestone,
     isMilestoneDialogOpen,
-    importFeedback,
     resetLocalDataConfirmOpen,
     currentView: viewState.currentView,
     switchView,
@@ -410,7 +400,6 @@ export function UiLayoutStoreProvider({
     restoreImportedUiState,
     viewRefreshKey,
     bumpViewRefreshKey,
-    setImportFeedback,
     setResetLocalDataConfirmOpen,
     openPreferences,
     closePreferences,
@@ -470,7 +459,6 @@ export function UiLayoutStoreProvider({
     hasHydratedUiState,
     hydratedKanbanFilters,
     hydratedViewStates,
-    importFeedback,
     isMilestoneDialogOpen,
     openAgentsPanel,
     openMilestoneDetails,

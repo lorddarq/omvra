@@ -6,7 +6,7 @@ import { TaskCheckboxControl } from './TaskCheckboxControl';
 import { MagnifierIcon } from './icons/MagnifierIcon';
 import { taskEditIconFieldClassName } from './taskFormStyles';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AlertTriangle, Check, CheckCircle2, Download, Upload } from 'lucide-react';
+import { Check, Download, Upload } from 'lucide-react';
 import { Person, ProjectMilestone, RoadmapStage, StatusColumn, StorageMeter, Task } from '../types';
 import { getDefaultGoalBudgetDimension, type GoalPolicyBudgetMode, type GoalPolicyDimension, type GoalPolicyV1 } from '../utils/goalPolicy';
 import { AnchoredPanel, AnchoredPanelSection } from './AnchoredPanel';
@@ -597,10 +597,6 @@ interface DataSettingsSectionProps {
   onNukeLocalData: () => void;
   onExportWorkspaceBackup: () => Promise<boolean>;
   onImportTasksAndProjects: (file: File) => void;
-  importFeedback?: {
-    type: 'success' | 'error';
-    message: string;
-  } | null;
 }
 
 export function DataSettingsSection({
@@ -616,7 +612,6 @@ export function DataSettingsSection({
   onNukeLocalData,
   onExportWorkspaceBackup,
   onImportTasksAndProjects,
-  importFeedback,
 }: DataSettingsSectionProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const usagePercent = Math.min(100, Math.max(0, storageMeter.usagePercent));
@@ -737,15 +732,6 @@ export function DataSettingsSection({
               Restore Data
             </Button>
           </div>
-          {importFeedback ? (
-            <EmptyStateCard
-              compact
-              icon={importFeedback.type === 'error' ? <AlertTriangle className="size-4" /> : <CheckCircle2 className="size-4" />}
-              title={importFeedback.type === 'error' ? 'Data operation failed' : 'Data operation complete'}
-              description={importFeedback.message}
-              className={importFeedback.type === 'error' ? 'border-red-200 bg-red-50/70' : 'border-emerald-200 bg-emerald-50/70'}
-            />
-          ) : null}
           <input
             ref={fileInputRef}
             type="file"

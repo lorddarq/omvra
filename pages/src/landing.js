@@ -649,6 +649,161 @@ copyMcp.addEventListener("click", async () => {
 const cubeDemo = document.querySelector(".cube-demo");
 const cubeTag = cubeDemo.querySelector(".cube-user");
 const cubes = [...cubeDemo.querySelectorAll(".workspace-cube")];
+// Shared SVG filters adapted from Pixel FX.
+{
+  const NS = "http://www.w3.org/2000/svg";
+  // Bayer threshold matrices, built recursively: M(2n) from M(n).
+  function bayer(n) {
+    let m = [[0]];
+    while (m.length < n) {
+      const s = m.length,
+        out = [];
+      for (let y = 0; y < s * 2; y++) {
+        out[y] = [];
+        for (let x = 0; x < s * 2; x++) {
+          const q = [0, 2, 3, 1][(y >= s) * 2 + (x >= s)];
+          out[y][x] = 4 * m[y % s][x % s] + q;
+        }
+      }
+      m = out;
+    }
+    return m;
+  }
+  // The matrix as an SVG image: one grey cell per threshold, each `size` px wide,
+  // so the dither aligns with the blocks.
+  function bayerURI(n, size) {
+    const m = bayer(n),
+      cells = [];
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++) {
+        const v = Math.round(((m[y][x] + 0.5) / (n * n)) * 255);
+        cells.push(
+          `<rect x="${x * size}" y="${y * size}" width="${size}" height="${size}" fill="rgb(${v},${v},${v})"/>`,
+        );
+      }
+    return svgURI(n * size, n * size, cells.join(""));
+  }
+  function maskURI(size, gap, round) {
+    const s = Math.max(1, size - gap),
+      o = (size - s) / 2,
+      r = round ? s / 2 : 0;
+    return svgURI(
+      size,
+      size,
+      `<rect x="${o}" y="${o}" width="${s}" height="${s}" rx="${r}" fill="#fff"/>`,
+    );
+  }
+  const svgURI = (w, h, body) =>
+    "data:image/svg+xml;charset=utf-8," +
+    encodeURIComponent(
+      `<svg xmlns="${NS}" width="${w}" height="${h}" shape-rendering="crispEdges">${body}</svg>`,
+    );
+
+  const el = (name, attrs, parent) => {
+    const n = document.createElementNS(NS, name);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  };
+  for (const S of [9, 5, 3]) {
+    const filter = el(
+      "filter",
+      { id: "pixel-" + S, "color-interpolation-filters": "sRGB" },
+      document.getElementById("cube-filters"),
+    );
+    const mid = Math.floor(S / 2);
+    // 1. Mosaic: sample one pixel per block, then spread it over the block.
+    el(
+      "feFlood",
+      {
+        x: mid,
+        y: mid,
+        width: 1,
+        height: 1,
+        "flood-color": "#fff",
+        result: "dot",
+      },
+      filter,
+    );
+    el(
+      "feComposite",
+      { in: "dot", in2: "dot", width: S, height: S, result: "cell" },
+      filter,
+    );
+    el("feTile", { in: "cell", result: "grid" }, filter);
+    el(
+      "feComposite",
+      { in: "SourceGraphic", in2: "grid", operator: "in", result: "picks" },
+      filter,
+    );
+    el(
+      "feMorphology",
+      {
+        in: "picks",
+        operator: "dilate",
+        radius: Math.max(0, Math.floor(S / 2)),
+        result: "mosaic",
+      },
+      filter,
+    );
+    const n = 4,
+      strength = 1.5,
+      tones = 3;
+    const k = strength / tones;
+    el(
+      "feImage",
+      {
+        href: bayerURI(n, S),
+        x: 0,
+        y: 0,
+        width: n * S,
+        height: n * S,
+        result: "tile",
+      },
+      filter,
+    );
+    el("feTile", { in: "tile", result: "bayer" }, filter);
+    el(
+      "feComposite",
+      {
+        in: "mosaic",
+        in2: "bayer",
+        operator: "arithmetic",
+        k2: 1,
+        k3: k,
+        k4: -k / 2,
+        result: "dithered",
+      },
+      filter,
+    );
+    const poster = el(
+      "feComponentTransfer",
+      { in: "dithered", result: "poster" },
+      filter,
+    );
+    for (const channel of "RGB")
+      el(
+        "feFunc" + channel,
+        { type: "discrete", tableValues: "0 .5 1" },
+        poster,
+      );
+    el("feFuncA", { type: "discrete", tableValues: "0 1" }, poster);
+    el(
+      "feImage",
+      {
+        href: maskURI(S, 0.5, false),
+        x: 0,
+        y: 0,
+        width: S,
+        height: S,
+        result: "gap",
+      },
+      filter,
+    );
+    el("feTile", { in: "gap", result: "mask" }, filter);
+    el("feComposite", { in: "poster", in2: "mask", operator: "in" }, filter);
+  }
+}
 // Pixel FX resolves in discrete steps. Reverse from the current step on interruption.
 const cubeTimers = new WeakMap();
 function revealCube(active) {

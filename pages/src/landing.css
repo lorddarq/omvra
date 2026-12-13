@@ -370,9 +370,9 @@
 .cube-grid .workspace-cube {
   background: none;
   box-shadow: none;
-  --surface: #e1e1e5;
-  --front: #b4b4bc;
-  --side: #c8c8cf;
+  --surface: #bcbcbc;
+  --front: #696969;
+  --side: #939393;
 }
 .workspace-cube svg > path:first-child {
   fill: var(--front);
@@ -388,19 +388,18 @@
     600 11.5px geist,
     sans-serif;
   fill: #34343b;
-  filter: url(#pixel-7);
-  opacity: 0.46;
+  opacity: 0.7;
 }
-.workspace-cube[data-step="1"] .cube-grain { opacity: .7; }
-.workspace-cube[data-step="2"] .cube-grain { opacity: .35; }
-.workspace-cube[data-step="3"] .cube-grain { opacity: 0; }
-.workspace-cube[data-step="1"] .cube-label {
+.workspace-cube svg {
+  filter: url(#pixel-9);
+}
+.workspace-cube[data-step="1"] svg {
   filter: url(#pixel-5);
 }
-.workspace-cube[data-step="2"] .cube-label {
+.workspace-cube[data-step="2"] svg {
   filter: url(#pixel-3);
 }
-.workspace-cube[data-step="3"] .cube-label {
+.workspace-cube[data-step="3"] svg {
   filter: none;
 }
 .cube-grid .workspace-cube[aria-pressed="true"] {

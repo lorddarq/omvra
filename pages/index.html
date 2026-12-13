@@ -445,104 +445,7 @@
                 style="position: absolute"
                 aria-hidden="true"
               >
-                <defs>
-                  <pattern id="cube-dither" width="4" height="4" patternUnits="userSpaceOnUse">
-                    <path fill="#18181c" fill-opacity=".29" d="M0 0h1.5v1.5H0zM2 2h1.5v1.5H2z" />
-                    <path fill="white" fill-opacity=".55" d="M2 0h1v1H2zM0 2h1v1H0z" />
-                  </pattern>
-                  <path id="cube-surface" fill="url(#cube-dither)" d="M0 38L66 0L116 28V47L50 84L0 57Z" />
-                  <filter
-                    id="pixel-7"
-                    primitiveUnits="userSpaceOnUse"
-                    x="-25%"
-                    y="-50%"
-                    width="150%"
-                    height="200%"
-                  >
-                    <feFlood
-                      x="3"
-                      y="3"
-                      width="1"
-                      height="1"
-                      flood-color="white"
-                      result="dot"
-                    />
-                    <feComposite
-                      in="dot"
-                      in2="dot"
-                      width="7"
-                      height="7"
-                      result="cell"
-                    />
-                    <feTile in="cell" result="grid" />
-                    <feComposite in="SourceGraphic" in2="grid" operator="in" />
-                    <feMorphology operator="dilate" radius="3" />
-                  </filter>
-                  <filter
-                    id="pixel-5"
-                    primitiveUnits="userSpaceOnUse"
-                    x="-25%"
-                    y="-50%"
-                    width="150%"
-                    height="200%"
-                  >
-                    <feFlood
-                      x="2"
-                      y="2"
-                      width="1"
-                      height="1"
-                      flood-color="white"
-                      result="dot"
-                    />
-                    <feComposite
-                      in="dot"
-                      in2="dot"
-                      width="5"
-                      height="5"
-                      result="cell"
-                    />
-                    <feTile in="cell" result="grid" />
-                    <feComposite in="SourceGraphic" in2="grid" operator="in" />
-                    <feMorphology operator="dilate" radius="2" />
-                  </filter>
-                  <filter
-                    id="pixel-3"
-                    primitiveUnits="userSpaceOnUse"
-                    x="-25%"
-                    y="-50%"
-                    width="150%"
-                    height="200%"
-                  >
-                    <feFlood
-                      x="1"
-                      y="1"
-                      width="1"
-                      height="1"
-                      flood-color="white"
-                      result="dot"
-                    />
-                    <feComposite
-                      in="dot"
-                      in2="dot"
-                      width="3"
-                      height="3"
-                      result="cell"
-                    />
-                    <feTile in="cell" result="grid" />
-                    <feComposite in="SourceGraphic" in2="grid" operator="in" />
-                    <feMorphology operator="dilate" radius="1" />
-                  </filter>
-                  <pattern
-                    id="workspace-dither"
-                    width="8"
-                    height="8"
-                    patternUnits="userSpaceOnUse"
-                  >
-                    <path opacity=".26" d="M0 0h2v2H0zM4 4h2v2H4z" />
-                    <path opacity=".3" d="M4 0h2v2H4zM0 4h2v2H0z" />
-                    <path opacity=".4" d="M2 6h2v2H2zM6 2h2v2H6z" />
-                  </pattern>
-                </defs></svg
+                <defs id="cube-filters"></defs></svg
               ><button
                 type="button"
                 class="workspace-cube"
@@ -564,7 +467,6 @@
                   >
                     Milestones
                   </text>
-                  <use href="#cube-surface" class="cube-grain" />
                 </svg></button
               ><button
                 type="button"
@@ -585,7 +487,6 @@
                   >
                     Projects
                   </text>
-                  <use href="#cube-surface" class="cube-grain" />
                 </svg></button
               ><button
                 type="button"
@@ -606,7 +507,6 @@
                   >
                     Tasks
                   </text>
-                  <use href="#cube-surface" class="cube-grain" />
                 </svg></button
               ><button
                 type="button"
@@ -627,7 +527,6 @@
                   >
                     Notes
                   </text>
-                  <use href="#cube-surface" class="cube-grain" />
                 </svg></button
               ><button
                 type="button"
@@ -648,7 +547,6 @@
                   >
                     Checklists
                   </text>
-                  <use href="#cube-surface" class="cube-grain" />
                 </svg></button
               ><button
                 type="button"
@@ -669,7 +567,6 @@
                   >
                     People
                   </text>
-                  <use href="#cube-surface" class="cube-grain" />
                 </svg></button
               ><button
                 type="button"
@@ -692,7 +589,6 @@
                   >
                     Preferences
                   </text>
-                  <use href="#cube-surface" class="cube-grain" />
                 </svg></button
               ><button
                 type="button"
@@ -715,7 +611,6 @@
                   >
                     Dependencies
                   </text>
-                  <use href="#cube-surface" class="cube-grain" />
                 </svg></button
               ><button
                 type="button"
@@ -736,7 +631,6 @@
                   >
                     Dates
                   </text>
-                  <use href="#cube-surface" class="cube-grain" />
                 </svg></button
               ></div
             ><figcaption class="cube-hint"

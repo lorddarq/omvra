@@ -705,7 +705,8 @@ const cubes = [...cubeDemo.querySelectorAll(".workspace-cube")];
     if (parent) parent.appendChild(n);
     return n;
   };
-  for (const S of [9, 7, 5, 3]) {
+  {
+    const S = 9;
     const filter = el(
       "filter",
       { id: "pixel-" + S, "color-interpolation-filters": "sRGB" },
@@ -784,7 +785,7 @@ const cubes = [...cubeDemo.querySelectorAll(".workspace-cube")];
     for (const channel of "RGB")
       el(
         "feFunc" + channel,
-        { type: "discrete", tableValues: "0 .5 1" },
+        { type: "discrete", tableValues: ".37 .66 .89" },
         poster,
       );
     el("feFuncA", { type: "discrete", tableValues: "0 1" }, poster);
@@ -801,40 +802,42 @@ const cubes = [...cubeDemo.querySelectorAll(".workspace-cube")];
       filter,
     );
     el("feTile", { in: "gap", result: "mask" }, filter);
-    el("feComposite", { in: "poster", in2: "mask", operator: "in", result: "pixels" }, filter);
-    // Bring back the original artwork as the pixel size decreases.
-    if (S < 9) {
-      const sharp = (9 - S) / 8;
-      el("feComposite", {
-        in: "SourceGraphic", in2: "pixels", operator: "arithmetic",
-        k2: sharp, k3: 1 - sharp,
-      }, filter);
-    }
+    el(
+      "feComposite",
+      { in: "poster", in2: "mask", operator: "in", result: "pixels" },
+      filter,
+    );
   }
 }
-// Pixel FX resolves in discrete steps. Reverse from the current step on interruption.
-const cubeTimers = new WeakMap();
-function revealCube(active) {
+function revealCube(active, event) {
+  if (active) {
+    const rect = active.getBoundingClientRect();
+    const pointer =
+      (event && event.detail !== 0) || event?.type === "pointerenter";
+    active.style.setProperty(
+      "--x",
+      pointer ? event.clientX - rect.left + "px" : "50%",
+    );
+    active.style.setProperty(
+      "--y",
+      pointer ? event.clientY - rect.top + "px" : "50%",
+    );
+  }
   for (const cube of cubes) {
-    const selected = cube === active;
-    if (cube.getAttribute("aria-pressed") === String(selected)) continue;
-    cube.setAttribute("aria-pressed", String(selected));
-    clearTimeout(cubeTimers.get(cube));
-    const target = selected ? 4 : 0;
-    function advance() {
-      const current = Number(cube.dataset.step || 0);
-      const next = reduced.matches
-        ? target
-        : current + Math.sign(target - current);
-      cube.dataset.step = next;
-      if (next !== target) cubeTimers.set(cube, setTimeout(advance, 90));
-    }
-    advance();
+    cube.setAttribute("aria-pressed", String(cube === active));
   }
 }
 for (const cube of cubes) {
+  // Animate the artwork independently of the stationary pointer target.
+  const faces = document.createElement("span");
+  faces.className = "cube-faces";
+  const original = cube.querySelector("svg");
+  const sharp = original.cloneNode(true);
+  sharp.classList.add("cube-sharp");
+  faces.append(original, sharp);
+  cube.append(faces);
   cube.addEventListener("pointerenter", (event) => {
-    if (event.pointerType === "mouse") revealCube(cube);
+    if (event.pointerType === "mouse") revealCube(cube, event);
   });
   cube.addEventListener("pointerleave", (event) => {
     if (event.pointerType === "mouse" && cube.matches('[aria-pressed="true"]'))
@@ -856,10 +859,7 @@ cubeDemo.addEventListener("pointermove", (event) => {
     event.pointerType !== "mouse" || !event.target.closest(".workspace-cube");
   if (cubeTag.hidden) return;
   const rect = cubeDemo.getBoundingClientRect();
-  cubeDemo.style.setProperty(
-    "--cursor-x",
-    Math.min(event.clientX - rect.left, rect.width - 44) + "px",
-  );
+  cubeDemo.style.setProperty("--cursor-x", event.clientX - rect.left + "px");
   cubeDemo.style.setProperty("--cursor-y", event.clientY - rect.top + "px");
 });
 cubeDemo.addEventListener("pointerleave", () => {

@@ -348,6 +348,8 @@
   margin: 0 auto 16px;
 }
 .workspace-cube {
+  --cube-outline: polygon(0 45%, 57% 0, 100% 34%, 100% 57%, 43% 100%, 0 68%);
+  isolation: isolate;
   position: absolute;
   left: var(--left);
   top: var(--top);
@@ -358,8 +360,32 @@
   border: 0;
   border-radius: 0;
   background: none;
-  clip-path: polygon(0 45%, 57% 0, 100% 34%, 100% 57%, 43% 100%, 0 68%);
+  pointer-events: none;
+}
+.workspace-cube::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  clip-path: var(--cube-outline);
   cursor: pointer;
+}
+.cube-grid:has(.workspace-cube:hover) .workspace-cube::before {
+  cursor: none;
+}
+.workspace-cube::after {
+  content: "";
+  position: absolute;
+  inset: -4%;
+  background: white;
+  clip-path: var(--cube-outline);
+}
+.cube-faces {
+  z-index: 1;
+  background: #ccc;
+  position: absolute;
+  inset: 0;
+  clip-path: var(--cube-outline);
 }
 .workspace-cube svg {
   display: block;
@@ -372,7 +398,7 @@
   box-shadow: none;
   --surface: #bcbcbc;
   --front: #696969;
-  --side: #939393;
+  --side: #858585;
 }
 .workspace-cube svg > path:first-child {
   fill: var(--front);
@@ -390,41 +416,66 @@
   fill: #34343b;
   opacity: 0.7;
 }
-.workspace-cube svg {
+.cube-faces > svg:first-child {
   filter: url(#pixel-9);
 }
-.workspace-cube[data-step="1"] svg {
-  filter: url(#pixel-7);
-}
-.workspace-cube[data-step="2"] svg {
-  filter: url(#pixel-5);
-}
-.workspace-cube[data-step="3"] svg {
-  filter: url(#pixel-3);
-}
-.workspace-cube[data-step="4"] svg {
-  filter: none;
-}
-.cube-grid .workspace-cube[aria-pressed="true"] {
+.cube-faces .cube-sharp {
+  position: absolute;
+  inset: 0;
   --surface: #ff9a42;
   --front: #c45806;
   --side: #e37200;
+  clip-path: circle(0% at var(--x, 50%) var(--y, 50%));
+}
+.cube-sharp .cube-label {
+  fill: #402006;
+  opacity: 0;
+}
+.workspace-cube[aria-pressed="true"] {
+  z-index: 2;
+  filter: drop-shadow(0 7px 4px #28203238);
+}
+.workspace-cube[aria-pressed="true"] .cube-sharp {
+  clip-path: circle(145% at var(--x, 50%) var(--y, 50%));
 }
 .workspace-cube[aria-pressed="true"] .cube-label {
-  fill: #402006;
   opacity: 1;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .workspace-cube path,
-  .workspace-cube .cube-label {
-    transition:
-      fill 300ms ease-in-out,
-      opacity 300ms ease-in-out;
-  }
+.workspace-cube:focus-visible {
+  outline: 2px solid #295dc3;
 }
-.workspace-cube:focus-visible .cube-top {
-  stroke: #fff;
-  stroke-width: 3;
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-cube::after,
+  .cube-faces {
+    transition: transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .workspace-cube[aria-pressed="true"]::after,
+  .workspace-cube[aria-pressed="true"] .cube-faces {
+    transform: translateY(-6px);
+    transition-duration: 220ms;
+  }
+  .cube-sharp {
+    transition: clip-path 380ms ease-in-out;
+  }
+  .workspace-cube[aria-pressed="true"] .cube-sharp {
+    transition: clip-path 280ms cubic-bezier(0.35, 0, 0.32, 1);
+  }
+  .cube-sharp .cube-label {
+    transition: opacity 100ms ease-out;
+  }
+  .workspace-cube[aria-pressed="true"] .cube-sharp .cube-label {
+    transition: opacity 150ms 125ms ease-out;
+  }
+  .cube-user {
+    animation: tag-in 120ms ease-out;
+    transform-origin: top left;
+  }
+  @keyframes tag-in {
+    from {
+      scale: 0.8;
+      opacity: 0;
+    }
+  }
 }
 .cube-hint {
   font: 500 13px geist;
@@ -437,7 +488,7 @@
   left: var(--cursor-x);
   top: var(--cursor-y);
   transform: translate(12px, 12px);
-  background: #25413a;
+  background: #bc5000;
   color: white;
   padding: 5px 9px;
   border-radius: 7px;
@@ -447,10 +498,12 @@
 .cube-user::before {
   content: "";
   position: absolute;
-  left: -4px;
-  top: -5px;
-  border-right: 7px solid transparent;
-  border-top: 9px solid #25413a;
+  left: -12px;
+  top: -12px;
+  width: 14px;
+  height: 17px;
+  background: #e37200;
+  clip-path: polygon(0 0, 100% 68%, 52% 68%, 20% 100%);
 }
 @media (prefers-reduced-motion: no-preference) {
   .rest-motion .rest-signal:after {

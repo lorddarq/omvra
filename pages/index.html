@@ -445,7 +445,17 @@
                 style="position: absolute"
                 aria-hidden="true"
               >
-                <defs id="cube-filters"></defs></svg
+                <defs>
+                  <!-- Sample the artwork once per 5px square and expand each sample. -->
+                  <filter id="workspace-pixels" color-interpolation-filters="sRGB">
+                    <feGaussianBlur stdDeviation="0.85" result="source" />
+                    <feFlood x="2" y="2" width="1" height="1" flood-color="white" result="dot" />
+                    <feComposite in="dot" in2="dot" width="5" height="5" result="cell" />
+                    <feTile in="cell" result="grid" />
+                    <feComposite in="source" in2="grid" operator="in" />
+                    <feMorphology operator="dilate" radius="2" />
+                  </filter>
+                </defs></svg
               ><button
                 type="button"
                 class="workspace-cube"

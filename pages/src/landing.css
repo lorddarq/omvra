@@ -417,7 +417,7 @@
   opacity: 0.7;
 }
 .cube-faces > svg:first-child {
-  filter: url(#pixel-9);
+  filter: url(#workspace-pixels);
 }
 .cube-faces .cube-sharp {
   position: absolute;

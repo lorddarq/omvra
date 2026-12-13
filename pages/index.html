@@ -446,27 +446,96 @@
                 aria-hidden="true"
               >
                 <defs>
+                  <filter
+                    id="pixel-7"
+                    primitiveUnits="userSpaceOnUse"
+                    x="-25%"
+                    y="-50%"
+                    width="150%"
+                    height="200%"
+                  >
+                    <feFlood
+                      x="3"
+                      y="3"
+                      width="1"
+                      height="1"
+                      flood-color="white"
+                      result="dot"
+                    />
+                    <feComposite
+                      in="dot"
+                      in2="dot"
+                      width="7"
+                      height="7"
+                      result="cell"
+                    />
+                    <feTile in="cell" result="grid" />
+                    <feComposite in="SourceGraphic" in2="grid" operator="in" />
+                    <feMorphology operator="dilate" radius="3" />
+                  </filter>
+                  <filter
+                    id="pixel-5"
+                    primitiveUnits="userSpaceOnUse"
+                    x="-25%"
+                    y="-50%"
+                    width="150%"
+                    height="200%"
+                  >
+                    <feFlood
+                      x="2"
+                      y="2"
+                      width="1"
+                      height="1"
+                      flood-color="white"
+                      result="dot"
+                    />
+                    <feComposite
+                      in="dot"
+                      in2="dot"
+                      width="5"
+                      height="5"
+                      result="cell"
+                    />
+                    <feTile in="cell" result="grid" />
+                    <feComposite in="SourceGraphic" in2="grid" operator="in" />
+                    <feMorphology operator="dilate" radius="2" />
+                  </filter>
+                  <filter
+                    id="pixel-3"
+                    primitiveUnits="userSpaceOnUse"
+                    x="-25%"
+                    y="-50%"
+                    width="150%"
+                    height="200%"
+                  >
+                    <feFlood
+                      x="1"
+                      y="1"
+                      width="1"
+                      height="1"
+                      flood-color="white"
+                      result="dot"
+                    />
+                    <feComposite
+                      in="dot"
+                      in2="dot"
+                      width="3"
+                      height="3"
+                      result="cell"
+                    />
+                    <feTile in="cell" result="grid" />
+                    <feComposite in="SourceGraphic" in2="grid" operator="in" />
+                    <feMorphology operator="dilate" radius="1" />
+                  </filter>
                   <pattern
                     id="workspace-dither"
                     width="8"
                     height="8"
                     patternUnits="userSpaceOnUse"
                   >
-                    <path
-                      fill="#fff"
-                      opacity=".26"
-                      d="M0 0h2v2H0zM4 4h2v2H4z"
-                    />
-                    <path
-                      fill="#111526"
-                      opacity=".3"
-                      d="M4 0h2v2H4zM0 4h2v2H0z"
-                    />
-                    <path
-                      fill="#8eaaff"
-                      opacity=".4"
-                      d="M2 6h2v2H2zM6 2h2v2H6z"
-                    />
+                    <path opacity=".26" d="M0 0h2v2H0zM4 4h2v2H4z" />
+                    <path opacity=".3" d="M4 0h2v2H4zM0 4h2v2H0z" />
+                    <path opacity=".4" d="M2 6h2v2H2zM6 2h2v2H6z" />
                   </pattern>
                 </defs></svg
               ><button
@@ -474,20 +543,12 @@
                 class="workspace-cube"
                 aria-label="Milestones"
                 aria-pressed="false"
-                style="--left: 38.421%; --top: 0%; --ink: #25364f"
+                style="--left: 38.421%; --top: 0%"
                 ><svg viewBox="0 0 116 84" aria-hidden="true">
-                  <path fill="#7693bf" d="M0 38L50 66V84L0 57Z" />
-                  <path fill="#93acd4" d="M50 66L116 28V47L50 84Z" />
-                  <path
-                    class="cube-top"
-                    fill="#b8cbed"
-                    d="M0 38L66 0L116 28L50 66Z"
-                  />
-                  <path
-                    class="cube-mosaic"
-                    fill="url(#workspace-dither)"
-                    d="M0 38L66 0L116 28V47L50 84L0 57Z"
-                  />
+                  <path d="M0 38L50 66V84L0 57Z" />
+                  <path d="M50 66L116 28V47L50 84Z" />
+                  <path class="cube-top" d="M0 38L66 0L116 28L50 66Z" />
+
                   <text
                     class="cube-label"
                     textLength="61"
@@ -504,20 +565,12 @@
                 class="workspace-cube"
                 aria-label="Projects"
                 aria-pressed="false"
-                style="--left: 19.211%; --top: 17.797%; --ink: #25364f"
+                style="--left: 19.211%; --top: 17.797%"
                 ><svg viewBox="0 0 116 84" aria-hidden="true">
-                  <path fill="#abb7ca" d="M0 38L50 66V84L0 57Z" />
-                  <path fill="#c3cddc" d="M50 66L116 28V47L50 84Z" />
-                  <path
-                    class="cube-top"
-                    fill="#e0e5ef"
-                    d="M0 38L66 0L116 28L50 66Z"
-                  />
-                  <path
-                    class="cube-mosaic"
-                    fill="url(#workspace-dither)"
-                    d="M0 38L66 0L116 28V47L50 84L0 57Z"
-                  />
+                  <path d="M0 38L50 66V84L0 57Z" />
+                  <path d="M50 66L116 28V47L50 84Z" />
+                  <path class="cube-top" d="M0 38L66 0L116 28L50 66Z" />
+
                   <text
                     class="cube-label"
                     transform="translate(58 33) matrix(.866,-.5,.866,.5,0,0)"
@@ -532,20 +585,12 @@
                 class="workspace-cube"
                 aria-label="Tasks"
                 aria-pressed="false"
-                style="--left: 0%; --top: 35.593%; --ink: #442510"
+                style="--left: 0%; --top: 35.593%"
                 ><svg viewBox="0 0 116 84" aria-hidden="true">
-                  <path fill="#b4764e" d="M0 38L50 66V84L0 57Z" />
-                  <path fill="#d99a70" d="M50 66L116 28V47L50 84Z" />
-                  <path
-                    class="cube-top"
-                    fill="#edb488"
-                    d="M0 38L66 0L116 28L50 66Z"
-                  />
-                  <path
-                    class="cube-mosaic"
-                    fill="url(#workspace-dither)"
-                    d="M0 38L66 0L116 28V47L50 84L0 57Z"
-                  />
+                  <path d="M0 38L50 66V84L0 57Z" />
+                  <path d="M50 66L116 28V47L50 84Z" />
+                  <path class="cube-top" d="M0 38L66 0L116 28L50 66Z" />
+
                   <text
                     class="cube-label"
                     transform="translate(58 33) matrix(.866,-.5,.866,.5,0,0)"
@@ -560,20 +605,12 @@
                 class="workspace-cube"
                 aria-label="Notes"
                 aria-pressed="false"
-                style="--left: 53.421%; --top: 13.983%; --ink: #25364f"
+                style="--left: 53.421%; --top: 13.983%"
                 ><svg viewBox="0 0 116 84" aria-hidden="true">
-                  <path fill="#abb7ca" d="M0 38L50 66V84L0 57Z" />
-                  <path fill="#c3cddc" d="M50 66L116 28V47L50 84Z" />
-                  <path
-                    class="cube-top"
-                    fill="#e0e5ef"
-                    d="M0 38L66 0L116 28L50 66Z"
-                  />
-                  <path
-                    class="cube-mosaic"
-                    fill="url(#workspace-dither)"
-                    d="M0 38L66 0L116 28V47L50 84L0 57Z"
-                  />
+                  <path d="M0 38L50 66V84L0 57Z" />
+                  <path d="M50 66L116 28V47L50 84Z" />
+                  <path class="cube-top" d="M0 38L66 0L116 28L50 66Z" />
+
                   <text
                     class="cube-label"
                     transform="translate(58 33) matrix(.866,-.5,.866,.5,0,0)"
@@ -588,20 +625,12 @@
                 class="workspace-cube"
                 aria-label="Checklists"
                 aria-pressed="false"
-                style="--left: 34.211%; --top: 31.78%; --ink: #25364f"
+                style="--left: 34.211%; --top: 31.78%"
                 ><svg viewBox="0 0 116 84" aria-hidden="true">
-                  <path fill="#7693bf" d="M0 38L50 66V84L0 57Z" />
-                  <path fill="#93acd4" d="M50 66L116 28V47L50 84Z" />
-                  <path
-                    class="cube-top"
-                    fill="#b8cbed"
-                    d="M0 38L66 0L116 28L50 66Z"
-                  />
-                  <path
-                    class="cube-mosaic"
-                    fill="url(#workspace-dither)"
-                    d="M0 38L66 0L116 28V47L50 84L0 57Z"
-                  />
+                  <path d="M0 38L50 66V84L0 57Z" />
+                  <path d="M50 66L116 28V47L50 84Z" />
+                  <path class="cube-top" d="M0 38L66 0L116 28L50 66Z" />
+
                   <text
                     class="cube-label"
                     transform="translate(58 33) matrix(.866,-.5,.866,.5,0,0)"
@@ -616,20 +645,12 @@
                 class="workspace-cube"
                 aria-label="People"
                 aria-pressed="false"
-                style="--left: 15%; --top: 49.576%; --ink: #25364f"
+                style="--left: 15%; --top: 49.576%"
                 ><svg viewBox="0 0 116 84" aria-hidden="true">
-                  <path fill="#abb7ca" d="M0 38L50 66V84L0 57Z" />
-                  <path fill="#c3cddc" d="M50 66L116 28V47L50 84Z" />
-                  <path
-                    class="cube-top"
-                    fill="#e0e5ef"
-                    d="M0 38L66 0L116 28L50 66Z"
-                  />
-                  <path
-                    class="cube-mosaic"
-                    fill="url(#workspace-dither)"
-                    d="M0 38L66 0L116 28V47L50 84L0 57Z"
-                  />
+                  <path d="M0 38L50 66V84L0 57Z" />
+                  <path d="M50 66L116 28V47L50 84Z" />
+                  <path class="cube-top" d="M0 38L66 0L116 28L50 66Z" />
+
                   <text
                     class="cube-label"
                     transform="translate(58 33) matrix(.866,-.5,.866,.5,0,0)"
@@ -644,20 +665,12 @@
                 class="workspace-cube"
                 aria-label="Preferences"
                 aria-pressed="false"
-                style="--left: 68.421%; --top: 27.966%; --ink: #442510"
+                style="--left: 68.421%; --top: 27.966%"
                 ><svg viewBox="0 0 116 84" aria-hidden="true">
-                  <path fill="#b4764e" d="M0 38L50 66V84L0 57Z" />
-                  <path fill="#d99a70" d="M50 66L116 28V47L50 84Z" />
-                  <path
-                    class="cube-top"
-                    fill="#edb488"
-                    d="M0 38L66 0L116 28L50 66Z"
-                  />
-                  <path
-                    class="cube-mosaic"
-                    fill="url(#workspace-dither)"
-                    d="M0 38L66 0L116 28V47L50 84L0 57Z"
-                  />
+                  <path d="M0 38L50 66V84L0 57Z" />
+                  <path d="M50 66L116 28V47L50 84Z" />
+                  <path class="cube-top" d="M0 38L66 0L116 28L50 66Z" />
+
                   <text
                     class="cube-label"
                     textLength="61"
@@ -674,20 +687,12 @@
                 class="workspace-cube"
                 aria-label="Dependencies"
                 aria-pressed="false"
-                style="--left: 49.211%; --top: 45.763%; --ink: #25364f"
+                style="--left: 49.211%; --top: 45.763%"
                 ><svg viewBox="0 0 116 84" aria-hidden="true">
-                  <path fill="#abb7ca" d="M0 38L50 66V84L0 57Z" />
-                  <path fill="#c3cddc" d="M50 66L116 28V47L50 84Z" />
-                  <path
-                    class="cube-top"
-                    fill="#e0e5ef"
-                    d="M0 38L66 0L116 28L50 66Z"
-                  />
-                  <path
-                    class="cube-mosaic"
-                    fill="url(#workspace-dither)"
-                    d="M0 38L66 0L116 28V47L50 84L0 57Z"
-                  />
+                  <path d="M0 38L50 66V84L0 57Z" />
+                  <path d="M50 66L116 28V47L50 84Z" />
+                  <path class="cube-top" d="M0 38L66 0L116 28L50 66Z" />
+
                   <text
                     class="cube-label"
                     textLength="61"
@@ -704,20 +709,12 @@
                 class="workspace-cube"
                 aria-label="Dates"
                 aria-pressed="false"
-                style="--left: 30%; --top: 63.559%; --ink: #25364f"
+                style="--left: 30%; --top: 63.559%"
                 ><svg viewBox="0 0 116 84" aria-hidden="true">
-                  <path fill="#7693bf" d="M0 38L50 66V84L0 57Z" />
-                  <path fill="#93acd4" d="M50 66L116 28V47L50 84Z" />
-                  <path
-                    class="cube-top"
-                    fill="#b8cbed"
-                    d="M0 38L66 0L116 28L50 66Z"
-                  />
-                  <path
-                    class="cube-mosaic"
-                    fill="url(#workspace-dither)"
-                    d="M0 38L66 0L116 28V47L50 84L0 57Z"
-                  />
+                  <path d="M0 38L50 66V84L0 57Z" />
+                  <path d="M50 66L116 28V47L50 84Z" />
+                  <path class="cube-top" d="M0 38L66 0L116 28L50 66Z" />
+
                   <text
                     class="cube-label"
                     transform="translate(58 33) matrix(.866,-.5,.866,.5,0,0)"

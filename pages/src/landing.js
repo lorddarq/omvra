@@ -649,14 +649,45 @@ copyMcp.addEventListener("click", async () => {
 const cubeDemo = document.querySelector(".cube-demo");
 const cubeTag = cubeDemo.querySelector(".cube-user");
 const cubes = [...cubeDemo.querySelectorAll(".workspace-cube")];
-cubes.forEach((cube) => {
-  cube.addEventListener("click", () => {
-    const open = cube.getAttribute("aria-pressed") === "true";
-    cubes.forEach((item) =>
-      item.setAttribute("aria-pressed", String(item === cube && !open)),
-    );
+// Pixel FX resolves in discrete steps. Reverse from the current step on interruption.
+const cubeTimers = new WeakMap();
+function revealCube(active) {
+  for (const cube of cubes) {
+    const selected = cube === active;
+    if (cube.getAttribute("aria-pressed") === String(selected)) continue;
+    cube.setAttribute("aria-pressed", String(selected));
+    clearTimeout(cubeTimers.get(cube));
+    const target = selected ? 3 : 0;
+    function advance() {
+      const current = Number(cube.dataset.step || 0);
+      const next = reduced.matches
+        ? target
+        : current + Math.sign(target - current);
+      cube.dataset.step = next;
+      if (next !== target) cubeTimers.set(cube, setTimeout(advance, 45));
+    }
+    advance();
+  }
+}
+for (const cube of cubes) {
+  cube.addEventListener("pointerenter", (event) => {
+    if (event.pointerType === "mouse") revealCube(cube);
   });
-});
+  cube.addEventListener("pointerleave", (event) => {
+    if (event.pointerType === "mouse" && cube.matches('[aria-pressed="true"]'))
+      revealCube(null);
+  });
+  cube.addEventListener("focus", () => {
+    if (cube.matches(":focus-visible")) revealCube(cube);
+  });
+  cube.addEventListener("blur", () => {
+    if (cube.matches('[aria-pressed="true"]')) revealCube(null);
+  });
+  cube.addEventListener("click", (event) => {
+    if (event.pointerType !== "mouse")
+      revealCube(cube.matches('[aria-pressed="true"]') ? null : cube);
+  });
+}
 cubeDemo.addEventListener("pointermove", (event) => {
   cubeTag.hidden =
     event.pointerType !== "mouse" || !event.target.closest(".workspace-cube");

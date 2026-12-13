@@ -367,18 +367,55 @@
   height: 100%;
   overflow: visible;
 }
+.cube-grid .workspace-cube {
+  background: none;
+  box-shadow: none;
+  --surface: #e1e1e5;
+  --front: #b4b4bc;
+  --side: #c8c8cf;
+}
+.workspace-cube svg > path:first-child {
+  fill: var(--front);
+}
+.workspace-cube svg > path:nth-child(2) {
+  fill: var(--side);
+}
+.workspace-cube .cube-top {
+  fill: var(--surface);
+}
 .workspace-cube .cube-label {
-  visibility: hidden;
   font:
     600 11.5px geist,
     sans-serif;
-  fill: var(--ink);
+  fill: #34343b;
+  filter: url(#pixel-7);
+  opacity: 0.46;
 }
-.workspace-cube:is(:hover, :focus-visible, [aria-pressed="true"]) .cube-label {
-  visibility: visible;
+.workspace-cube[data-step="1"] .cube-label {
+  filter: url(#pixel-5);
 }
-.workspace-cube:is(:hover, :focus-visible, [aria-pressed="true"]) .cube-mosaic {
-  visibility: hidden;
+.workspace-cube[data-step="2"] .cube-label {
+  filter: url(#pixel-3);
+}
+.workspace-cube[data-step="3"] .cube-label {
+  filter: none;
+}
+.cube-grid .workspace-cube[aria-pressed="true"] {
+  --surface: #ff9a42;
+  --front: #c45806;
+  --side: #e37200;
+}
+.workspace-cube[aria-pressed="true"] .cube-label {
+  fill: #402006;
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-cube path,
+  .workspace-cube .cube-label {
+    transition:
+      fill 150ms ease-out,
+      opacity 150ms ease-out;
+  }
 }
 .workspace-cube:focus-visible .cube-top {
   stroke: #fff;

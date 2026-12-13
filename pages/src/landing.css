@@ -391,6 +391,9 @@
   filter: url(#pixel-7);
   opacity: 0.46;
 }
+.workspace-cube[data-step="1"] .cube-grain { opacity: .7; }
+.workspace-cube[data-step="2"] .cube-grain { opacity: .35; }
+.workspace-cube[data-step="3"] .cube-grain { opacity: 0; }
 .workspace-cube[data-step="1"] .cube-label {
   filter: url(#pixel-5);
 }

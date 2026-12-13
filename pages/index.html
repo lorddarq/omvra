@@ -446,6 +446,11 @@
                 aria-hidden="true"
               >
                 <defs>
+                  <pattern id="cube-dither" width="4" height="4" patternUnits="userSpaceOnUse">
+                    <path fill="#18181c" fill-opacity=".29" d="M0 0h1.5v1.5H0zM2 2h1.5v1.5H2z" />
+                    <path fill="white" fill-opacity=".55" d="M2 0h1v1H2zM0 2h1v1H0z" />
+                  </pattern>
+                  <path id="cube-surface" fill="url(#cube-dither)" d="M0 38L66 0L116 28V47L50 84L0 57Z" />
                   <filter
                     id="pixel-7"
                     primitiveUnits="userSpaceOnUse"
@@ -559,6 +564,7 @@
                   >
                     Milestones
                   </text>
+                  <use href="#cube-surface" class="cube-grain" />
                 </svg></button
               ><button
                 type="button"
@@ -579,6 +585,7 @@
                   >
                     Projects
                   </text>
+                  <use href="#cube-surface" class="cube-grain" />
                 </svg></button
               ><button
                 type="button"
@@ -599,6 +606,7 @@
                   >
                     Tasks
                   </text>
+                  <use href="#cube-surface" class="cube-grain" />
                 </svg></button
               ><button
                 type="button"
@@ -619,6 +627,7 @@
                   >
                     Notes
                   </text>
+                  <use href="#cube-surface" class="cube-grain" />
                 </svg></button
               ><button
                 type="button"
@@ -639,6 +648,7 @@
                   >
                     Checklists
                   </text>
+                  <use href="#cube-surface" class="cube-grain" />
                 </svg></button
               ><button
                 type="button"
@@ -659,6 +669,7 @@
                   >
                     People
                   </text>
+                  <use href="#cube-surface" class="cube-grain" />
                 </svg></button
               ><button
                 type="button"
@@ -681,6 +692,7 @@
                   >
                     Preferences
                   </text>
+                  <use href="#cube-surface" class="cube-grain" />
                 </svg></button
               ><button
                 type="button"
@@ -703,6 +715,7 @@
                   >
                     Dependencies
                   </text>
+                  <use href="#cube-surface" class="cube-grain" />
                 </svg></button
               ><button
                 type="button"
@@ -723,6 +736,7 @@
                   >
                     Dates
                   </text>
+                  <use href="#cube-surface" class="cube-grain" />
                 </svg></button
               ></div
             ><figcaption class="cube-hint"

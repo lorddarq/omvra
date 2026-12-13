@@ -36,6 +36,12 @@
 .rest-reverse {
   grid-template-columns: minmax(0, 1.16fr) minmax(0, 0.84fr);
 }
+#acp {
+  align-items: start;
+}
+#acp .rest-art {
+  padding-block: 0;
+}
 .rest-reverse figure {
   grid-column: 1;
   grid-row: 1;

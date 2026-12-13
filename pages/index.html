@@ -313,6 +313,7 @@
           ><div class="rest-handoff"
             ><div class="rest-task"></div><div class="rest-signal"></div
             ><div class="flow rest-review"></div></div
+          ><button type="button" class="rest-replay" aria-label="Replay the review handoff">↻ Replay</button
         ></figure>
       </section>
       <section class="rest-mantra"
@@ -362,7 +363,8 @@
             ><div class="chat-example" aria-label="Example prompt">
               Find “Fix CSV export” in Omvra. Check how we handle commas inside quotes and add a regression test.
               <div aria-hidden="true"><span>＋</span><span class="chat-agent">Codex</span>⌄<span>↑</span></div>
-            </div><div class="card provider-task"
+            </div><div class="rest-signal chat-signal" aria-hidden="true"></div>
+            <div class="card provider-task"
               ><div class="row title"
                 ><img src="ui/2931imgFrame1.svg" alt="" />Fix CSV export</div
               ><div class="detail">Keep commas inside quoted fields.</div

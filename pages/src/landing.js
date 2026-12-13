@@ -593,6 +593,18 @@ document.querySelector(".rest-task").append(compactSession);
 document
   .querySelector(".rest-review")
   .append(document.querySelector("#demo .review").cloneNode(true));
+const reviewStory = document.querySelector("#how-it-works .rest-art");
+const agentStory = document.querySelector(".provider-demo");
+function playRestStory(story) {
+  if (reduced.matches) return;
+  story.classList.remove("rest-motion");
+  // Flush the reset so replay also works during a running animation.
+  void story.offsetWidth;
+  story.classList.add("rest-motion");
+}
+reviewStory.querySelector(".rest-replay").addEventListener("click", () => {
+  playRestStory(reviewStory);
+});
 const providerButtons = document.querySelectorAll(".provider-options button");
 const mcpCommand = document.querySelector("#mcp-command");
 const commandLabel = document.querySelector('label[for="mcp-command"]');
@@ -627,7 +639,11 @@ function showProvider(provider) {
   setCopyState();
 }
 providerButtons.forEach((button) =>
-  button.addEventListener("click", () => showProvider(button.dataset.provider)),
+  button.addEventListener("click", () => {
+    showProvider(button.dataset.provider);
+    restObserver.unobserve(agentStory);
+    playRestStory(agentStory);
+  }),
 );
 showProvider("Codex");
 copyMcp.addEventListener("click", async () => {
@@ -676,7 +692,7 @@ for (const cube of cubes) {
   pixelReveals.set(cube, (show, event) => {
     cancelAnimationFrame(frame);
     const target = Number(show);
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (reduced.matches) {
       progress = target;
       sharp.style.clipPath = "";
       return;
@@ -748,19 +764,35 @@ cubeDemo.addEventListener("pointermove", (event) => {
 cubeDemo.addEventListener("pointerleave", () => {
   cubeTag.hidden = true;
 });
+const projectsCube = cubeDemo.querySelector('[aria-label="Projects"]');
+let privacyHint;
+function stopPrivacyHint() {
+  restObserver.unobserve(cubeDemo);
+  if (!privacyHint) return;
+  clearTimeout(privacyHint);
+  privacyHint = undefined;
+  revealCube(null);
+}
+cubeDemo.addEventListener("pointerover", stopPrivacyHint, { capture: true, once: true });
+cubeDemo.addEventListener("pointerdown", stopPrivacyHint, { capture: true, once: true });
+cubeDemo.addEventListener("focus", stopPrivacyHint, { capture: true, once: true });
+
 const restObserver = new IntersectionObserver(
   (entries) => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      entry.target.classList.add("rest-motion");
-      restObserver.unobserve(entry.target);
+    for (const { isIntersecting, target } of entries) {
+      if (!isIntersecting) continue;
+      restObserver.unobserve(target);
+      if (target !== cubeDemo) {
+        playRestStory(target);
+      } else if (!reduced.matches && !cubeDemo.matches(":hover, :focus-within")) {
+        revealCube(projectsCube);
+        privacyHint = setTimeout(stopPrivacyHint, 950);
+      }
     }
   },
-  { threshold: 0.35 },
+  { threshold: 0.55 },
 );
-document
-  .querySelectorAll(".rest-art")
-  .forEach((figure) => restObserver.observe(figure));
+[reviewStory, agentStory, cubeDemo].forEach((story) => restObserver.observe(story));
 document
   .querySelectorAll(".rest-download")
   .forEach((slot) =>

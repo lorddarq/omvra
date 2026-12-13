@@ -320,7 +320,6 @@
 }
 .chat-example {
   padding: 14px;
-  margin-bottom: 12px;
   border: 1px solid #e4e4e8;
   border-radius: 18px;
   box-shadow: 0 4px 18px #2020300a;
@@ -538,20 +537,61 @@
   background: #e37200;
   clip-path: polygon(0 0, 100% 68%, 52% 68%, 20% 100%);
 }
+.chat-signal {
+  height: 18px;
+  width: 1px;
+  margin: auto;
+  background: transparent;
+  --pulse-x: 0px;
+  --pulse-y: 13px;
+}
+.chat-signal::after {
+  top: 0;
+  left: -2px;
+}
+.rest-replay {
+  background: transparent;
+  color: #555563;
+  font: 500 13px geist, sans-serif;
+  padding: 8px;
+  margin-top: 8px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rest-replay { display: none; }
+}
 @media (prefers-reduced-motion: no-preference) {
-  .rest-motion .rest-signal:after {
-    animation: rest-transmit 0.6s 0.35s ease-out both;
+  .rest-motion .rest-task .batchWork .batch {
+    animation: rest-emphasis 480ms ease-out 160ms;
+  }
+  .rest-motion .rest-signal::after {
+    animation: rest-transmit 460ms ease-in-out 480ms;
+  }
+  .rest-motion .rest-review .evidence {
+    animation: rest-emphasis 840ms ease-out 880ms;
+  }
+  .rest-motion .chat-example span:last-child {
+    animation: chat-send 260ms ease-out 200ms;
+  }
+  .rest-motion .chat-signal::after {
+    animation-delay: 400ms;
+  }
+  .rest-motion .provider-status i {
+    animation: rest-emphasis 740ms ease-out 800ms;
   }
 }
+@keyframes rest-emphasis {
+  30% {
+    background-color: #e6efff;
+    box-shadow: 0 0 0 4px #3579f226;
+  }
+}
+@keyframes chat-send {
+  45% { transform: scale(0.86); }
+}
 @keyframes rest-transmit {
-  20% {
-    opacity: 1;
-  }
-  90% {
-    opacity: 1;
-  }
+  18%, 78% { opacity: 1; }
   to {
-    left: 100%;
+    transform: translate(var(--pulse-x, 20px), var(--pulse-y, 0px));
     opacity: 0;
   }
 }
@@ -564,10 +604,10 @@
     width: 1px;
     height: 22px;
     margin: auto;
+    --pulse-x: 0px;
+    --pulse-y: 18px;
   }
-  .rest-signal:after {
-    display: none;
-  }
+  .rest-signal::after { top: 0; left: -2px; }
 }
 .rest-mantra {
   text-align: center;

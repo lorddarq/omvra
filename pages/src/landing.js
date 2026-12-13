@@ -809,22 +809,13 @@ const cubes = [...cubeDemo.querySelectorAll(".workspace-cube")];
     );
   }
 }
+const pixelReveals = new Map();
 function revealCube(active, event) {
-  if (active) {
-    const rect = active.getBoundingClientRect();
-    const pointer =
-      (event && event.detail !== 0) || event?.type === "pointerenter";
-    active.style.setProperty(
-      "--x",
-      pointer ? event.clientX - rect.left + "px" : "50%",
-    );
-    active.style.setProperty(
-      "--y",
-      pointer ? event.clientY - rect.top + "px" : "50%",
-    );
-  }
   for (const cube of cubes) {
-    cube.setAttribute("aria-pressed", String(cube === active));
+    const selected = cube === active;
+    if (cube.getAttribute("aria-pressed") === String(selected)) continue;
+    cube.setAttribute("aria-pressed", String(selected));
+    pixelReveals.get(cube)(selected, event);
   }
 }
 for (const cube of cubes) {
@@ -836,6 +827,57 @@ for (const cube of cubes) {
   sharp.classList.add("cube-sharp");
   faces.append(original, sharp);
   cube.append(faces);
+
+  // Grow squares from the entry point. Keep their delays on quick reversals.
+  let frame,
+    progress = 0,
+    cells = [];
+  pixelReveals.set(cube, (show, event) => {
+    cancelAnimationFrame(frame);
+    const target = Number(show);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      progress = target;
+      sharp.style.clipPath = "";
+      return;
+    }
+    const rect = cube.getBoundingClientRect();
+    const step = (rect.width * 9) / 116;
+    if (!progress || !cells.length) {
+      const ox = event ? event.clientX - rect.left : rect.width / 2;
+      const oy = event ? event.clientY - rect.top : rect.height / 2;
+      cells = [];
+      for (let x = step / 2; x < rect.width + step / 2; x += step)
+        for (let y = step / 2; y < rect.height + step / 2; y += step)
+          cells.push({
+            x,
+            y,
+            delay:
+              (Math.hypot(x - ox, y - oy) / rect.width) * 0.42 +
+              Math.random() * 0.16,
+          });
+    }
+    const start = performance.now(),
+      from = progress;
+    function draw(now) {
+      const elapsed = Math.max(0, now - start);
+      progress = show
+        ? Math.min(1, from + elapsed / 320)
+        : Math.max(0, from - elapsed / 380);
+      if (progress === target) {
+        sharp.style.clipPath = "";
+        return;
+      }
+      let path = "M0 0";
+      for (const { x, y, delay } of cells) {
+        if (progress <= delay) continue;
+        const size = (step + 0.4) * Math.min(1, (progress - delay) / 0.25);
+        path += `M${x - size / 2} ${y - size / 2}h${size}v${size}h-${size}Z`;
+      }
+      sharp.style.clipPath = `path("${path}")`;
+      frame = requestAnimationFrame(draw);
+    }
+    draw(start);
+  });
   cube.addEventListener("pointerenter", (event) => {
     if (event.pointerType === "mouse") revealCube(cube, event);
   });

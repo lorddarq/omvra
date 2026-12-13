@@ -425,7 +425,7 @@
   --surface: #ff9a42;
   --front: #c45806;
   --side: #e37200;
-  clip-path: circle(0% at var(--x, 50%) var(--y, 50%));
+  clip-path: inset(100%);
 }
 .cube-sharp .cube-label {
   fill: #402006;
@@ -436,7 +436,7 @@
   filter: drop-shadow(0 7px 4px #28203238);
 }
 .workspace-cube[aria-pressed="true"] .cube-sharp {
-  clip-path: circle(145% at var(--x, 50%) var(--y, 50%));
+  clip-path: none;
 }
 .workspace-cube[aria-pressed="true"] .cube-label {
   opacity: 1;
@@ -453,12 +453,6 @@
   .workspace-cube[aria-pressed="true"] .cube-faces {
     transform: translateY(-6px);
     transition-duration: 220ms;
-  }
-  .cube-sharp {
-    transition: clip-path 380ms ease-in-out;
-  }
-  .workspace-cube[aria-pressed="true"] .cube-sharp {
-    transition: clip-path 280ms cubic-bezier(0.35, 0, 0.32, 1);
   }
   .cube-sharp .cube-label {
     transition: opacity 100ms ease-out;

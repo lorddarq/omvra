@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - 'pages/**'
+      - '.github/workflows/deploy-pages.yml'
   workflow_dispatch:
 
 permissions:
@@ -37,6 +38,8 @@ jobs:
         run: npm ci
 
       - name: Build pages
+        env:
+          VITE_NEWSLETTER_FORM_ACTION: ${{ vars.VITE_NEWSLETTER_FORM_ACTION }}
         run: npm run build:pages
 
       - name: Setup Pages

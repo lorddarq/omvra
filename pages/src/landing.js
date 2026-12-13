@@ -705,7 +705,7 @@ const cubes = [...cubeDemo.querySelectorAll(".workspace-cube")];
     if (parent) parent.appendChild(n);
     return n;
   };
-  for (const S of [9, 5, 3]) {
+  for (const S of [9, 7, 5, 3]) {
     const filter = el(
       "filter",
       { id: "pixel-" + S, "color-interpolation-filters": "sRGB" },
@@ -801,7 +801,15 @@ const cubes = [...cubeDemo.querySelectorAll(".workspace-cube")];
       filter,
     );
     el("feTile", { in: "gap", result: "mask" }, filter);
-    el("feComposite", { in: "poster", in2: "mask", operator: "in" }, filter);
+    el("feComposite", { in: "poster", in2: "mask", operator: "in", result: "pixels" }, filter);
+    // Bring back the original artwork as the pixel size decreases.
+    if (S < 9) {
+      const sharp = (9 - S) / 8;
+      el("feComposite", {
+        in: "SourceGraphic", in2: "pixels", operator: "arithmetic",
+        k2: sharp, k3: 1 - sharp,
+      }, filter);
+    }
   }
 }
 // Pixel FX resolves in discrete steps. Reverse from the current step on interruption.
@@ -812,14 +820,14 @@ function revealCube(active) {
     if (cube.getAttribute("aria-pressed") === String(selected)) continue;
     cube.setAttribute("aria-pressed", String(selected));
     clearTimeout(cubeTimers.get(cube));
-    const target = selected ? 3 : 0;
+    const target = selected ? 4 : 0;
     function advance() {
       const current = Number(cube.dataset.step || 0);
       const next = reduced.matches
         ? target
         : current + Math.sign(target - current);
       cube.dataset.step = next;
-      if (next !== target) cubeTimers.set(cube, setTimeout(advance, 45));
+      if (next !== target) cubeTimers.set(cube, setTimeout(advance, 90));
     }
     advance();
   }

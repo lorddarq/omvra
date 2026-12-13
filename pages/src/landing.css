@@ -394,12 +394,15 @@
   filter: url(#pixel-9);
 }
 .workspace-cube[data-step="1"] svg {
-  filter: url(#pixel-5);
+  filter: url(#pixel-7);
 }
 .workspace-cube[data-step="2"] svg {
-  filter: url(#pixel-3);
+  filter: url(#pixel-5);
 }
 .workspace-cube[data-step="3"] svg {
+  filter: url(#pixel-3);
+}
+.workspace-cube[data-step="4"] svg {
   filter: none;
 }
 .cube-grid .workspace-cube[aria-pressed="true"] {
@@ -415,8 +418,8 @@
   .workspace-cube path,
   .workspace-cube .cube-label {
     transition:
-      fill 150ms ease-out,
-      opacity 150ms ease-out;
+      fill 300ms ease-in-out,
+      opacity 300ms ease-in-out;
   }
 }
 .workspace-cube:focus-visible .cube-top {

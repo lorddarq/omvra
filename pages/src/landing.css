@@ -312,6 +312,39 @@
 .rest-task .session .followup {
   display: none;
 }
+.chat-example {
+  padding: 14px;
+  margin-bottom: 12px;
+  border: 1px solid #e4e4e8;
+  border-radius: 18px;
+  box-shadow: 0 4px 18px #2020300a;
+  color: #282830;
+  font: 400 14px/1.5 geist, sans-serif;
+}
+.chat-example div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: 12px;
+  color: #585866;
+}
+.chat-example span:first-child {margin-right:auto;font-size:20px}
+.chat-example span:last-child {
+  background:#19191c;
+  color:white;
+  border-radius:50%;
+  font: 18px/27px geist;
+  width:27px;
+  text-align:center;
+  margin-left:8px;
+}
+.provider-demo:has([data-provider="Claude Code"][aria-pressed="true"]) .chat-example span:last-child {
+  background:#c45c36;
+  border-radius:6px;
+}
+.agent-setup summary {cursor:pointer;font:500 13px geist;margin-top:16px}
+#privacy strong {font-weight:600;color:#343a4b}
 .provider-task {
   box-shadow: 0 12px 30px #29214a17;
   text-align: left;

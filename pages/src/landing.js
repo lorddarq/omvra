@@ -612,6 +612,7 @@ function showProvider(provider) {
     ),
   );
   document.querySelector(".provider-status b").textContent = provider;
+  document.querySelector(".chat-agent").textContent = provider === "Codex" ? "Codex" : "Claude";
   commandLabel.textContent = "Add Omvra MCP to " + provider;
   mcpCommand.value =
     provider === "Codex"

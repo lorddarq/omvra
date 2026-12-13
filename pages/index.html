@@ -329,11 +329,9 @@
         <div
           ><h2 id="connect-title">Bring the agent<br />you already use.</h2
           ><p
-            >Start Claude Code or Codex on a task from Omvra. Compatible ACP
-            runtimes can run in supervised sessions, too.</p
+            >Open a task in Omvra and ask Codex or Claude Code to work on it. Follow the progress and review the result right there.</p
           ><p
-            >If your assistant runs separately, connect it to the workspace
-            through MCP and choose what it can access.</p
+            >Prefer working in chat? Connect a compatible assistant to Omvra, choose what it can access, then ask about your tasks in the chat window you already use.</p
           ><a href="https://github.com/lorddarq/omvra#readme"
             >Read the setup guide ↗</a
           ></div
@@ -361,7 +359,10 @@
                 aria-pressed="false"
                 ><img alt="" src="ui/imgFrame2.svg" />Claude Code</button
               ></div
-            ><div class="card provider-task"
+            ><div class="chat-example" aria-label="Example prompt">
+              Find “Fix CSV export” in Omvra. Check how we handle commas inside quotes and add a regression test.
+              <div aria-hidden="true"><span>＋</span><span class="chat-agent">Codex</span>⌄<span>↑</span></div>
+            </div><div class="card provider-task"
               ><div class="row title"
                 ><img src="ui/2931imgFrame1.svg" alt="" />Fix CSV export</div
               ><div class="detail">Keep commas inside quoted fields.</div
@@ -369,11 +370,10 @@
                 ><i aria-hidden="true"></i><b>Codex</b
                 ><span>Connected</span></div
               ></div
-            ><div class="provider-command"
+            ><details class="agent-setup"><summary>Show setup command</summary><div class="provider-command"
               ><label for="mcp-command">Add Omvra MCP to Codex</label
               ><p class="command-intro"
-                >Registers Omvra’s local MCP endpoint with the selected
-                agent.</p
+                >Run this command to let your assistant connect to Omvra on this computer.</p
               ><div class="command-entry"
                 ><input
                   id="mcp-command"
@@ -402,7 +402,7 @@
               ><small id="mcp-command-note"
                 >Start MCP in Omvra and set OMVRA_MCP_TOKEN in your shell.
                 Update the local URL if your settings differ.</small
-              ></div
+              ></div></details
             ><div
               class="provider-more"
               aria-label="Other tools to check for compatibility"
@@ -429,11 +429,9 @@
         <div
           ><h2 id="privacy-title">Your workspace lives on your computer.</h2
           ><p
-            >Plan offline without an Omvra account. Export a backup when you
-            want to move or restore your workspace.</p
+            >No Omvra account is required. It saves your projects, tasks and milestones on this computer, so you can keep planning offline.</p
           ><p
-            >Connected agents can send the context you share to their provider.
-            Check those settings before sharing sensitive work.</p
+            ><strong>When you use AI</strong><br />A fully local model can process your work on this computer. With cloud services like Claude or Codex, the context you share leaves your computer. Whether they use it for training depends on the provider, your plan and your settings.</p
           ></div
         >
         <figure class="rest-art"
@@ -657,19 +655,12 @@
           ><details
             ><summary>Which AI agents can I use?</summary
             ><p
-              >Omvra can launch configured Claude Code and Codex CLI sessions,
-              as well as compatible ACP runtimes. External MCP-compatible
-              assistants can connect to the workspace through its built-in MCP
-              server. Launching a supervised session and connecting an external
-              assistant are separate ways to use Omvra.</p
+              >Start Codex or Claude Code from a task, or use another agent that supports the Agent Client Protocol (ACP). To work from a separate chat window, choose an assistant that can connect to a local Model Context Protocol (MCP) server.</p
             ></details
           ><details
             ><summary>Do I need my own AI account or subscription?</summary
             ><p
-              >Yes. Bring your own installed agent and authenticate it with its
-              provider. Omvra is free and does not include AI usage; any
-              subscription, credentials, or usage charges depend on the provider
-              you choose.</p
+              >You don’t need an Omvra account. If you connect an AI assistant, its provider may require a separate account or a paid plan. Omvra doesn’t include AI usage.</p
             ></details
           ><details
             ><summary>Can I use Omvra without AI?</summary

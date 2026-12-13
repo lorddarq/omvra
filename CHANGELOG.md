@@ -2,6 +2,19 @@
 
 All notable changes for Omvra release candidates should be documented in this file.
 
+## 0.3.267 - 2026-12-13
+
+### Security
+
+- Update Electron to 43.9.2 and Electron Builder to 26.18.0.
+- Update the Windows process launcher and archive and file-matching dependencies used to build Omvra. A clean install of this release reported no known vulnerabilities in npm audit.
+
+### Changed
+
+- Show workspace data operation results as toast notifications in Settings.
+- Add agent guidance for planning, resuming work, resolving blockers and handing completed work back for review.
+- Refresh the Omvra website with interactive task previews, chat examples and clearer information about local storage and AI providers.
+
 ## 0.3.265 - 2026-11-17
 
 - Restore permission and input cards for fresh tasks and follow-up turns by preserving request arrays across IPC, including request ID zero.

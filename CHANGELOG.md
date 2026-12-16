@@ -2,6 +2,16 @@
 
 All notable changes for Omvra release candidates should be documented in this file.
 
+## 0.3.268 - 2026-12-17
+
+### Changed
+
+- Redesign the first-run tour around one task and one agent profile, built from Omvra's own components: how work moves across the board, making a task, giving an agent a profile, assigning it, connecting Claude Desktop, ChatGPT or Claude Code over MCP, starting work from Omvra and reviewing the outcome.
+- Show how an AI app works as the assigned profile, with a switcher for Claude Desktop, ChatGPT and Claude Code.
+- Explain the two MCP connection options: the Local connection command for Claude Desktop and Claude Code, and the Public URL for ChatGPT desktop.
+- Redesign the "Let's get you started" checklist with step descriptions, a segmented progress bar and a Continue button that opens the next step.
+- Show the new tour once to people who completed or dismissed the previous one.
+
 ## 0.3.267 - 2026-12-13
 
 ### Security

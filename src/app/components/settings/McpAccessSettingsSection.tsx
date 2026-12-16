@@ -41,10 +41,10 @@ interface McpAccessSettingsSectionProps {
   onRunHealthCheck: () => void;
 }
 
-const FIELD_CLASS =
+export const FIELD_CLASS =
   'h-9 rounded-xl border-[#e5e7eb] bg-white px-3 text-sm font-medium text-[#71717a] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-[box-shadow,border-color] placeholder:text-[#b5b5ba] focus-visible:ring-gray-200';
-const LABEL_CLASS = 'text-sm font-semibold leading-5 text-[#71717a]';
-const DESCRIPTION_CLASS = 'text-xs leading-5 text-[#7f8796] text-pretty';
+export const LABEL_CLASS = 'text-sm font-semibold leading-5 text-[#71717a]';
+export const DESCRIPTION_CLASS = 'text-xs leading-5 text-[#7f8796] text-pretty';
 const ACTION_CLASS =
   'inline-flex min-h-7 items-center gap-1.5 rounded-lg px-1 text-sm font-semibold text-[#1d6fd7] outline-none transition-[color,background-color] hover:bg-[#1d6fd7]/5 hover:text-[#1459b3] focus-visible:ring-2 focus-visible:ring-[#1d6fd7]/25';
 
@@ -263,7 +263,7 @@ export function McpAccessSettingsSection({
   );
 }
 
-function CopySettingField({
+export function CopySettingField({
   id,
   label,
   description,
@@ -297,7 +297,7 @@ function CopySettingField({
   );
 }
 
-function ReadOnlyCopyField({
+export function ReadOnlyCopyField({
   id,
   label,
   description,

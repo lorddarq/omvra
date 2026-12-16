@@ -26,7 +26,7 @@ test('onboarding completion is versioned and dismissals suppress first-run repla
   assert.equal(await hasCompletedOnboarding(), false);
   await persistOnboardingStatus('dismissed');
   assert.equal(await hasCompletedOnboarding(), true);
-  assert.deepEqual(JSON.parse(values.get('omvra.onboarding.v1')!), { version: 1, status: 'dismissed' });
+  assert.deepEqual(JSON.parse(values.get('omvra.onboarding.v1')!), { version: 2, status: 'dismissed' });
 });
 
 test('onboarding restores focus to a stable control when its opener was removed', () => {

@@ -1,6 +1,6 @@
 import { getJSON, setJSON } from './storage.ts';
 
-export const ONBOARDING_VERSION = 1;
+export const ONBOARDING_VERSION = 2;
 const ONBOARDING_KEY = 'omvra.onboarding.v1';
 
 export type OnboardingStatus = 'completed' | 'dismissed';

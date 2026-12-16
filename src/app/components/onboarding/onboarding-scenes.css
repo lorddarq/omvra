@@ -1,0 +1,96 @@
+/* Onboarding scenes: live app components staged at true scale. Only story helpers live here;
+   every surface, card, field and column uses the app's own classes. */
+
+.omvra-scene-stage { position: relative; width: 660px; height: 330px; pointer-events: none; text-align: left; }
+.omvra-scene-stage button, .omvra-scene-stage input, .omvra-scene-stage textarea { pointer-events: none; }
+
+/* Surfaces reuse the elevated panel treatment from the settings and task panels. */
+.omvra-scene-surface { overflow: hidden; border: 1px solid rgba(0, 0, 0, 0.06); border-radius: 0.875rem; background: #fff; box-shadow: 0 0 1px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.06), 0 8px 24px rgba(15, 23, 42, 0.08); }
+.omvra-scene-dialog { border: 1px solid rgba(0, 0, 0, 0.08); border-radius: 1rem; background: #fff; padding: 20px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.14); z-index: 5; }
+.omvra-scene-crop { -webkit-mask-image: linear-gradient(#000 78%, transparent); mask-image: linear-gradient(#000 82%, transparent); }
+
+/* Columns: the live .kanban-column-shell, positioned. */
+/* Doubled class so the live Kanban stylesheet (position: relative) cannot win on load order. */
+.omvra-scene-column.omvra-scene-column { position: absolute; top: 0; height: 330px; }
+.omvra-scene-task-list { overflow: hidden; }
+.omvra-scene-column .kanban-task-card-ui { min-width: 0; cursor: default; }
+.omvra-scene-column-swap .kanban-column-accent, .omvra-scene-column-swap .kanban-column-title-text { transition: background-color .25s ease, color .25s ease; }
+
+/* Welcome board: two columns in view, the track pans with the card. */
+.omvra-scene-board { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+.omvra-scene-board-track { position: absolute; inset: 0 auto 0 50px; }
+.omvra-scene-moving-card { position: absolute; left: 10px; top: 106px; z-index: 3; border-radius: 0.75rem; transition: box-shadow .3s ease; }
+.omvra-scene-moving-card.is-working, .omvra-scene-focus { box-shadow: 0 1px 1px rgba(15, 23, 42, 0.04), 0 4px 8px rgba(15, 23, 42, 0.05), 0 14px 28px rgba(15, 23, 42, 0.1); }
+.omvra-scene-moving-card.is-working { box-shadow: 0 1px 1px rgba(15, 23, 42, 0.04), 0 4px 8px rgba(26, 96, 203, 0.06), 0 16px 32px rgba(26, 96, 203, 0.16); }
+/* The focal card keeps the card's own hairline but drops it to near-invisible, so only the lift reads. */
+.omvra-scene-focus .kanban-task-card-ui, .omvra-scene-moving-card .kanban-task-card-ui { border-color: transparent; box-shadow: none; }
+
+/* Agent accent marks where an agent or MCP acts. */
+.omvra-scene-traces { position: absolute; inset: 0; width: 660px; height: 330px; overflow: visible; pointer-events: none; }
+.omvra-scene-traces path { fill: none; stroke: #e2e5ea; stroke-width: 1.5; stroke-linecap: round; transition: stroke .25s ease; }
+.omvra-scene-traces path.is-on { stroke: rgba(26, 96, 203, 0.7); }
+.omvra-scene-traces.is-dashed path { stroke-dasharray: 3 3; stroke: #d4d8de; }
+.omvra-scene-traces.is-dashed path.is-on { stroke: rgba(26, 96, 203, 0.55); }
+.omvra-story-pulse { position: absolute; left: 0; top: 0; z-index: 6; width: 8px; height: 8px; border-radius: 50%; background: var(--omvra-color-action-primary); box-shadow: 0 0 0 4px rgba(26, 96, 203, 0.16); offset-rotate: 0deg; }
+.omvra-story-cursor { position: absolute; left: 0; top: 0; z-index: 30; width: 16px; height: 20px; transform-origin: 2px 1px; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.3)); }
+
+.omvra-scene-callout { position: absolute; left: 0; width: 122px; text-align: right; font: 500 11px/1.4 ui-monospace, "SF Mono", Menlo, monospace; color: #a1a1aa; transition: color .3s ease; }
+.omvra-scene-callout.is-on { color: #52525b; }
+.omvra-scene-flash [data-slot="select-trigger"] { box-shadow: 0 0 0 2px var(--omvra-color-focus-surface); border-color: var(--omvra-color-focus); }
+
+/* Same values as SummaryPill in TaskSummarySection. */
+.omvra-summary-pill { display: inline-flex; min-height: 1.25rem; max-width: 100%; align-items: center; gap: 0.25rem; border: 1px solid rgba(0, 0, 0, 0.1); border-radius: 999px; padding: 0.125rem 0.375rem; color: #71717a; font-size: 11px; font-weight: 600; line-height: 1; }
+
+/* Open Select, drawn statically with the SelectContent / SelectItem values (Radix portals can't be staged). */
+.omvra-scene-listbox { position: absolute; left: 18px; right: 18px; z-index: 10; padding: 4px; border: 1px solid var(--omvra-color-border-default); border-radius: var(--omvra-radius-control, 0.5rem); background: #fff; box-shadow: var(--omvra-elevation-floating, 0 12px 32px rgba(0, 0, 0, 0.14)); }
+.omvra-scene-option { display: flex; align-items: center; gap: 0.5rem; border-radius: 0.25rem; padding: 0.375rem 0.5rem; font-size: 0.875rem; color: #3f3f46; }
+.omvra-scene-option.is-active { background: var(--accent, #f4f4f5); }
+
+/* MCP: settings panel and client tiles. */
+.omvra-scene-mcp .space-y-3 { --tw-space-y-reverse: 0; }
+.omvra-scene-mcp .space-y-3 > :not(:first-child) { margin-top: 0.375rem; }
+.omvra-scene-client { position: absolute; left: 434px; width: 226px; height: 84px; display: flex; align-items: center; gap: 12px; padding: 0 14px; border: 1px solid rgba(0, 0, 0, 0.06); border-radius: 0.75rem; background: #fff; box-shadow: 0 0 1px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.06), 0 2px 4px rgba(0, 0, 0, 0.04); transition: box-shadow .3s ease; }
+.omvra-scene-client.is-quiet { opacity: 0.6; }
+.omvra-scene-client.is-on { border-color: transparent; box-shadow: 0 1px 1px rgba(15, 23, 42, 0.04), 0 4px 8px rgba(26, 96, 203, 0.06), 0 16px 32px rgba(26, 96, 203, 0.16); }
+.omvra-scene-client-icon { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 0.5rem; background: rgba(0, 0, 0, 0.04); color: #52525b; }
+
+/* Agent client window, redrawn in Omvra's own type and greys. */
+.omvra-scene-window > * { position: absolute; }
+.omvra-scene-titlebar { inset: 0 0 auto 0; height: 30px; display: flex; align-items: center; gap: 6px; padding: 0 12px; border-bottom: 1px solid rgba(0, 0, 0, 0.06); background: #fafafa; }
+.omvra-scene-titlebar span { width: 8px; height: 8px; border-radius: 50%; background: #e1e3e7; }
+.omvra-scene-titlebar b { margin-left: 8px; font-size: 12px; font-weight: 500; color: #71717a; }
+.omvra-scene-bubble { right: 14px; max-width: 340px; white-space: nowrap; padding: 8px 12px; border-radius: 14px 14px 4px 14px; background: #f4f4f5; font-size: 13px; line-height: 1.4; color: #27272a; }
+.omvra-scene-tool { left: 14px; right: 14px; display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border: 1px solid rgba(0, 0, 0, 0.08); border-radius: 8px; font: 500 11.5px/1 ui-monospace, "SF Mono", Menlo, monospace; color: var(--omvra-color-action-primary); background: #fff; }
+.omvra-scene-tool-result { margin-left: 14px; padding: 6px 10px; border-left: 2px solid rgba(0, 0, 0, 0.07); font-size: 12px; line-height: 1.6; color: #3f3f46; }
+.omvra-scene-k { display: inline-block; width: 70px; color: #a1a1aa; }
+.omvra-scene-reply { left: 14px; right: 14px; font-size: 13px; line-height: 1.45; color: #3f3f46; }
+.omvra-scene-term, .omvra-scene-term-call, .omvra-scene-term-line { left: 14px; right: 10px; font: 12px/22px ui-monospace, "SF Mono", Menlo, monospace; color: #3f3f46; white-space: nowrap; }
+.omvra-scene-term-call { color: var(--omvra-color-action-primary); }
+.omvra-scene-term-result { padding-left: 14px; font: 12px/20px ui-monospace, "SF Mono", Menlo, monospace; color: #3f3f46; }
+.omvra-scene-term-line { font-family: inherit; font-size: 12.5px; color: #71717a; white-space: normal; line-height: 1.45; }
+
+/* Timeline: day header and faint day grid, bars use the live .timeline-task-bar. */
+.omvra-scene-days { display: grid; grid-template-columns: repeat(10, 37px); padding: 8px 14px 0; font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; color: #a1a1aa; }
+.omvra-scene-days span { text-align: center; }
+.omvra-scene-days .is-today { color: var(--omvra-color-action-primary); font-weight: 650; }
+.omvra-scene-grid { position: absolute; left: 14px; top: 76px; bottom: 0; display: grid; grid-template-columns: repeat(10, 37px); pointer-events: none; }
+.omvra-scene-grid span { border-left: 1px dashed rgba(0, 0, 0, 0.045); }
+.omvra-scene-timeline .timeline-task-bar { transition: none; }
+
+/* Replay: icon only, quiet, under the illustration. */
+.omvra-scene-replay { position: absolute; bottom: 0; left: 50%; z-index: 40; display: grid; place-items: center; width: 28px; height: 28px; transform: translateX(-50%); border: 1px solid rgba(0, 0, 0, 0.06); border-radius: 999px; background: rgba(255, 255, 255, 0.6); color: #8a8a91; backdrop-filter: blur(8px); transition: color .15s ease, background-color .15s ease; }
+.omvra-scene-replay:hover { color: #3d3d42; background: #fff; }
+.omvra-scene-replay:focus-visible { outline: 2px solid var(--omvra-color-focus); outline-offset: 2px; }
+
+/* AI app switcher: translucent view toggle, each app gets its own tint when active. */
+.omvra-scene-apps.view-toggle { background: rgba(255, 255, 255, 0.38); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.05); backdrop-filter: blur(10px); padding: 3px; }
+.omvra-scene-apps .view-toggle-indicator { inset-block: 3px; left: 3px; background: rgba(255, 255, 255, 0.85); }
+.omvra-scene-apps .view-toggle-button { min-height: 1.625rem; gap: 6px; color: #8a8a91; }
+.omvra-scene-apps .view-toggle-button::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--app-tint); opacity: .45; transition: opacity .2s ease; }
+.omvra-scene-apps .view-toggle-button.active { color: var(--app-ink); }
+.omvra-scene-apps .view-toggle-button.active::before { opacity: 1; }
+.omvra-scene-apps [data-app="claude-desktop"] { --app-tint: #d97757; --app-ink: #9a4a2e; }
+.omvra-scene-apps [data-app="chatgpt"] { --app-tint: #10a37f; --app-ink: #0d6e57; }
+.omvra-scene-apps [data-app="claude-code"] { --app-tint: #3d3d42; --app-ink: #27272a; font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+.omvra-scene-window[data-app="claude-desktop"] .omvra-scene-titlebar b { color: #9a4a2e; }
+.omvra-scene-window[data-app="chatgpt"] .omvra-scene-titlebar b { color: #0d6e57; }

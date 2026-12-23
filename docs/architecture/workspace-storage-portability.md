@@ -1,0 +1,185 @@
+# Workspace storage: portability, switching computers and performance
+
+**Status:** Proposed. No code has changed. Sorin accepts the design with task 3 of the plan, before the database and folder work starts.
+**Date:** 2026-12-24
+**Product plan:** [UI 2.0 redesign gaps](../plans/UI-2.0-REDESIGN-GAP-PRD.md)
+**Builds on:** [Storage architecture review](storage-architecture-review.md), [Agent-work SQLite storage](agent-work-sqlite-storage.md)
+
+## Outcome
+
+A person can keep their Omvra workspace in a folder they choose, including one synced by iCloud Drive, and open it from Omvra on another computer. There is no Omvra account or server. Everyday saves get faster because they write only what changed.
+
+**Not in this work:** a phone app, sharing one workspace between several people, live co-editing, an Omvra-hosted sync service, or running an agent session from two computers.
+
+## Where we are now
+
+Measured on the installed app's store on 2026-12-24. Sizes only; no content was recorded.
+
+| Fact | Evidence |
+| --- | --- |
+| The workspace is one JSON file of 5.18 MB. A save goes through `electron-store`, which writes the complete file. | `electron/main.cjs:87`, `electron/ipc/store.cjs` (`store/set-many`) |
+| The renderer sends the complete task list whenever any task changes. | `src/app/store/workspacePersistence.ts` |
+| Tasks are 2.95 MB of the file, and task descriptions are 2.16 MB of that. 333 of 650 tasks are archived but still rewritten on every save. | Key and field sizes |
+| Three abandoned temporary copies, 13.2 MB together, sit next to the store. | `omvra-store.json.tmp-*`, dated August, October and December |
+| If saving to the store fails, the helper catches the error and writes to browser storage instead. The person is not told. | `src/app/utils/storage.ts`, `persistJSONBatchWithElectronMirror` |
+| "Storage usage" in Settings measures browser storage, not the workspace. | `src/app/hooks/useStorageMeter.ts` |
+| Saving people drops any field the running version does not know. | `sanitizePeople`, `src/app/services/workspaceBackup.ts:346` |
+| Attachments store absolute paths. Embedded copies go into the app's own data folder. | `TaskAttachment.path`, `electron/ipc/attachments.cjs` |
+| Agent sessions and events already live in SQLite, behind one worker, with migration, retention and recovery. | `electron/services/agent-work-*.cjs` |
+| The stdio MCP script opens the store by itself, outside the app's process. | `electron/scripts/mcp-stdio.cjs` |
+
+Two consequences for multi-device use. An older Omvra on one computer could erase fields written by a newer one. And an attachment added on one Mac will not open on another.
+
+## Constraints from the platforms
+
+- **A live SQLite database must not sit in a synced folder.** SQLite's documentation says a database separated from its `-wal` file can lose committed transactions or become corrupted ([WAL](https://www.sqlite.org/wal.html)), and that WAL needs every process on the same computer. A sync service copies those files separately and at different times. See also [SQLite over a network](https://www.sqlite.org/useovernet.html).
+- **iCloud Drive settles conflicts on its own terms.** Depending on where the file lives, it keeps a winning version and a hidden losing one, or creates a duplicate file ([TN2336](https://developer.apple.com/library/content/technotes/tn2336/_index.html)). Two computers writing one file is therefore a data-loss risk.
+- **Files may not be on the disk.** Obsidian tells people to set their vault to *Keep Downloaded* for this reason ([Obsidian help](https://obsidian.md/help/sync-notes)). Omvra has to detect a file that is listed but not downloaded, and must never read it as empty.
+
+Measured on one Mac ([research](../research/synced-folder-behaviour.md)): a new 1.2 MB file was uploaded in 4.6 s, 5.4 s at the slowest. A replaced file was wrongly reported as uploaded for up to 0.3 s, so copies must never be overwritten. Not yet measured: arrival on a second Mac, lid, sleep and offline. Dropbox, OneDrive and Syncthing are covered from documentation only.
+
+## Recommended design
+
+**Use case (Sorin, 2026-12-24):** one person works on computer A, then moves to computer B, links the same iCloud folder and carries on. They do not work on both at once. The data stays private to them.
+
+The first idea was to keep the SQLite file itself in that folder and link to it. The folder and the link are right. The live database file is the flaw, for three reasons:
+
+1. **Corruption.** SQLite keeps recent saves in a second file. iCloud copies the two at different times.
+2. **Arriving too early.** iCloud decides when to upload and download. If B opens before A's last work arrives, B continues from old data and the two versions split. With one shared file, one side's work is then lost.
+3. **Computer A may still be working.** One person can leave A open with an agent running. That agent keeps writing after the person has moved to B.
+
+So the database stays local on each computer, and the folder holds **finished copies** of it.
+
+```text
+Computer A                                Folder you link (iCloud Drive, or any folder)
+┌──────────────────────────────┐          Omvra Workspace/
+│ Omvra                        │ finished   workspace.json      id and format version
+│  └ workspace.sqlite (live)   │ ───────▶   copies/             numbered, never edited
+│  └ agent-work.sqlite (local) │   copy     attachments/        files named by content
+│  └ settings for this Mac     │            skills/             optional
+└──────────────────────────────┘                 │
+Computer B: its own live database  ◀─────────────┘  loads the newest copy
+```
+
+1. **Leaving A.** After a short quiet period, and on quit or sleep, Omvra makes a complete, checked copy, compresses it and moves it into the folder under a new name. It never edits a published copy.
+2. **Arriving on B.** Omvra finds the newest copy, waits for it to download, checks it, and loads it. Each copy records which copy it was made from, so B knows whether it is simply catching up.
+3. **If the two versions split anyway,** Omvra compares both with the last copy they shared. Work on different tasks, or different fields of one task, is combined. If both changed the same text, the person chooses, and the other version is kept. A delete never silently beats an edit.
+4. **Honest status.** Settings and the status bar say "Saved to folder", "Uploaded, safe to switch" or "Waiting for iCloud". "Uploaded" appears only if the system confirms it. Apple exposes an [upload state](https://developer.apple.com/documentation/foundation/urlresourcekey/ubiquitousitemisuploadedkey) for iCloud files; Electron needs a small native helper to read it, which the research task must prove.
+5. **Clean-up.** Keep the newest copies, the last copy shared by all known computers, and one a day for a week. This also gives the person a simple restore history.
+6. **Unknown fields survive.** Every version preserves fields it does not understand. A folder with a newer format opens read-only.
+7. **Local-only stays the default.** Without a linked folder, Omvra works as it does today, only faster.
+
+### Is iCloud fast enough?
+
+Measured on this Mac on 2026-12-24 with a temporary copy of the real workspace, deleted afterwards:
+
+| Step | Result |
+| --- | --- |
+| Make a finished copy | 9 ms, 5.6 MB |
+| Compress it | 106 ms, down to 1.2 MB |
+| Save one typical task to SQLite | 4 ms, writing about 4 KB |
+| Rewrite the full JSON file, as today | 58 ms, writing 5.18 MB |
+
+A 1.2 MB upload is small, so size is not the concern. **Timing is:** iCloud gives no promise about when it uploads, and closing the lid straight after work can delay it. That is why status is shown and why a split must be recoverable. Actual iCloud delay has not been measured; task 2 does that between two computers.
+
+### What syncs and what stays on each computer
+
+| Syncs | Stays on this computer |
+| --- | --- |
+| Tasks, comments, time entries, archive | Access tokens, MCP host, port and token |
+| Projects, milestones, columns | Agent app paths, arguments and sign-in state |
+| People and agent profiles, including preferred model and skills | Project folder paths (linked again on each computer) |
+| Goals, policies and accepted evidence | Agent sessions, live events and activity history |
+| Attachments copied into the workspace | Window size, scroll position, collapsed rows |
+| Skills folder, if the person turns it on | Performance logs, caches, MCP audit log |
+
+A task shows that an agent worked on it and what was accepted. Session detail stays on the computer that ran it.
+
+### Agents and revisions
+
+- `__mcpRevision` stays the check for writes on one computer. It does not decide which computer's copy is newer; the copy's own history does.
+- A newer copy is loaded only when no agent session is running and nothing is unsaved. Combined changes go through the same main-process service as MCP and the interface, and raise the revision. An agent holding an old copy is refused, as it is today.
+- One active agent session is enforced per computer. Another computer sees "Edgar is working on Sorin's MacBook" as information only, and starting the same task there warns first.
+- Goal schedules run on one chosen computer, so a schedule cannot fire twice.
+
+### Privacy
+
+The folder never contains tokens, sign-ins, raw prompts or transcripts. The files are otherwise readable by anyone who can open the folder, and by the sync provider unless the person uses its end-to-end option. Settings must say so in plain words. Encrypting the folder with a passphrase is a possible later addition; the format reserves a field for it.
+
+## Alternatives considered
+
+| Option | Why not |
+| --- | --- |
+| Put the live SQLite file in iCloud Drive and link to it | Corruption, stale opens and lost work, as above. |
+| Publish every small change as its own file and merge continuously | Built for several devices editing at once. More parts, and more to clean up, than one person switching computers needs. The folder format leaves room to add it. |
+| Keep the single JSON file and move it to iCloud Drive | Two devices write one file, so one loses changes. Still rewrites everything per save. |
+| One file per record, shared by all devices (closest to Obsidian) | Readable, but two devices still edit the same file, and 650 tasks with comments means many small files to track. Reconsider as an *export* format. |
+| Rely on a lock file so only one computer can open the workspace | A lock arrives as late as the data does, so it cannot stop a split. Shown as a hint ("open on MacBook, 5 minutes ago"), never trusted as protection. |
+| CloudKit or a hosted service | Apple-only, or needs accounts and servers. Both contradict the goal. |
+
+## Rollout and rollback
+
+Each stage ships alone and is useful without the next.
+
+1. **Repository boundary.** All reads and writes go through one main-process service that accepts record changes. Storage stays JSON. Failed saves become visible, and abandoned temporary files are cleaned up safely.
+2. **Local SQLite.** Backup, import, verify, then switch reads and writes together, reusing the agent-work migration pattern. No period of writing to both.
+3. **Choose the data folder.** Move, link or unlink. Attachments get workspace-relative names.
+4. **Carry the workspace between computers.** Publish, load and recover from a split. Marked Beta until the two-computer tests pass.
+
+**Rollback:** before the first write after switching, restore the verified backup. After it, export from SQLite back to the backup format; never switch an old JSON file back on. An older app that finds the switch marker must refuse to write.
+
+## Performance targets
+
+Proposed; the first storage task confirms them against a measured baseline using a copy sized like today's store and one ten times larger.
+
+| Measure | Target |
+| --- | --- |
+| Data written when one task changes | Under 50 KB (today: the full 5.18 MB file) |
+| Main process blocked by a save | Under 16 ms at the 95th percentile |
+| Open the workspace, 650 tasks | No slower than today |
+| Open the workspace, 6,500 tasks | Under 2 seconds to a usable view |
+| Load a newer copy from the folder | Under 2 seconds once downloaded, with no frame longer than 50 ms |
+| Publish a copy | Off the main process; no visible pause |
+
+SQLite does not by itself reduce React re-rendering. Sending changed records, not full lists, is what helps there, so it is part of stage 1.
+
+## Proof required before release
+
+- Kill the app during save, migration, publish and load. No accepted change is lost, and only one store is in charge afterwards.
+- Work on A, switch to B, switch back, ten times. Nothing is lost and no question is asked.
+- Open B before A's last copy arrives, then let it arrive. Both sets of work survive.
+- Leave an agent running on A while working on B. Both sets of work survive.
+- Copies arrive late, out of order, duplicated, truncated, or listed but not downloaded.
+- Clocks differ by an hour. A computer returns after 60 days. A computer is removed.
+- An older version opens a newer folder. Newer fields survive.
+- Folder removed, full, read-only, or signed out of iCloud: the app keeps working locally and says what is wrong.
+- A search of the synced folder finds no tokens, sign-ins, prompts or transcripts.
+- Backup and restore round-trip, including attachments.
+
+## Open decisions
+
+| # | Decision | Recommendation | Who decides |
+| --- | --- | --- | --- |
+| S-1 | How the workspace moves between computers | **Direction set by Sorin 2026-12-24:** one person switching computers. Technical design proposed here: live database local, finished copies in the folder | Sorin accepts it with task 3, before tasks 5 to 8 start |
+| S-2 | Which sync services we promise | iCloud Drive on macOS first; others "may work" until tested | Sorin, after research |
+| S-3 | How long the quiet period before publishing a copy is | 30 seconds, and always on quit | Arc, after research |
+| S-4 | Largest attachment copied into the workspace | Ask above 25 MB | Sorin |
+| S-5 | Native helper for upload status, if research shows it is needed | Yes, if it can be signed and shipped with the app; otherwise say only "Saved to folder" | Arc |
+
+## Measurements: saving only what changed (JSON file, before SQLite)
+
+Recorded on 24 December 2026 with `node scripts/workspace-storage/benchmark.cjs` (Node 26.13.1, macOS arm64, made-up data).
+One task title changes per save. "Blocked" is how long the main process is busy in the save handler, excluding the listeners that run after it.
+Both save methods were measured in the same run. "Open" reads the file and copies the task list; it is not full app start-up.
+
+| Workspace | File | Save method | Sent per save | Blocked, median | Blocked, p95 |
+| --- | --- | --- | --- | --- | --- |
+| Today, 650 tasks | 5.3 MB | Full list (before) | 2,940,299 B | 19.4 ms | 22.5 ms |
+| Today, 650 tasks | 5.3 MB | Changed record (after) | 146 B | 15.3 ms | 20.8 ms |
+| 10×, 6,500 tasks | 53.1 MB | Full list (before) | 29,422,198 B | 212.2 ms | 218.6 ms |
+| 10×, 6,500 tasks | 53.1 MB | Changed record (after) | 147 B | 136.3 ms | 147.5 ms |
+
+Open: 10.2 ms median today, 114.8 ms at 10×.
+The first baseline, taken before any code changed, was slower and noisier for the full list: 23.9 ms (p95 34.6) today and 281.3 ms (p95 521.2) at 10×.
+
+The whole JSON file is still read and written on every save, so bytes written to disk have not changed and most of the blocked time remains. SQLite is what removes it.

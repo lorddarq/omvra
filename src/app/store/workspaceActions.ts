@@ -44,6 +44,7 @@ interface WorkspaceActionOptions {
   setStatusColumns: Dispatch<SetStateAction<StatusColumnState[]>>;
   setPreferences: Dispatch<SetStateAction<AppPreferences>>;
   setGoalPolicy: Dispatch<SetStateAction<GoalPolicyV1>>;
+  setReplacement: Dispatch<SetStateAction<number>>;
   createDefaultPreferences: (statusColumns?: StatusColumnState[]) => AppPreferences;
 }
 
@@ -58,10 +59,12 @@ export function useWorkspaceActions(options: WorkspaceActionOptions) {
     setStatusColumns,
     setPreferences,
     setGoalPolicy,
+    setReplacement,
     createDefaultPreferences,
   } = options;
 
-  const replaceWorkspaceSnapshot = useCallback((snapshot: WorkspaceSnapshot) => {
+  /** Saves only the differences, so changes made elsewhere in the meantime survive. */
+  const mergeWorkspaceSnapshot = useCallback((snapshot: WorkspaceSnapshot) => {
     setTimelineSwimlanes(snapshot.timelineSwimlanes);
     setTasks(snapshot.tasks);
     setMilestones(snapshot.milestones);
@@ -70,6 +73,12 @@ export function useWorkspaceActions(options: WorkspaceActionOptions) {
     setPreferences(snapshot.preferences);
     setGoalPolicy(snapshot.goalPolicy);
   }, [setGoalPolicy, setMilestones, setPeople, setPreferences, setStatusColumns, setTasks, setTimelineSwimlanes]);
+
+  /** Overwrites the stored workspace. For restoring a backup. */
+  const replaceWorkspaceSnapshot = useCallback((snapshot: WorkspaceSnapshot) => {
+    mergeWorkspaceSnapshot(snapshot);
+    setReplacement(count => count + 1);
+  }, [mergeWorkspaceSnapshot, setReplacement]);
 
   const applyMilestoneTaskLinks = useCallback((milestone: ProjectMilestone) => {
     setTasks(previous => syncMilestoneTaskLinks(previous, milestone));
@@ -208,10 +217,12 @@ export function useWorkspaceActions(options: WorkspaceActionOptions) {
     setStatusColumns(defaultSwimlanes);
     setPreferences(createDefaultPreferences(defaultSwimlanes));
     setGoalPolicy(createDefaultGoalPolicy());
-  }, [createDefaultPreferences, setGoalPolicy, setMilestones, setPeople, setPreferences, setStatusColumns, setTasks, setTimelineSwimlanes]);
+    setReplacement(count => count + 1);
+  }, [createDefaultPreferences, setReplacement, setGoalPolicy, setMilestones, setPeople, setPreferences, setStatusColumns, setTasks, setTimelineSwimlanes]);
 
   return useMemo(() => ({
     replaceWorkspaceSnapshot,
+    mergeWorkspaceSnapshot,
     saveMilestone,
     deleteMilestone,
     syncMilestoneTaskLinks: applyMilestoneTaskLinks,
@@ -249,6 +260,7 @@ export function useWorkspaceActions(options: WorkspaceActionOptions) {
     handleUpdateGoalPolicy,
     linkTaskMilestone,
     removeTaskMilestoneLinks,
+    mergeWorkspaceSnapshot,
     replaceWorkspaceSnapshot,
     resetGoalPolicy,
     resetWorkspaceData,

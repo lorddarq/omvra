@@ -445,7 +445,8 @@ export interface TimelineSwimlane {
 
 export interface StorageMeter {
   usedBytes: number;
-  totalBytes: number;
+  /** Null when the system does not report it. */
+  totalBytes: number | null;
   usagePercent: number;
   sourceLabel: string;
 }

@@ -91,6 +91,7 @@ export interface WorkspaceStoreValue {
   goalPolicy: GoalPolicyV1;
   setGoalPolicy: Dispatch<SetStateAction<GoalPolicyV1>>;
   replaceWorkspaceSnapshot: (snapshot: WorkspaceSnapshot) => void;
+  mergeWorkspaceSnapshot: (snapshot: WorkspaceSnapshot) => void;
   saveMilestone: (milestone: ProjectMilestone) => void;
   deleteMilestone: (milestoneId: string) => void;
   syncMilestoneTaskLinks: (milestone: ProjectMilestone) => void;
@@ -170,6 +171,8 @@ export function WorkspaceStoreProvider({ children }: PropsWithChildren) {
     initialState.hasHydratedCanonicalWorkspace
   );
 
+  const [replacement, setReplacement] = useState(0);
+
   useAutoArchive(tasks, statusColumns, preferences.autoArchivePolicy, hasHydratedCanonicalWorkspace, setTasks);
 
   const persistence = useWorkspacePersistence({
@@ -181,6 +184,12 @@ export function WorkspaceStoreProvider({ children }: PropsWithChildren) {
     preferences,
     goalPolicy,
     hasHydratedCanonicalWorkspace,
+    replacement,
+    setTasks,
+    setTimelineSwimlanes,
+    setPeople,
+    setMilestones,
+    setStatusColumns,
   });
 
   useCanonicalWorkspaceHydration({
@@ -199,7 +208,7 @@ export function WorkspaceStoreProvider({ children }: PropsWithChildren) {
     preferencesRef: persistence.preferencesRef,
     goalPolicyRef: persistence.goalPolicyRef,
     pendingCanonicalWritesRef: persistence.pendingCanonicalWritesRef,
-    suppressNextPersistRef: persistence.suppressNextPersistRef,
+    changeTracker: persistence.changeTracker,
   });
 
   const actions = useWorkspaceActions({
@@ -212,6 +221,7 @@ export function WorkspaceStoreProvider({ children }: PropsWithChildren) {
     setStatusColumns,
     setPreferences,
     setGoalPolicy,
+    setReplacement,
     createDefaultPreferences: createDefaultAppPreferences,
   });
 

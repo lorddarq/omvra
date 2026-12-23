@@ -40,7 +40,7 @@ test('store registrar preserves channels and reports preference writes after per
   assert.equal(handlers.get('store/set')(null, 'preferences', value), value);
   assert.equal(store.get('preferences'), value);
   assert.equal(persistedValue, value);
-  assert.deepEqual([...handlers.keys()].sort(), ['store/delete', 'store/export', 'store/get', 'store/get-many', 'store/set', 'store/set-many']);
+  assert.deepEqual([...handlers.keys()].sort(), ['store/apply-changes', 'store/delete', 'store/export', 'store/get', 'store/get-many', 'store/set', 'store/set-many', 'store/usage']);
 });
 
 test('store registrar batches workspace writes into one store assignment', () => {
@@ -95,6 +95,28 @@ test('store registrar reports renderer mutation keys without reading the whole s
   handlers.get('store/delete')(null, 'filters');
 
   assert.deepEqual(mutations, [['tasks'], ['people', 'projects'], ['filters']]);
+});
+
+test('store registrar applies record changes, hints only written keys and clears hints after a failure', () => {
+  const { handlers, ipcMain } = createIpcHarness();
+  let persisted = { omvra: { tasks: { v1: [{ id: 'a', title: 'A' }] } } };
+  let fail = false;
+  const hints = [];
+  let settled = 0;
+  const store = {
+    get: () => undefined,
+    get store() { return structuredClone(persisted); },
+    set store(value) { if (fail) throw new Error('disk full'); persisted = value; },
+  };
+  registerStoreIpcHandlers({ ipcMain, store, preferencesKey: 'preferences', onStoreMutation: keys => hints.push(keys), onStoreMutationSettled: () => { settled += 1; } });
+  const edit = (title, base) => ({ changes: [{ type: 'update', key: 'omvra.tasks.v1', id: 'a', set: { title }, unset: [], base: { title: base } }] });
+
+  assert.equal(handlers.get('store/apply-changes')(null, edit('B', 'A')).ok, true);
+  assert.equal(persisted.omvra.tasks.v1[0].title, 'B');
+  fail = true;
+  assert.throws(() => handlers.get('store/apply-changes')(null, edit('C', 'B')), /disk full/);
+  assert.deepEqual(hints, [['omvra.tasks.v1'], ['omvra.tasks.v1']]);
+  assert.equal(settled, 2);
 });
 
 test('store registrar reads only requested keys', () => {

@@ -695,9 +695,14 @@ export function DataSettingsSection({
             </div>
             <div className="break-words text-xs leading-4 text-[#6a7282] [overflow-wrap:anywhere]">
               <span className="font-bold">{formatBytes(storageMeter.usedBytes)}</span>
-              {' used of '}
-              <span className="font-bold">{formatBytes(storageMeter.totalBytes)}</span>
-              {` available (${storageMeter.usagePercent}%)`}
+              {' used'}
+              {storageMeter.totalBytes !== null && (
+                <>
+                  {' of '}
+                  <span className="font-bold">{formatBytes(storageMeter.totalBytes)}</span>
+                  {` available (${storageMeter.usagePercent}%)`}
+                </>
+              )}
             </div>
             <div className="break-words text-[11px] leading-4 text-[#71717a] [overflow-wrap:anywhere]">
               Source: {storageMeter.sourceLabel}
@@ -772,7 +777,8 @@ export function DataSettingsSection({
 function formatBytes(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
 }
 
 function TasksIcon({ className }: { className?: string }) {

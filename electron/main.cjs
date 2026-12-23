@@ -69,6 +69,7 @@ const { createGoalLifecycleService } = require('./services/goal-lifecycle-servic
 const { runDueSchedules } = require('./services/goal-schedule-service.cjs');
 const { createGoalRuntimeService } = require('./services/goal-runtime-service.cjs');
 const { getBundledSkillsRoot } = require('./services/skill-service.cjs');
+const { createWorkspaceStorageService } = require('./services/workspace-storage-service.cjs');
 const { resolveWorkspaceUserDataPath } = require('./services/workspace-paths.cjs');
 const { createPerformanceLogService } = require('./services/performance-log.cjs');
 
@@ -84,7 +85,14 @@ app.setName(APP_NAME);
 app.setPath('userData', userDataPath);
 if(!app.requestSingleInstanceLock()) app.exit(0);
 app.on('second-instance',()=>{ const window=BrowserWindow.getAllWindows()[0]; if(window){if(window.isMinimized())window.restore();window.focus();} });
-const store = new Store({ name: storeName });
+const store = createWorkspaceStorageService(new Store({ name: storeName }));
+// Runs before anything can save, so no write of ours can be in progress.
+try {
+  const removed = store.removeAbandonedTempFiles();
+  if (removed.length) console.log(`[workspace-storage] Removed ${removed.length} abandoned temporary file(s)`);
+} catch (error) {
+  console.warn('[workspace-storage] Temporary file clean-up skipped:', error?.code || error?.message);
+}
 const performanceLog = createPerformanceLogService({
   logsDirectory: path.join(app.getPath('userData'), 'performance-logs'),
   shell,
@@ -555,6 +563,15 @@ function createWindow() {
     try { dialog.showErrorBox('Renderer crashed', 'The renderer process crashed.'); } catch (e) {}
   });
 
+  // The page refuses to close while it holds changes it could not save.
+  win.webContents.on('will-prevent-unload', event => {
+    if (discardUnsavedChanges || confirmDiscardUnsavedChanges(win, isQuitting ? 'Try again' : 'Keep open')) {
+      event.preventDefault();
+    } else if (isQuitting) {
+      setImmediate(() => app.quit());
+    }
+  });
+
   win.webContents.on('unresponsive', () => recordRendererFailure({ kind: 'unresponsive' }));
   win.webContents.on('responsive', () => console.log('[renderer] responsive again'));
 
@@ -657,9 +674,32 @@ app.on('activate', () => {
   if (BrowserWindow.getAllWindows().length === 0) createWindow();
 });
 
+let isQuitting = false;
+let discardUnsavedChanges = false;
+function confirmDiscardUnsavedChanges(window, keepLabel) {
+  const options = {
+    type: 'warning',
+    buttons: [keepLabel, 'Close without saving'],
+    defaultId: 0,
+    cancelId: 0,
+    message: 'Some changes are not saved',
+    detail: 'Omvra could not save your latest changes. If you close now, they will be lost.',
+  };
+  return (window ? dialog.showMessageBoxSync(window, options) : dialog.showMessageBoxSync(options)) === 1;
+}
+
 let runtimeShutdown = null;
 let runtimeShutdownComplete = false;
 app.on('before-quit', event => {
+  // Ask before shutting services down, while staying open is still possible.
+  if (!isQuitting && store.getLastSaveError() && BrowserWindow.getAllWindows().length > 0) {
+    if (!confirmDiscardUnsavedChanges(BrowserWindow.getAllWindows()[0], 'Keep open')) {
+      event.preventDefault();
+      return;
+    }
+    discardUnsavedChanges = true;
+  }
+  isQuitting = true;
   if (goalScheduleTimer) {
     clearInterval(goalScheduleTimer);
     goalScheduleTimer = null;
@@ -697,6 +737,7 @@ registerStoreIpcHandlers({
   agentWorkManaged: true,
   preferencesKey: PREFERENCES_KEY,
   onStoreMutation: (keys) => keys.forEach(key => pendingRendererStoreMutationKeys.add(key)),
+  onStoreMutationSettled: () => pendingRendererStoreMutationKeys.clear(),
   onPreferencesSet: (value) => {
     if (!value?.goalAuditArchiveDirectory) return;
     archiveMcpAuditEntries(store, store.get('omvra.mcp.audit.v1'));

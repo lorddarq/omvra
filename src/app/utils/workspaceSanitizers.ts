@@ -194,6 +194,7 @@ export function sanitizeMilestones(
       if (projectIds.length === 0 || typeof item.endDate !== 'string' || !item.endDate) return null;
 
       return {
+        ...item,
         id: typeof item.id === 'string' ? item.id : `milestone-${index}`,
         convexId: typeof item.convexId === 'string' ? item.convexId : undefined,
         title: item.title,
@@ -238,6 +239,7 @@ export function sanitizeStatusColumns(
         : legacyPipelineIds.includes(column.id) ? 'open-tasks' : defaults.loadClassification;
 
       return {
+        ...column,
         id: column.id,
         title: column.title,
         color: typeof column.color === 'string' ? column.color : '#9ca3af',
@@ -293,6 +295,7 @@ export function sanitizeTimelineSwimlanes(
       }
 
       return {
+        ...item,
         id: item.id,
         name: item.name,
         description: normalizeOptionalText(item.description) ?? normalizeOptionalText(item.subtitle),
@@ -318,6 +321,7 @@ export function sanitizePeople(value: unknown, fallback: Person[] = []): Person[
       }
 
       return {
+        ...item,
         id: item.id,
         name: item.name,
         role: typeof item.role === 'string' ? item.role : 'Team Member',

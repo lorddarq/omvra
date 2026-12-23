@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
+import { toast } from 'sonner';
 import type { Task } from '../types.ts';
 import { TASKS_KEY } from './workspacePersistence.ts';
 import { createWorkspaceExternalSyncTestHost, type WorkspaceExternalSyncTestHost } from './workspaceExternalSyncTestHost.ts';
@@ -24,13 +25,8 @@ const { handleToolCall } = mcpHandlers as { handleToolCall: (store: unknown, req
 // renderer's exact-match filter silently discards. The renderer side is the
 // real useWorkspacePersistence + useCanonicalWorkspaceHydration pair. Only
 // the IPC transport itself is faked, since that's Electron plumbing with no
-// in-process equivalent to call directly; electron/ipc/store.cjs was read to
-// confirm the fake's storeSetMany bridge (a raw, unguarded key->value
-// overwrite) matches its real behavior exactly.
-//
-// The point of this file is to report what the current code actually does,
-// including where it's still wrong -- not to assert a hand-picked "should"
-// and shape the scenario until it agrees.
+// in-process equivalent to call directly. Saves run through the real
+// workspace-storage-service, the same one electron/ipc/store.cjs calls.
 
 
 // Performs the real MCP write AND derives/emits the store/did-change
@@ -78,7 +74,7 @@ test('a task created through the real MCP write path appears in renderer state',
   const bridge = await createWorkspaceExternalSyncTestHost();
   try {
     const idsBeforeCreate = new Set(bridge.get().tasks.map(item => item.id));
-    const callsBeforeSync = bridge.storeSetManyCalls.length;
+    const callsBeforeSync = bridge.saveCalls.length;
     let created: Task | undefined;
 
     await bridge.runInAct(async () => { created = realAgentTaskCreate(bridge).task; });
@@ -89,7 +85,7 @@ test('a task created through the real MCP write path appears in renderer state',
 
     assert.equal(bridge.get().tasks.find(item => item.id === created!.id)?.title, 'Externally created task');
     assert.equal(bridge.get().tasks.find(item => item.id === created!.id)?.swimlaneId, 'lane-1');
-    assert.equal(bridge.storeSetManyCalls.length, callsBeforeSync, 'applying the external create must not echo the full task array back to storage');
+    assert.equal(bridge.saveCalls.length, callsBeforeSync, 'applying the external create must not echo the full task array back to storage');
   } finally {
     await bridge.cleanup();
   }
@@ -105,82 +101,159 @@ test('a real MCP write applied while the renderer is idle is not echoed back to 
 
     // Capture the baseline before the external change so any persistence
     // call caused by applying that change is observable as an echo.
-    const callsBeforeSync = bridge.storeSetManyCalls.length;
+    const callsBeforeSync = bridge.saveCalls.length;
     let updated: Record<string, unknown> | undefined;
     await bridge.runInAct(async () => { updated = realAgentDescriptionWrite(bridge, taskId, 'Real agent update via handleToolCall'); });
     await bridge.flushMicrotasks();
 
     assert.equal(updated?.revision, 8, 'the MCP mutation must advance the configured starting revision');
     assert.equal(bridge.get().tasks.find(item => item.id === taskId)?.notes, 'Real agent update via handleToolCall', 'the real MCP write should be reflected in the renderer');
-    assert.equal(bridge.storeSetManyCalls.length, callsBeforeSync, 'applying the external sync must not itself trigger a new write-back');
+    assert.equal(bridge.saveCalls.length, callsBeforeSync, 'applying the external sync must not itself trigger a new write-back');
     assert.equal(bridge.get().pendingCanonicalWritesRef.current?.[TASKS_KEY] ?? 0, 0, 'the local-write guard must not be raised by an external sync');
   } finally {
     await bridge.cleanup();
   }
 });
 
-test('a real MCP write landing while a local edit is still persisting: the drop is fixed, the write-clobber is not (reported honestly)', async () => {
-  const taskId = 'task-concurrent-external-sync';
-  const bridge = await createWorkspaceExternalSyncTestHost({
-    initialTask: { id: taskId, description: 'Concurrent sync initial description', revision: 11 },
+const taskOf = (bridge: WorkspaceExternalSyncTestHost, id: string) => bridge.get().tasks.find(item => item.id === id);
+const storedTaskOf = (bridge: WorkspaceExternalSyncTestHost, id: string) => (bridge.mcpStore.get(TASKS_KEY) as Task[]).find(item => item.id === id);
+
+async function editTask(bridge: WorkspaceExternalSyncTestHost, id: string, fields: Partial<Task>) {
+  await bridge.runInAct(async () => {
+    bridge.get().setTasks(previous => previous.map(item => item.id === id ? { ...item, ...fields } : item));
   });
+  await bridge.flushMicrotasks();
+}
+
+// Stands in for the broadcast main.cjs sends after every write, including ours.
+async function broadcast(bridge: WorkspaceExternalSyncTestHost) {
+  await bridge.runInAct(async () => { bridge.emitStoreChange([TASKS_KEY]); });
+  await bridge.flushMicrotasks();
+}
+
+async function withHost(run: (bridge: WorkspaceExternalSyncTestHost, taskId: string) => Promise<void>) {
+  const taskId = 'task-under-test';
+  const bridge = await createWorkspaceExternalSyncTestHost({
+    initialTask: { id: taskId, description: 'Initial description', revision: 11 },
+  });
+  const toasts: Array<{ kind: string; title: unknown; options: any }> = [];
+  const original = { error: toast.error, warning: toast.warning, dismiss: toast.dismiss };
+  toast.error = ((title: unknown, options: unknown) => { toasts.push({ kind: 'error', title, options }); return 1; }) as typeof toast.error;
+  toast.warning = ((title: unknown, options: unknown) => { toasts.push({ kind: 'warning', title, options }); return 1; }) as typeof toast.warning;
+  toast.dismiss = ((id: unknown) => { toasts.push({ kind: 'dismiss', title: id, options: {} }); return id; }) as typeof toast.dismiss;
+  shownToasts = toasts;
   try {
-    // Drain the initial-mount priming write (this fixture has no milestones
-    // or goalPolicy entry, so those two persist their untouched defaults
-    // once on mount). useWorkspacePersistence
-    // shares ONE flush queue across all seven keys, so leaving this pending
-    // would queue the local edit below behind it instead of giving tasks
-    // its own flush, which is not what this test is exercising.
-    await bridge.releaseAllStoreSetMany();
-    assert.ok(Object.values(bridge.get().pendingCanonicalWritesRef.current ?? {}).every(count => !count), 'no write should still be in flight before the scenario starts');
+    await bridge.releaseAllSaves();
+    await run(bridge, taskId);
+  } finally {
+    Object.assign(toast, original);
+    bridge.setFailSaves(false);
+    await bridge.cleanup();
+  }
+}
+let shownToasts: Array<{ kind: string; title: unknown; options: any }> = [];
 
-    // A human edits the task locally (no MCP involved -- this is exactly how
-    // local edits work today; see electron/ipc/store.cjs above).
-    await bridge.runInAct(async () => {
-      bridge.get().setTasks(previous => previous.map(item => item.id === taskId ? { ...item, notes: 'Local human edit' } : item));
-    });
+test('editing one task sends one record with only the edited field', () => withHost(async (bridge, taskId) => {
+  const before = bridge.saveCalls.length;
+  await editTask(bridge, taskId, { title: 'Renamed' });
+  assert.equal(bridge.saveCalls.length, before + 1);
+  const changes = bridge.saveCalls.at(-1)!;
+  assert.equal(changes.length, 1);
+  assert.deepEqual(changes[0].type === 'update' && [changes[0].id, changes[0].set], [taskId, { title: 'Renamed' }]);
+}));
+
+test('an agent write to another field during a save survives, and both appear', () => withHost(async (bridge, taskId) => {
+  await editTask(bridge, taskId, { title: 'Human title' });
+  await bridge.runInAct(async () => { realAgentDescriptionWrite(bridge, taskId, 'Agent description'); });
+  await bridge.releaseSaveForKey(TASKS_KEY);
+  assert.equal(storedTaskOf(bridge, taskId)?.title, 'Human title');
+  assert.equal(storedTaskOf(bridge, taskId)?.notes, 'Agent description');
+  assert.equal(storedTaskOf(bridge, taskId)?.__mcpRevision, 13, 'both writes raise the revision, so an agent holding an old copy is refused');
+  await broadcast(bridge);
+  assert.equal(taskOf(bridge, taskId)?.notes, 'Agent description');
+  assert.equal(shownToasts.some(item => item.kind === 'warning'), false);
+}));
+
+for (const choice of ['mine', 'theirs'] as const) {
+  test(`an agent write to the same field is not overwritten until the person chooses (${choice})`, () => withHost(async (bridge, taskId) => {
+    await editTask(bridge, taskId, { notes: 'Human description' });
+    await bridge.runInAct(async () => { realAgentDescriptionWrite(bridge, taskId, 'Agent description'); });
+    await bridge.releaseSaveForKey(TASKS_KEY);
+    assert.equal(storedTaskOf(bridge, taskId)?.notes, 'Agent description');
+    assert.equal(taskOf(bridge, taskId)?.notes, 'Human description', 'the unsaved version stays visible');
+    assert.equal(bridge.closeWindow(), false, 'closing would lose the unsaved version');
+    const notice = shownToasts.find(item => item.kind === 'warning')!;
+    assert.equal(notice.options.duration, Infinity);
+
+    await bridge.runInAct(async () => { (choice === 'mine' ? notice.options.action : notice.options.cancel).onClick(); });
     await bridge.flushMicrotasks();
+    await bridge.releaseAllSaves();
+    const expected = choice === 'mine' ? 'Human description' : 'Agent description';
+    assert.equal(storedTaskOf(bridge, taskId)?.notes, expected);
+    assert.equal(taskOf(bridge, taskId)?.notes, expected);
+    assert.equal(bridge.closeWindow(), true);
+  }));
+}
 
-    assert.equal(bridge.get().tasks.find(item => item.id === taskId)?.notes, 'Local human edit');
-    assert.ok(bridge.get().pendingCanonicalWritesRef.current?.[TASKS_KEY], 'the guard should be up while the local edit is still persisting');
-    assert.ok(bridge.pendingStoreSetManyReleases.some(entry => entry.keys.includes(TASKS_KEY)), 'the local edit should have started its own tasks write-back');
-    const getCallsBeforeAgentWrite = bridge.storeGetManyCallsForTasks;
+test('a failed save is shown, keeps every edit and recovers on retry', () => withHost(async (bridge, taskId) => {
+  bridge.setFailSaves(true);
+  await editTask(bridge, taskId, { title: 'First edit' });
+  await bridge.releaseAllSaves();
+  const notice = shownToasts.find(item => item.kind === 'error')!;
+  assert.equal(notice.options.duration, Infinity);
+  assert.equal(notice.options.dismissible, false);
+  assert.equal(bridge.closeWindow(), false, 'the window must not close silently');
 
-    // While that local write is still in flight (not yet echoed to the
-    // shared store), a real agent MCP write lands on the same task.
-    await bridge.runInAct(async () => { realAgentDescriptionWrite(bridge, taskId, 'Agent update while human was editing'); });
+  await bridge.runInAct(async () => { realAgentDescriptionWrite(bridge, taskId, 'Agent description'); });
+  await bridge.flushMicrotasks();
+  assert.equal(taskOf(bridge, taskId)?.title, 'First edit', 'an external change must not drop the unsaved edit');
+
+  bridge.setFailSaves(false);
+  await bridge.runInAct(async () => { notice.options.action.onClick({ preventDefault() {} }); });
+  await bridge.flushMicrotasks();
+  await bridge.releaseAllSaves();
+  assert.equal(storedTaskOf(bridge, taskId)?.title, 'First edit');
+  assert.equal(storedTaskOf(bridge, taskId)?.notes, 'Agent description');
+  assert.equal(shownToasts.at(-1)?.kind, 'dismiss');
+}));
+
+test('a change made right before closing is written before the window goes', () => withHost(async (bridge, taskId) => {
+  await editTask(bridge, taskId, { title: 'Last words' });
+  assert.notEqual(storedTaskOf(bridge, taskId)?.title, 'Last words', 'the normal save has not been handled yet');
+  assert.equal(bridge.closeWindow(), true);
+  assert.equal(storedTaskOf(bridge, taskId)?.title, 'Last words');
+  await bridge.releaseAllSaves();
+  assert.equal(shownToasts.some(item => item.kind === 'warning'), false, 'the late duplicate is not a conflict');
+}));
+
+test('a field from a newer version survives an edit', () => withHost(async (bridge, taskId) => {
+  const tasks = bridge.mcpStore.get(TASKS_KEY) as Array<Record<string, unknown>>;
+  bridge.mcpStore.set(TASKS_KEY, tasks.map(task => task.id === taskId ? { ...task, future: { kept: true } } : task));
+  await broadcast(bridge);
+  await editTask(bridge, taskId, { title: 'Edited' });
+  await bridge.releaseAllSaves();
+  assert.deepEqual((storedTaskOf(bridge, taskId) as unknown as Record<string, unknown>).future, { kept: true });
+}));
+
+test('a restore overwrites the stored workspace even when it moved on', () => withHost(async (bridge, taskId) => {
+  await bridge.runInAct(async () => { realAgentTaskCreate(bridge); });
+  await bridge.runInAct(async () => {
+    bridge.get().setTasks(previous => previous.filter(item => item.id === taskId));
+    bridge.get().setReplacement(count => count + 1);
+  });
+  await bridge.flushMicrotasks();
+  await bridge.releaseAllSaves();
+  assert.deepEqual((bridge.mcpStore.get(TASKS_KEY) as Task[]).map(task => task.id), [taskId]);
+}));
+
+test('a workspace that cannot be read is never written over', async () => {
+  const bridge = await createWorkspaceExternalSyncTestHost({ failLoad: true });
+  try {
+    const before = JSON.stringify(bridge.mcpStore.store);
+    await bridge.runInAct(async () => { bridge.get().setTasks([{ id: 'x', title: 'X', status: 'open' }]); });
     await bridge.flushMicrotasks();
-
-    // Fixed behavior: the in-flight local edit is not clobbered mid-write,
-    // and the sync was not silently dropped -- it must be retried, not just
-    // discarded once and forgotten.
-    assert.equal(bridge.get().tasks.find(item => item.id === taskId)?.notes, 'Local human edit', 'the external sync must not overwrite an edit that is still being persisted');
-
-    // The local edit's write-back now completes. Per electron/ipc/store.cjs,
-    // this is a raw, revision-blind overwrite of the shared store -- it will
-    // clobber the agent's write that landed in between, exactly as it would
-    // in the real app today. This is the separately-scoped OCC-asymmetry
-    // gap (local edits aren't revision-guarded the way MCP writes are), not
-    // part of what this pass fixed.
-    await bridge.releaseStoreSetManyForKey(TASKS_KEY);
-
-    const storedNotesAfterClobber = (bridge.mcpStore.get(TASKS_KEY) as Array<{ id: string; notes?: string }>).find(item => item.id === taskId)?.notes;
-    assert.equal(storedNotesAfterClobber, 'Local human edit', 'REPORTED, NOT ASSERTED-AS-CORRECT: the local edit\'s unguarded write-back overwrote the agent\'s change in the shared store itself -- this is the write-side OCC gap from our design discussion, reproduced faithfully, and is not fixed by this change.');
-
-    // Give the bounded retry backstop room to fire and confirm it actually
-    // re-checked rather than giving up after the first drop.
-    const getCallsBeforeRetryWindow = bridge.storeGetManyCallsForTasks;
-    await bridge.runInAct(async () => { await new Promise(resolve => global.setTimeout(resolve, 250)); });
-    await bridge.flushMicrotasks();
-
-    assert.ok(bridge.storeGetManyCallsForTasks > getCallsBeforeRetryWindow, 'the retry backstop must re-fetch the blocked key rather than dropping it after one attempt');
-    assert.ok(bridge.storeGetManyCallsForTasks > getCallsBeforeAgentWrite + 1, 'at least one retry attempt beyond the original blocked sync must have occurred');
-    // Because the store was clobbered before the retry re-fetched, the retry
-    // faithfully applies what is actually in the store now -- the human
-    // edit -- not the agent's now-overwritten change. The retry mechanism
-    // did its job (it did not drop the sync); the data loss happened one
-    // layer down, at the unguarded write-back.
-    assert.equal(bridge.get().tasks.find(item => item.id === taskId)?.notes, 'Local human edit', 'the retry re-applies whatever is actually in the store -- it cannot recover data already overwritten by the unguarded local write-back');
+    assert.equal(bridge.saveCalls.length, 0);
+    assert.equal(JSON.stringify(bridge.mcpStore.store), before);
   } finally {
     await bridge.cleanup();
   }
@@ -195,7 +268,7 @@ test('host cleanup drains writes, clears timers, restores window, and removes it
   assert.equal(existsSync(storePath), true);
   await host.cleanup();
 
-  assert.equal(host.pendingStoreSetManyReleases.length, 0);
+  assert.equal(host.pendingSaves.length, 0);
   assert.equal(host.activeTimerCount, 0);
   assert.equal(existsSync(storePath), false);
   assert.equal('window' in globalThis, hadWindow);

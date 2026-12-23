@@ -139,7 +139,7 @@ test('workspace persistence starts canonical writes without a shutdown-sensitive
   assert.doesNotMatch(source, /window\.setTimeout/);
 });
 
-test('workspace persistence falls back to the portable mirror when the Electron batch write fails', async () => {
+test('interface layout settings fall back to the portable mirror when the Electron batch write fails', async () => {
   const originalWindow = globalThis.window;
   const localStorage = makeLocalStorage({});
   Object.defineProperty(globalThis, 'window', {
@@ -153,9 +153,9 @@ test('workspace persistence falls back to the portable mirror when the Electron 
   });
 
   try {
-    const tasks = [{ id: 'task-1', title: 'Moved task', status: 'open' }];
-    await persistJSONBatchWithElectronMirror({ [TASKS_KEY]: tasks });
-    assert.deepEqual(JSON.parse(localStorage.getItem(TASKS_KEY) || 'null'), tasks);
+    const layout = { condensed: true };
+    await persistJSONBatchWithElectronMirror({ 'omvra.uiLayout.v1': layout });
+    assert.deepEqual(JSON.parse(localStorage.getItem('omvra.uiLayout.v1') || 'null'), layout);
   } finally {
     if (originalWindow === undefined) Reflect.deleteProperty(globalThis, 'window');
     else Object.defineProperty(globalThis, 'window', { configurable: true, value: originalWindow });

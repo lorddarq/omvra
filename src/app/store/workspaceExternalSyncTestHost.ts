@@ -14,6 +14,8 @@ import storeDiff from '../../../electron/domain/store-diff.cjs';
 import testFixtures from '../../../electron/services/test-fixtures.cjs';
 import { useCanonicalWorkspaceHydration, type WorkspaceSeeds } from './workspaceHydration.ts';
 import { TASKS_KEY, useWorkspacePersistence } from './workspacePersistence.ts';
+import type { WorkspaceChange, WorkspaceSaveResult } from './workspaceChangeTracker.ts';
+import storageService from '../../../electron/services/workspace-storage-service.cjs';
 import type { AppPreferences } from './workspaceStore.tsx';
 
 const { act, create } = TestRenderer as unknown as {
@@ -57,8 +59,10 @@ function useProbe() {
   const [preferences, setPreferences] = React.useState(makeDefaultPreferences());
   const [goalPolicy, setGoalPolicy] = React.useState(sanitizeGoalPolicy(undefined).policy);
   const [hasHydratedCanonicalWorkspace, setHasHydratedCanonicalWorkspace] = React.useState(false);
+  const [replacement, setReplacement] = React.useState(0);
   const persistence = useWorkspacePersistence({
     tasks, timelineSwimlanes, people, milestones, statusColumns, preferences, goalPolicy, hasHydratedCanonicalWorkspace,
+    replacement, setTasks, setTimelineSwimlanes, setPeople, setMilestones, setStatusColumns,
   });
 
   useCanonicalWorkspaceHydration({
@@ -77,10 +81,10 @@ function useProbe() {
     preferencesRef: persistence.preferencesRef,
     goalPolicyRef: persistence.goalPolicyRef,
     pendingCanonicalWritesRef: persistence.pendingCanonicalWritesRef,
-    suppressNextPersistRef: persistence.suppressNextPersistRef,
+    changeTracker: persistence.changeTracker,
   });
 
-  return { tasks, setTasks, hasHydratedCanonicalWorkspace, pendingCanonicalWritesRef: persistence.pendingCanonicalWritesRef };
+  return { tasks, setTasks, people, setPeople, setReplacement, hasHydratedCanonicalWorkspace, pendingCanonicalWritesRef: persistence.pendingCanonicalWritesRef };
 }
 
 export async function flushExternalSyncMicrotasks(rounds = 5): Promise<void> {
@@ -99,6 +103,7 @@ export interface ExternalSyncInitialTaskOptions {
 export interface ExternalSyncTestHostOptions {
   fixtureName?: string;
   initialTask?: ExternalSyncInitialTaskOptions;
+  failLoad?: boolean;
 }
 
 interface PendingRendererWrite {
@@ -109,16 +114,19 @@ interface PendingRendererWrite {
 export interface WorkspaceExternalSyncTestHost {
   mcpStore: InstanceType<typeof ElectronStore>;
   electron: Record<string, unknown>;
-  storeSetManyCalls: Array<Record<string, unknown>>;
-  pendingStoreSetManyReleases: PendingRendererWrite[];
+  saveCalls: WorkspaceChange[][];
+  setFailSaves: (fail: boolean) => void;
+  emitStoreChange: (keys: string[]) => void;
+  closeWindow: () => boolean;
+  pendingSaves: PendingRendererWrite[];
   readonly storeGetManyCallsForTasks: number;
   readonly activeTimerCount: number;
   get: () => ReturnType<typeof useProbe>;
   runInAct: (callback: () => void | Promise<void>) => Promise<void>;
   flushMicrotasks: (rounds?: number) => Promise<void>;
   emitRealStoreChangeAround: <T>(mutate: () => T) => T;
-  releaseStoreSetManyForKey: (key: string) => Promise<void>;
-  releaseAllStoreSetMany: () => Promise<void>;
+  releaseSaveForKey: (key: string) => Promise<void>;
+  releaseAllSaves: () => Promise<void>;
   cleanup: () => Promise<void>;
 }
 
@@ -151,8 +159,11 @@ export async function createWorkspaceExternalSyncTestHost(
   const activeTimers = new Set<ReturnType<typeof global.setTimeout>>();
   let storeChangedListener: ((payload: { keys: string[] }) => void) | null = null;
   let storeGetManyCallsForTasks = 0;
-  const storeSetManyCalls: Array<Record<string, unknown>> = [];
-  const pendingStoreSetManyReleases: PendingRendererWrite[] = [];
+  const storage = storageService.createWorkspaceStorageService(mcpStore);
+  const host = { failSaves: false };
+  const windowListeners = new Map<string, (event: unknown) => void>();
+  const saveCalls: WorkspaceChange[][] = [];
+  const pendingSaves: PendingRendererWrite[] = [];
   let latest: ReturnType<typeof useProbe> | undefined;
   let renderer: ReturnType<typeof create> | undefined;
   let cleanedUp = false;
@@ -172,21 +183,26 @@ export async function createWorkspaceExternalSyncTestHost(
 
   const electron = {
     storeGetMany: async (keys: string[]) => {
+      if (options.failLoad) throw new Error('forced read failure');
       if (keys.includes(TASKS_KEY)) storeGetManyCallsForTasks += 1;
       return Object.fromEntries(keys.map(key => [key, mcpStore.get(key)]));
     },
-    storeSetMany: (values: Record<string, unknown>) => {
-      storeSetManyCalls.push(values);
-      return new Promise<void>(resolve => {
-        pendingStoreSetManyReleases.push({
-          keys: Object.keys(values),
+    // The real main-process service, held back until the test releases it.
+    storeApplyChanges: (changes: WorkspaceChange[]) => {
+      saveCalls.push(changes);
+      return new Promise<WorkspaceSaveResult>((resolve, reject) => {
+        pendingSaves.push({
+          keys: [...new Set(changes.map(change => change.key))],
           release: () => {
-            Object.entries(values).forEach(([key, value]) => mcpStore.set(key, value));
-            resolve();
+            if (host.failSaves) reject(new Error('ENOSPC: forced write failure'));
+            else resolve(storage.applyChanges(structuredClone(changes)));
           },
         });
       });
     },
+    storeApplyChangesSync: (changes: WorkspaceChange[]) => host.failSaves
+      ? { ok: false, error: 'forced' }
+      : storage.applyChanges(structuredClone(changes)),
     onStoreChanged: (listener: (payload: { keys: string[] }) => void) => {
       storeChangedListener = listener;
       return () => { storeChangedListener = null; };
@@ -197,6 +213,8 @@ export async function createWorkspaceExternalSyncTestHost(
     electron,
     setTimeout: trackedSetTimeout,
     clearTimeout: trackedClearTimeout,
+    addEventListener: (name: string, listener: (event: unknown) => void) => { windowListeners.set(name, listener); },
+    removeEventListener: (name: string) => { windowListeners.delete(name); },
   };
 
   function Probe() {
@@ -205,9 +223,9 @@ export async function createWorkspaceExternalSyncTestHost(
   }
 
   const flushMicrotasks = (rounds = 5) => flushExternalSyncMicrotasks(rounds);
-  const releaseAllStoreSetMany = async () => {
-    while (pendingStoreSetManyReleases.length > 0) {
-      const pending = pendingStoreSetManyReleases.splice(0);
+  const releaseAllSaves = async () => {
+    while (pendingSaves.length > 0) {
+      const pending = pendingSaves.splice(0);
       await act(async () => { pending.forEach(entry => entry.release()); });
       await flushMicrotasks();
     }
@@ -216,7 +234,7 @@ export async function createWorkspaceExternalSyncTestHost(
     if (cleanedUp) return;
     cleanedUp = true;
     await act(async () => { renderer?.unmount(); });
-    await releaseAllStoreSetMany();
+    await releaseAllSaves();
     activeTimers.forEach(timer => global.clearTimeout(timer));
     activeTimers.clear();
     if (originalWindow === undefined) delete (globalThis as { window?: unknown }).window;
@@ -236,8 +254,16 @@ export async function createWorkspaceExternalSyncTestHost(
   return {
     mcpStore,
     electron,
-    storeSetManyCalls,
-    pendingStoreSetManyReleases,
+    emitStoreChange: keys => storeChangedListener?.({ keys }),
+    setFailSaves: fail => { host.failSaves = fail; },
+    // Returns true when the page lets the window close.
+    closeWindow: () => {
+      let prevented = false;
+      windowListeners.get('beforeunload')?.({ preventDefault: () => { prevented = true; } });
+      return !prevented;
+    },
+    saveCalls,
+    pendingSaves,
     get storeGetManyCallsForTasks() { return storeGetManyCallsForTasks; },
     get activeTimerCount() { return activeTimers.size; },
     get: () => {
@@ -253,14 +279,14 @@ export async function createWorkspaceExternalSyncTestHost(
       storeChangedListener?.({ keys: [...diffStoreSnapshots(before, after, isDeepStrictEqual)] });
       return result;
     },
-    releaseStoreSetManyForKey: async key => {
-      const index = pendingStoreSetManyReleases.findIndex(entry => entry.keys.includes(key));
+    releaseSaveForKey: async key => {
+      const index = pendingSaves.findIndex(entry => entry.keys.includes(key));
       if (index === -1) return;
-      const [entry] = pendingStoreSetManyReleases.splice(index, 1);
+      const [entry] = pendingSaves.splice(index, 1);
       await act(async () => { entry.release(); });
       await flushMicrotasks();
     },
-    releaseAllStoreSetMany,
+    releaseAllSaves,
     cleanup,
   };
 }

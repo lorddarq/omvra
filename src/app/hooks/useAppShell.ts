@@ -100,6 +100,7 @@ export function useAppShell(): AppShellState {
     setExternalSkillsDirectory,
     setCustomScrollbarsEnabled,
     setCondensedUI,
+    mergeWorkspaceSnapshot,
     replaceWorkspaceSnapshot,
     saveMilestone,
     deleteMilestone,
@@ -416,12 +417,12 @@ export function useAppShell(): AppShellState {
       const payload = JSON.parse(await file.text());
       const current = archiveWorkspaceRef.current;
       const imported = mergeArchiveBackup(payload, current);
-      replaceWorkspaceSnapshot({ tasks: imported.tasks, milestones: imported.milestones, timelineSwimlanes: imported.projects, people: imported.people, statusColumns: imported.statusColumns, preferences: current.preferences, goalPolicy: current.goalPolicy });
+      mergeWorkspaceSnapshot({ tasks: imported.tasks, milestones: imported.milestones, timelineSwimlanes: imported.projects, people: imported.people, statusColumns: imported.statusColumns, preferences: current.preferences, goalPolicy: current.goalPolicy });
       notifyDataOperation({ type: 'success', message: `Imported ${imported.tasks.length - current.tasks.length} archived tasks and ${imported.milestones.length - current.milestones.length} archived milestones. Existing records were kept.` });
     } catch (error) {
       notifyDataOperation({ type: 'error', message: error instanceof Error ? error.message : 'Could not import archive.' });
     }
-  }, [tasks, milestones, timelineSwimlanes, people, statusColumns, preferences, goalPolicy, replaceWorkspaceSnapshot]);
+  }, [tasks, milestones, timelineSwimlanes, people, statusColumns, preferences, goalPolicy, mergeWorkspaceSnapshot]);
 
   const handleExportGoalPolicyBackup = useCallback(async () => (
     downloadWorkspaceBackupPayload(

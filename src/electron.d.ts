@@ -202,6 +202,9 @@ declare global {
       storeGetMany: (keys: string[]) => Promise<Record<string, any>>;
       storeSet: (key: string, value: any) => Promise<void>;
       storeSetMany: (values: Record<string, any>) => Promise<{ count: number }>;
+      storeApplyChanges: (changes: import('./app/store/workspaceChangeTracker').WorkspaceChange[]) => Promise<import('./app/store/workspaceChangeTracker').WorkspaceSaveResult>;
+      storeApplyChangesSync: (changes: import('./app/store/workspaceChangeTracker').WorkspaceChange[]) => import('./app/store/workspaceChangeTracker').WorkspaceSaveResult | { ok: false; error: string };
+      storeUsage: () => Promise<{ workspaceBytes: number; availableBytes: number | null }>;
       storeDelete: (key: string) => Promise<void>;
       storeExport: () => Promise<Record<string, any>>;
       recordGoalPolicyImpact: (payload: { previousPolicy: any; nextPolicy: any; actor?: string }) => Promise<{ ok: boolean; changed?: boolean; impacts?: any[] }>;

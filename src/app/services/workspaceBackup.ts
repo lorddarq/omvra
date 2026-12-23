@@ -296,6 +296,7 @@ export function sanitizeMilestones(
       if (projectIds.length === 0 || typeof candidate.endDate !== 'string' || !candidate.endDate) return null;
 
       return {
+        ...candidate,
         id: typeof candidate.id === 'string' ? candidate.id : `milestone-${index}`,
         convexId: typeof candidate.convexId === 'string' ? candidate.convexId : undefined,
         title: candidate.title,
@@ -330,6 +331,7 @@ export function sanitizeTimelineSwimlanes(
       }
 
       return {
+        ...candidate,
         id: candidate.id,
         name: candidate.name,
         description: normalizeOptionalText(candidate.description) ?? normalizeOptionalText(candidate.subtitle),
@@ -356,6 +358,7 @@ export function sanitizePeople(value: unknown, fallback: Person[] = []): Person[
       }
 
       return {
+        ...candidate,
         id: candidate.id,
         name: candidate.name,
         role: typeof candidate.role === 'string' ? candidate.role : 'Team Member',
@@ -415,6 +418,7 @@ export function sanitizeStatusColumns(
       const defaults = getDefaultColumnSemantics(candidate.id);
 
       return {
+        ...candidate,
         id: candidate.id,
         title: candidate.title,
         color: typeof candidate.color === 'string' ? candidate.color : '#9ca3af',

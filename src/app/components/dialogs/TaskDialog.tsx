@@ -22,6 +22,7 @@ import {
   SelectValue,
 } from '@/app/components/ui/select';
 import { normalizeTaskNotesForSave } from '../../utils/taskNotes';
+import { describeTaskFields, getEditedTaskFields, getOverwrittenTaskFields } from '../../utils/taskEditMerge';
 import { TaskDependenciesSection } from '../TaskDependenciesSection';
 import { AnchoredPanel, AnchoredPanelSection } from '../AnchoredPanel';
 import { DialogSurface } from './DialogSurface';
@@ -71,12 +72,11 @@ function formatTaskDateDisplay(value: string): string {
   return `${day}/${month}/${year}`;
 }
 
-function getAssignmentSourceToken(task?: Task | null): string {
+function getAssignmentSourceToken(task?: Pick<Task, 'assigneeId' | 'collaboration'> | null): string {
   if (!task) return '';
   return JSON.stringify({
     assigneeId: task.assigneeId,
     collaboration: task.collaboration,
-    mcpUpdatedAt: task.mcpUpdatedAt,
   });
 }
 
@@ -137,6 +137,7 @@ export function TaskDialog({
   const [collaboration, setCollaboration] = useState<TaskCollaborationV1 | undefined>();
   const [isAssignmentOpen, setIsAssignmentOpen] = useState(false);
   const [assignmentSourceToken, setAssignmentSourceToken] = useState('');
+  const [overwriteWarning, setOverwriteWarning] = useState<string[]>([]);
   const [attachments, setAttachments] = useState<TaskAttachment[]>([]);
   const [repositoryFolder, setRepositoryFolder] = useState('');
   const [attachmentAvailabilityByPath, setAttachmentAvailabilityByPath] = useState<Record<string, boolean | undefined>>({});
@@ -146,6 +147,12 @@ export function TaskDialog({
   const currentPersistedTask = task?.id ? tasks.find(candidate => candidate.id === task.id) : undefined;
   const currentAssignmentSourceToken = getAssignmentSourceToken(currentPersistedTask);
   const hasAssignmentConflict = Boolean(task && assignmentSourceToken && currentAssignmentSourceToken !== assignmentSourceToken);
+  // An untouched assignment is not sent on save, so a newer one elsewhere does not block other edits.
+  const isAssignmentEdited = Boolean(task) && getAssignmentSourceToken({
+    assigneeId: assigneeId === 'unassigned' ? undefined : assigneeId,
+    collaboration,
+  }) !== getAssignmentSourceToken(task);
+  const isSaveBlockedByAssignment = hasAssignmentConflict && isAssignmentEdited;
   const normalizedProjectSearchQuery = projectSearchQuery.trim().toLowerCase();
   const filteredSwimlanes = useMemo(
     () => normalizedProjectSearchQuery
@@ -206,6 +213,7 @@ export function TaskDialog({
   };
 
   useEffect(() => {
+    setOverwriteWarning([]);
     if (task) {
       const initialProjectIds = getTaskProjectIds(task);
       setTitle(task.title);
@@ -342,9 +350,7 @@ export function TaskDialog({
     setAttachments(previousAttachments => previousAttachments.filter(attachment => attachment.id !== attachmentId));
   };
 
-  const handleSave = () => {
-    if (!title.trim() || hasInvalidDateRange || hasAssignmentConflict) return;
-
+  const buildTaskData = (): Partial<Task> => {
     const taskData: Partial<Task> = {
       ...(task && { id: task.id }),
       title: title.trim(),
@@ -369,9 +375,21 @@ export function TaskDialog({
       repositoryFolder: repositoryFolder.trim() || undefined,
     };
 
-    Object.assign(taskData, normalizeTaskDateRangeForSave(startDate, endDate));
+    return Object.assign(taskData, normalizeTaskDateRangeForSave(startDate, endDate));
+  };
 
-    onSave(taskData);
+  const handleSave = () => {
+    if (!title.trim() || hasInvalidDateRange || isSaveBlockedByAssignment) return;
+
+    const edited = getEditedTaskFields(buildTaskData(), task);
+    const overwritten = task && currentPersistedTask ? getOverwrittenTaskFields(edited, task, currentPersistedTask) : [];
+    // The first press explains what would be replaced; pressing Save again confirms it.
+    if (overwritten.length > 0 && JSON.stringify(overwritten) !== JSON.stringify(overwriteWarning)) {
+      setOverwriteWarning(overwritten);
+      return;
+    }
+
+    onSave(edited);
     onClose();
   };
 
@@ -436,6 +454,12 @@ export function TaskDialog({
                   </Button>
                 )}
               </div>
+              {overwriteWarning.length > 0 && (
+                <p role="alert" className="flex min-w-0 items-start gap-1.5 text-xs leading-4 text-[#b45309]">
+                  <AlertTriangle aria-hidden="true" className="mt-0.5 size-3 shrink-0" />
+                  <span>{describeTaskFields(overwriteWarning)} changed while you were editing. Update again to replace the newer version, or cancel to keep it.</span>
+                </p>
+              )}
               <div className="flex w-full shrink-0 items-center justify-end gap-3 sm:w-auto">
                 <Button
                   type="button"
@@ -449,7 +473,7 @@ export function TaskDialog({
                   type="button"
                   size="sm"
                   onClick={handleSave}
-                  disabled={!title.trim() || hasInvalidDateRange || hasAssignmentConflict}
+                  disabled={!title.trim() || hasInvalidDateRange || isSaveBlockedByAssignment}
                 >
                   <RefreshCw className="size-4" />
                   {task ? 'Update' : 'Create'}
@@ -642,7 +666,7 @@ export function TaskDialog({
                   setCollaboration(assignment.collaboration);
                 }}
                 onOpenChange={setIsAssignmentOpen}
-                conflictMessage={hasAssignmentConflict ? 'This task changed while you were editing. Reload the assignment before saving.' : undefined}
+                conflictMessage={hasAssignmentConflict ? 'The assignment changed while you were editing. Reload it before changing it.' : undefined}
                 onReload={currentPersistedTask ? () => {
                   setAssigneeId(currentPersistedTask.assigneeId ?? 'unassigned');
                   setCollaboration(currentPersistedTask.collaboration);

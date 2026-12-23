@@ -174,7 +174,8 @@ export function AgentSessionSupervisorProvider({ children, tasks, projects }: { 
         return;
       }
       if (payload?.kind === 'storage-recovered') { setStorageBlocked(false); toast.dismiss('agent-work-storage-failure'); return; }
-      if (!payload?.binding) return;
+      // Activity arrives through the delivery projection; only lifecycle changes update the registry.
+      if (!payload?.binding || payload.kind === 'event') return;
       const nextBinding = payload.binding as SessionBinding;
       setBindings(current => {
         const index = current.findIndex(binding => binding.id === nextBinding.id);

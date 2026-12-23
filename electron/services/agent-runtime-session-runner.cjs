@@ -6,6 +6,25 @@ const { issueScopedMcpGrant, revokeScopedMcpGrant } = require('./agent-runtime-m
 const ACTIVE_TURN_STATES = new Set(['queued', 'starting', 'active', 'waiting-input', 'cancelling']);
 const TERMINAL_TURN_STATES = new Set(['completed', 'failed', 'interrupted']);
 const CANCEL_SETTLE_TIMEOUT_MS = 3_000;
+// Streamed text is the only input that is grouped. Everything else is queued on arrival.
+const STREAM_LIMITS = Object.freeze({
+  intervalMs: 50,
+  // Well above the 80 KB that supervision can show, so dropping older text here is never visible.
+  batchBytes: 256 * 1024,
+  queueCount: 1024,
+  queueBytes: 1024 * 1024,
+  // Room kept for requests, completion and lifecycle changes when ordinary messages fill the queue.
+  urgentCount: 64,
+  urgentBytes: 256 * 1024,
+  cancelWaitMs: 500,
+});
+const settleWithin = (promise, limit) => new Promise(resolve => {
+  const timer = setTimeout(resolve, limit);
+  promise.finally(() => { clearTimeout(timer); resolve(); });
+});
+const isStreamedText = message => message?.method === 'item/agentMessage/delta' && message.id === undefined
+  && typeof (message.params?.delta ?? message.params?.text) === 'string';
+const isUrgent = message => !message || (message.id !== undefined && message.id !== null) || ['turn/started', 'turn/completed', 'error'].includes(message.method);
 
 function createAgentRuntimeSessionRunner({
   store,
@@ -64,7 +83,10 @@ function createAgentRuntimeSessionRunner({
     const result = await appendEvent(store, { ...payload, ...(turnId ? { turnId } : {}) });
     if (result?.ok === false) throw Object.assign(new Error('Agent history write failed'), {code:result.error || 'AGENT_WORK_STORAGE_FAILED'});
     if (result?.ok && !result.idempotent && result.event) {
-      emit({ kind: 'event', event: result.event, binding: (await bindingFor(result.event.bindingId)) });
+      const binding = await bindingFor(result.event.bindingId);
+      const { messagePreviews, ...event } = result.event;
+      if (messagePreviews) for (const messagePreview of messagePreviews) emit({ kind: 'event', event: { ...event, messagePreview }, binding });
+      else emit({ kind: 'event', event, binding });
     }
     return result;
   };
@@ -131,6 +153,7 @@ function createAgentRuntimeSessionRunner({
     clearBindingTimers(bindingId);
     clearClientSubscriptions(bindingId);
     clearPendingRequests(bindingId);
+    dropStream(bindingId);
     revokeScopedMcpGrant(session?.client?.options?.mcpGrantId);
     clients.delete(bindingId);
     if (closeTransport) session?.client?.close?.();
@@ -365,10 +388,68 @@ function createAgentRuntimeSessionRunner({
   let pendingNotificationCount = 0;
   let pendingNotificationBytes = 0;
   const notificationFailures = new Map();
+
+  // One open batch of streamed text per session. It takes more text until its turn in the
+  // queue starts or anything else arrives for that session, so order never changes.
+  const streams = new Map();
+  function dropStream(bindingId) {
+    const stream = streams.get(bindingId);
+    if (stream?.timer) clearTimer(stream.timer);
+    streams.delete(bindingId);
+  }
+  function receiveText(binding, client, message) {
+    let stream = streams.get(binding.id);
+    if (stream?.client !== client) {
+      dropStream(binding.id);
+      stream = { client, binding, lastQueuedAt: -Infinity, timer: null, batch: null };
+      streams.set(binding.id, stream);
+    }
+    const text = message.params.delta ?? message.params.text;
+    const batch = stream.batch ??= { texts: [], bytes: 0, queued: false };
+    batch.texts.push(text);
+    batch.bytes += Buffer.byteLength(text);
+    if (batch.bytes > STREAM_LIMITS.batchBytes) {
+      let removed = 0;
+      while (batch.bytes > STREAM_LIMITS.batchBytes / 2 && removed < batch.texts.length - 1) batch.bytes -= Buffer.byteLength(batch.texts[removed++]);
+      batch.texts.splice(0, removed);
+    }
+    if (batch.queued || stream.timer) return batch.done;
+    const wait = stream.lastQueuedAt + STREAM_LIMITS.intervalMs - Date.now();
+    if (wait > 0) stream.timer = setTimer(() => { stream.timer = null; queueText(stream); }, wait);
+    else queueText(stream);
+    return batch.done;
+  }
+  function queueText(stream) {
+    if (stream.timer) { clearTimer(stream.timer); stream.timer = null; }
+    const { batch, binding, client } = stream;
+    if (!batch || batch.queued) return;
+    batch.queued = true;
+    stream.lastQueuedAt = Date.now();
+    batch.done = addToQueue(binding.id, client, async () => {
+      if (stream.batch === batch) stream.batch = null;
+      try {
+        return await recordNotification(binding, { method: 'item/agentMessage/delta', params: {} }, batch.texts);
+      } catch (error) {
+        // The turn was stopped while this text was being saved. That is late text, not failed storage.
+        if (error?.code === 'AGENT_WORK_TURN_FINISHED') return { ok: true, ignored: true };
+        throw error;
+      }
+    }, { bytes: batch.bytes });
+  }
+  function sealText(bindingId) {
+    const stream = streams.get(bindingId);
+    if (!stream) return;
+    queueText(stream);
+    stream.batch = null;
+  }
   function enqueueNotification(bindingId, client, action, message) {
+    sealText(bindingId);
+    return addToQueue(bindingId, client, action, { bytes: message ? Buffer.byteLength(JSON.stringify(message)) : 0, urgent: isUrgent(message) });
+  }
+  function addToQueue(bindingId, client, action, { bytes, urgent = false }) {
     if (clients.get(bindingId)?.client !== client) return Promise.resolve({ok:false,error:'ACP_SESSION_NOT_FOUND'});
-    const bytes = message ? Buffer.byteLength(JSON.stringify(message)) : 0;
-    if (pendingNotificationCount >= 256 || pendingNotificationBytes + bytes > 1048576) {
+    if (pendingNotificationCount >= STREAM_LIMITS.queueCount + (urgent ? STREAM_LIMITS.urgentCount : 0)
+      || pendingNotificationBytes + bytes > STREAM_LIMITS.queueBytes + (urgent ? STREAM_LIMITS.urgentBytes : 0)) {
       const notificationFailure = Object.assign(new Error('AGENT_WORK_QUEUE_FULL'), {code:'AGENT_WORK_QUEUE_FULL'});
       storageFailed(bindingId, notificationFailure);
       return Promise.resolve({ok:false,error:notificationFailure.code});
@@ -381,12 +462,14 @@ function createAgentRuntimeSessionRunner({
     notificationTail = result;
     return result;
   }
-  async function flush() { await notificationTail; if(notificationFailures.size) throw notificationFailures.values().next().value; }
+  async function flush() { for (const bindingId of streams.keys()) sealText(bindingId); await notificationTail; if(notificationFailures.size) throw notificationFailures.values().next().value; }
 
   function storageFailed(bindingId, error) {
+    const alreadyReported = notificationFailures.get(bindingId)?.code === error.code && notificationFailures.has(bindingId);
     notificationFailures.set(bindingId, error);
     clearBindingTimers(bindingId);
-    emit({kind:'storage-failure',bindingId,error:error.code || 'AGENT_WORK_STORAGE_FAILED'});
+    // One report per failure: repeating it for every message floods the interface it warns.
+    if (!alreadyReported) emit({kind:'storage-failure',bindingId,error:error.code || 'AGENT_WORK_STORAGE_FAILED'});
   }
   const storageBlocked = () => notificationFailures.size
     ? failure('AGENT_WORK_STORAGE_FAILED', 'Agent history needs reconciliation before starting more work.') : null;
@@ -410,7 +493,9 @@ function createAgentRuntimeSessionRunner({
     clients.get(binding.id).binding = binding;
     const subscriptions = [
       client.onLifecycle?.(lifecycle => enqueueNotification(binding.id, client, () => reconcileBindingLoss(binding.id, lifecycle))),
-      client.onNotification?.(message => enqueueNotification(binding.id, client, () => recordNotification(binding, message), message)),
+      client.onNotification?.(message => isStreamedText(message)
+        ? receiveText(binding, client, message)
+        : enqueueNotification(binding.id, client, () => recordNotification(binding, message), message)),
     ].filter(unsubscribe => typeof unsubscribe === 'function');
     clientSubscriptions.set(binding.id, subscriptions);
   }
@@ -494,7 +579,7 @@ function createAgentRuntimeSessionRunner({
     }, 0);
   }
 
-  async function recordNotification(binding, message) {
+  async function recordNotification(binding, message, texts) {
     if (TERMINAL_TURN_STATES.has(clients.get(binding.id)?.pendingControl?.state)) return {ok:true,ignored:true};
     const method = typeof message?.method === 'string' ? message.method : 'runtime/notification';
     const current = await controlBinding(binding.id);
@@ -541,9 +626,7 @@ function createAgentRuntimeSessionRunner({
       contextTokens: params.usage?.contextTokens,
       cost: params.usage?.cost,
       currency: params.usage?.currency,
-      messagePreview: method === 'item/agentMessage/delta'
-        ? (typeof params.delta === 'string' ? params.delta : typeof params.text === 'string' ? params.text : undefined)
-        : undefined,
+      messagePreviews: texts,
       idempotencyKey: `runtime:${binding.id}:${randomUUID()}`,
     }));
     if (method === 'turn/started') {
@@ -813,6 +896,10 @@ function createAgentRuntimeSessionRunner({
         const result = await session.client.cancel(current.opaqueSessionRef);
         if (result?.acknowledged === true) clearPendingRequests(bindingId);
         const state = result?.acknowledged === true ? 'interrupted' : 'cancelling';
+        // The agent has its stop signal; text it already sent goes ahead of the state change.
+        // The wait is short, so stuck storage can never hold up Stop.
+        sealText(bindingId);
+        await settleWithin(notificationTail, STREAM_LIMITS.cancelWaitMs);
         const persisted = await persistControl(bindingId, state, {reason:'cancelled'});
         if (result?.acknowledged !== true) scheduleBindingTimer(bindingId, () => persistControl(bindingId, 'interrupted', {reason:'cancelled'}), CANCEL_SETTLE_TIMEOUT_MS);
         return {ok:true,result,...(!persisted ? {storageFailure:true,reconciliationRequired:true} : {})};
@@ -957,6 +1044,8 @@ function createAgentRuntimeSessionRunner({
       }
     }
     try {
+      sealText(bindingId);
+      await notificationTail;
       if (ACTIVE_TURN_STATES.has(((await bindingFor(bindingId)) || current).turn?.state)) (await syncTurnState(bindingId, 'interrupted', { reason: 'closed' }));
       const latest = (await bindingFor(bindingId)) || current;
       const result = await updateBinding(store, { bindingId, expectedRevision: latest.revision, state: 'closed', terminalReason: 'closed' });
@@ -1002,6 +1091,7 @@ function createAgentRuntimeSessionRunner({
   async function dispose() {
     if (disposed) return { ok: true, idempotent: true, closedClientCount: 0 };
     disposed = true;
+    for (const bindingId of streams.keys()) sealText(bindingId);
     await notificationTail;
     const bindingIds = [...clients.keys()];
     for (const bindingId of bindingIds) {

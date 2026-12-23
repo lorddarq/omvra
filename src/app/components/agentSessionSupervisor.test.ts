@@ -176,3 +176,10 @@ test('milestone preflight passes folder paths in the shared resolver order', () 
   assert.match(source, /resolveAgentRuntimeWorkspace\(\s*task\.repositoryFolder,\s*project\?\.repositoryFolder,\s*runtime\.value\.defaults\.globalWorkspacePath,?\s*\)/);
   assert.doesNotMatch(source, /resolveManagedWorkspace/);
 });
+
+test('streamed activity never replaces session bindings in the registry or the supervision panel', () => {
+  const supervisor = readFileSync(new URL('./AgentSessionSupervisor.tsx', import.meta.url), 'utf8');
+  const execution = readFileSync(new URL('./TaskExecutionAction.tsx', import.meta.url), 'utf8');
+  assert.match(supervisor, /if \(!payload\?\.binding \|\| payload\.kind === 'event'\) return;[\s\S]*?setBindings\(current =>/);
+  assert.match(execution, /if \(payload\?\.kind === 'event'\) return;\s+const nextBinding/);
+});

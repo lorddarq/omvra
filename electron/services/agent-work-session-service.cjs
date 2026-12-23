@@ -1,5 +1,6 @@
 const {hasScheduledDateRange}=require('../domain/task-dates.mjs');
 const {POLICY_KEY,createAgentWorkMaintenance}=require('./agent-work-maintenance.cjs');
+const { MAX_MESSAGE_PREVIEW_LENGTH } = require('../domain/agent-runtime-session-service.cjs');
 const { domainService, fail } = require('./agent-work-contract.cjs');
 const fs = require('node:fs/promises');
 const path = require('node:path');
@@ -85,6 +86,8 @@ function createAgentWorkSessionService({repository,store,attachBindingToAttempt,
     const result=await repository.appendEvent(eventInput(input));
     const transient=eventNormalizer.normalizeEvent(input).event || {};
     const live=defined(Object.fromEntries(['messagePreview','providerDetail','failureClass','toolName'].map(key=>[key,transient[key]])));
+    // A group of streamed text is one history row. Whitespace is kept: it is part of the text.
+    if(Array.isArray(input.messagePreviews)) live.messagePreviews=input.messagePreviews.filter(text=>typeof text==='string' && text).map(text=>text.slice(0,MAX_MESSAGE_PREVIEW_LENGTH));
     return {ok:true,...result,...(result.event?{event:{...eventProjection(result.event,{runtimeProfileId:input.runtimeProfileId}),...live}}:{})};
   }
   async function appendDurableOutcome(_store,input) {

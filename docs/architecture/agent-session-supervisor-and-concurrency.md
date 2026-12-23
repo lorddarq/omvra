@@ -347,3 +347,23 @@ QA handoff is evidence for review, not acceptance. The task contribution, ACP se
 - **Confusing terminal states:** separate provider session state, task contribution state, and human acceptance state.
 - **Future concurrency pressure:** model the limit as a policy/capability (`maxActiveSessions: 1`) so a later increase is explicit and testable.
 - **Cross-surface regressions:** route all launch requests through the same supervisor and test each source independently.
+
+## Streamed output: priority and limits
+
+Agents can send text far faster than history or the interface can use it. The runner (`electron/services/agent-runtime-session-runner.cjs`) sorts each provider message on arrival:
+
+| Kind | Messages | Handling |
+|---|---|---|
+| Urgent | Any message with a request ID, `turn/started`, `turn/completed`, `error`, and lifecycle changes | Queued at once. 64 places and 256 KB are reserved, so ordinary messages cannot crowd them out. |
+| Streamed text | `item/agentMessage/delta` | Grouped per session, at most one history row every 50 ms. |
+| Ordinary | Tools, plans, usage | Queued one by one. Usage is not grouped, because every row counts towards the reported totals. |
+
+- **Order:** any other message for a session first closes its open text group. Text always comes before the request, tool step or completion that followed it.
+- **History:** one row records that text was seen. The text itself is never stored.
+- **Limits:** the queue holds 1,024 messages or 1 MB. A text group holds 256 KB. Past that, its oldest text is dropped down to 128 KB. Supervision shows the newest 20,000 characters, so the dropped text could not have been shown.
+- **Overflow:** a full queue reports one `storage-failure` and blocks new work until history is reconciled.
+- **Stop:** the agent gets the stop signal first. Omvra then waits at most 500 ms for text already received. Later text is ignored.
+- **Close and shutdown:** text already received is processed first. A hard crash loses unsaved live text, as before.
+- **Interface:** `agent-runtime-delivery.cjs` sends at most one text update per 100 ms. Events of `kind: 'event'` never replace session bindings.
+
+Checks: `electron/services/agent-output-burst.test.cjs` enforces the limits. `npm run test:agent-output-burst-ui -- steady 100 60` measures the built app with a made-up agent.

@@ -238,6 +238,7 @@ export function TaskExecutionAction({ task, repositoryFolder, trigger, openReque
     void refreshSession();
     // Lifecycle only: output and activity arrive through the supervisor's bounded projection.
     const unsubscribe = window.electron?.agentRuntime?.sessions?.onEvent?.((payload) => {
+      if (payload?.kind === 'event') return;
       const nextBinding = payload?.binding as SessionBinding | undefined;
       if (nextBinding?.scope?.taskId === task.id) {
         refreshSequence.current += 1;

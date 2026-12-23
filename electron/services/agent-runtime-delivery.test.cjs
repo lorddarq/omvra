@@ -304,7 +304,7 @@ test('runner emissions stream through bounded delivery with completion after fin
     updateBinding: (_store, input) => { binding = { ...binding, ...input, revision: input.expectedRevision + 1 }; return { ok: true, binding }; },
     // Mirrors the storage owner: durable facts only, with the transient preview attached to the live event.
     appendEvent: (_store, input) => {
-      const event = { id: `event-${++sequence}`, bindingId: input.bindingId, turnId: input.turnId, type: ({message:'message-observed',tool:'tool-state',turn:'turn-state',session:'session-state'})[input.kind] || 'unsupported-event', nativeEventType: input.nativeEventType, ...(input.messagePreview ? { messagePreview: input.messagePreview } : {}) };
+      const event = { id: `event-${++sequence}`, bindingId: input.bindingId, turnId: input.turnId, type: ({message:'message-observed',tool:'tool-state',turn:'turn-state',session:'session-state'})[input.kind] || 'unsupported-event', nativeEventType: input.nativeEventType, ...(input.messagePreviews ? { messagePreviews: input.messagePreviews } : {}) };
       events.push(event);
       return { ok: true, event };
     },
@@ -332,7 +332,9 @@ test('runner emissions stream through bounded delivery with completion after fin
 
   for (let i = 0; i < 500; i++) await notify({ method: 'item/agentMessage/delta', params: { delta: `w${i} ` } });
   await runner.flush();
-  assert.equal(events.filter(event => event.type === 'message-observed').length, 500, 'provider consumption and history stay complete');
+  const observed = events.filter(event => event.type === 'message-observed');
+  assert.equal(observed.flatMap(event => event.messagePreviews).length, 500, 'every provider message is consumed');
+  assert.ok(observed.length <= 50, `history rows: ${observed.length} for 500 messages`);
   assert.equal(sub.sent.length, 0, 'no IPC before the burst window elapses');
   f.tick(DELIVERY_LIMITS.burstMs);
   assert.ok(sub.sent.length <= 2, `burst sends: ${sub.kinds().join(',')}`);

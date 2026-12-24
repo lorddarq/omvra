@@ -2,7 +2,7 @@
 
 All notable changes for Omvra release candidates should be documented in this file.
 
-## 0.3.269 - 2026-12-25
+## 1.1.0 - 2026-12-25
 
 ### Planning and navigation
 

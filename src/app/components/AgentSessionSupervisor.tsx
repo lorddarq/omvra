@@ -16,7 +16,7 @@ export interface SessionBinding {
   id: string;
   state: string;
   workspacePath?: string;
-  scope?: { kind?: string; taskId?: string; goalId?: string; goalElementId?: string };
+  scope?: { kind?: string; taskId?: string; goalId?: string; goalElementId?: string; executionAttemptId?: string; contributionId?: string };
   taskExecution?: { state?: string; batchNumber?: number; reason?: string; updatedAt?: string };
   turn?: AgentRuntimeTurnProjection & { updatedAt?: string };
   updatedAt?: string;
@@ -52,6 +52,10 @@ interface AgentSessionRequest {
 interface AgentSessionSupervisorContextValue {
   requestTask: (task: Task, options?: { repositoryFolder?: string; startOnRequest?: boolean }) => void;
   sessionDock: SessionDockProjection;
+  /** Every session that was read, newest first. The dock shows a few of them. */
+  sessions: SessionDockItem[];
+  /** Until this is `ready`, nobody can say what the agents are doing. */
+  sessionsStatus: 'loading' | 'ready' | 'failed';
   openSession: (binding: SessionBinding) => void;
 }
 
@@ -102,6 +106,7 @@ export function AgentSessionSupervisorProvider({ children, tasks, projects }: { 
   const [supervisionVisible, setSupervisionVisible] = useState(false);
   const [supervisedBindingId, setSupervisedBindingId] = useState<string | undefined>();
   const [storageBlocked, setStorageBlocked] = useState(false);
+  const [sessionsStatus, setSessionsStatus] = useState<AgentSessionSupervisorContextValue['sessionsStatus']>('loading');
   // The one renderer subscription for supervision; the modal and dock consume its projection.
   const delivery = useAgentRuntimeDelivery(supervisedBindingId, supervisionVisible && Boolean(request));
   const deliveryAttention = primaryDeliveryAttention(delivery.control);
@@ -135,11 +140,18 @@ export function AgentSessionSupervisorProvider({ children, tasks, projects }: { 
       refreshRunning = true;
       try {
         const runtimeState = await window.electron?.agentRuntime?.getState?.();
-        if (runtimeState?.ok && runtimeState.value?.defaults?.acpRuntimeAccessEnabled === false) return;
+        if (runtimeState?.ok && runtimeState.value?.defaults?.acpRuntimeAccessEnabled === false) {
+          if (!disposed) setSessionsStatus('ready');
+          return;
+        }
         const result = await measurePerformanceOperation('acp', 'supervisor.sessions.list', async () => (
           window.electron?.agentRuntime?.sessions?.list?.({ limit: 100, includeEvents: false })
         ));
-        if (!result?.ok || !Array.isArray(result.bindings)) return;
+        if (!result?.ok || !Array.isArray(result.bindings)) {
+          // What was read before stays.
+          if (!disposed) setSessionsStatus(current => current === 'ready' ? current : 'failed');
+          return;
+        }
         const nextBindings = result.bindings as SessionBinding[];
         const requestEntries = await Promise.all(nextBindings
           .filter(binding => agentRuntimeTurnState(binding) === 'waiting-input')
@@ -147,10 +159,14 @@ export function AgentSessionSupervisorProvider({ children, tasks, projects }: { 
             return [binding.id, await readPendingRequest(binding.id)] as const;
           }));
         if (!disposed) {
+          setSessionsStatus('ready');
           setBindings(current => areSerializedValuesEqual(current, nextBindings) ? current : nextBindings);
           const nextRequests = Object.fromEntries(requestEntries);
           setPendingRequestsByBinding(current => areSerializedValuesEqual(current, nextRequests) ? current : nextRequests);
         }
+      } catch (error) {
+        if (!disposed) setSessionsStatus(current => current === 'ready' ? current : 'failed');
+        throw error;
       } finally {
         refreshRunning = false;
       }
@@ -250,14 +266,11 @@ export function AgentSessionSupervisorProvider({ children, tasks, projects }: { 
     pendingRequest: pendingRequestsByBinding[binding.id],
     deliveryAttention: binding.id === delivery.bindingId ? deliveryAttention : undefined,
   });
-  const dockItems = [...bindings]
-    .filter(binding => binding.scope?.kind === 'task' && tasks.some(task => task.id === binding.scope?.taskId))
-    .sort((left, right) => Date.parse(right.updatedAt || '') - Date.parse(left.updatedAt || ''))
-    .slice(0, 8)
-    .map(binding => {
-      const task = tasks.find(candidate => candidate.id === binding.scope?.taskId);
-      return { binding, task, pendingRequest: pendingRequestsByBinding[binding.id], attention: attentionFor(binding, task) };
-    });
+  const sessions = newestFirst(bindings).map((binding): SessionDockItem => {
+    const task = binding.scope?.kind === 'task' ? tasks.find(candidate => candidate.id === binding.scope?.taskId) : undefined;
+    return { binding, task, pendingRequest: pendingRequestsByBinding[binding.id], attention: attentionFor(binding, task) };
+  });
+  const dockItems = sessions.filter(item => item.task).slice(0, 8);
   const blockedByActiveSession = Boolean(activeBinding && request && activeBinding.scope?.taskId !== request.task.id);
   const blockedReason = blockedByActiveSession ? ACTIVE_SESSION_BLOCKED_REASON : storageBlocked ? STORAGE_BLOCKED_REASON : undefined;
   const dockAttention = blockedReason
@@ -276,7 +289,8 @@ export function AgentSessionSupervisorProvider({ children, tasks, projects }: { 
     pendingRequest: dockBinding ? pendingRequestsByBinding[dockBinding.id] : undefined,
     attention: dockAttention,
   }), [activeBinding, activeSessionProjection.dockState, bindings, dockAttention, dockBinding, dockItems, dockTask, historyBinding, pendingRequestsByBinding, readyBinding]);
-  const value = useMemo(() => ({ requestTask, sessionDock, openSession: openBinding }), [openBinding, requestTask, sessionDock]);
+  // The sessions are made on every render, like the dock's items, so there is nothing to keep.
+  const value = { requestTask, sessionDock, sessions, sessionsStatus, openSession: openBinding };
   const launcherValue = useMemo(() => ({ requestTask }), [requestTask]);
   return (
     <AgentSessionLauncherContext.Provider value={launcherValue}>

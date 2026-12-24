@@ -44,6 +44,7 @@ export interface AppPanelDialogState {
   defaultSwimlaneId?: string;
   defaultAssigneeId?: string;
   isMilestoneDialogOpen: boolean;
+  defaultMilestoneProjectId?: string;
 }
 
 export interface AppPanelWorkspaceState {
@@ -253,7 +254,7 @@ export function AppPanels({
       }} />}
 
       {shouldRenderMilestoneDialog && <DeferredSurface load={loadMilestoneDialog} errorLabel="Milestone dialog" fallback={<div role="status" className="p-6 text-sm text-[var(--omvra-color-text-secondary)]">Loading milestone dialog...</div>} componentProps={{
-        isOpen: dialogs.isMilestoneDialogOpen, onClose: milestoneActions.onCloseMilestoneDialog, onSave: milestoneActions.onSaveMilestone, onDelete: milestoneActions.onDeleteMilestone, onUpdateTaskDependencies: milestoneActions.onUpdateRoadmapTaskDependencies, milestone: workspace.milestones.find(milestone => milestone.id === dialogs.selectedMilestone?.id) ?? dialogs.selectedMilestone, milestones: workspace.milestones, projects: workspace.timelineSwimlanes, statusColumns: workspace.statusColumns, tasks: workspace.tasks, people: workspace.people,
+        isOpen: dialogs.isMilestoneDialogOpen, defaultProjectId: dialogs.defaultMilestoneProjectId, onClose: milestoneActions.onCloseMilestoneDialog, onSave: milestoneActions.onSaveMilestone, onDelete: milestoneActions.onDeleteMilestone, onUpdateTaskDependencies: milestoneActions.onUpdateRoadmapTaskDependencies, milestone: workspace.milestones.find(milestone => milestone.id === dialogs.selectedMilestone?.id) ?? dialogs.selectedMilestone, milestones: workspace.milestones, projects: workspace.timelineSwimlanes, statusColumns: workspace.statusColumns, tasks: workspace.tasks, people: workspace.people,
       }} />}
 
       {shouldRenderSwimlaneDialog && <DeferredSurface load={loadSwimlaneDialog} errorLabel="Swimlane dialog" fallback={<div role="status" className="p-6 text-sm text-[var(--omvra-color-text-secondary)]">Loading swimlane dialog...</div>} componentProps={{

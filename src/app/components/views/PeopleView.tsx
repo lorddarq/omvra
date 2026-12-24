@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import {
   DEFAULT_PERSON_ROLE, describeCapacity, getActiveTasks, getAssignableTasks, getLoad, getTasksLedBy, groupPeopleByLoad, groupTasksByColumn,
@@ -8,22 +8,20 @@ import { useLocalToday } from '../../hooks/useLocalToday';
 import type { PersonUpdates } from '../../hooks/usePeopleActions';
 import type { PeopleViewState } from '../../hooks/useViewState';
 import type { Person, ProjectMilestone, StatusColumn, Task, TimelineSwimlane } from '../../types';
-import { formatShortDate, toLocalISODate } from '../../utils/date';
+import { toLocalISODate } from '../../utils/date';
 import { exportPersonPdf } from '../../utils/personPdfExport';
 import { getMilestoneForTask, getTaskProjectIds } from '../../utils/roadmap';
 import { getTaskLoadContributionPercent, getTaskLoadPoints, PERSON_CAPACITY_POINTS } from '../../utils/taskLoad';
 import { AddPersonDialog, AssignTasksDialog, DeletePersonDialog } from '../dialogs/PersonDialogs';
 import { EmptyStateCard } from '../EmptyStateCard';
 import { EMPTY_STATES, noWorkYet } from '../emptyStates';
-import { AgentIcon } from '../icons/AgentIcon';
 import { DesktopArrowDownIcon } from '../icons/DesktopArrowDownIcon';
-import { DropdownChevron } from '../icons/DropdownChevron';
 import { TrashIcon } from '../icons/TrashIcon';
 import { OverflowActionMenu } from '../OverflowActionMenu';
-import { PersonAvatar } from '../PersonAvatar';
+import { ContributorAvatar, PersonAvatar } from '../PersonAvatar';
 import { ProjectColorDot } from '../ProjectColorDot';
 import { RoundAddButton } from '../RoundAddButton';
-import { TASK_PRIORITY_ICONS } from '../taskPriorityIcons';
+import { moveInList, TaskGroup, TaskListRow } from '../ViewList';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
@@ -87,16 +85,6 @@ export function PeopleView({
     event.preventDefault();
     headingRef.current?.focus();
   };
-  const moveInList = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-    const rows = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('.people-person'));
-    const index = rows.indexOf(document.activeElement as HTMLButtonElement);
-    const next = rows[index + (event.key === 'ArrowDown' ? 1 : -1)];
-    if (index === -1 || !next) return;
-    event.preventDefault();
-    next.focus();
-  };
-
   return (
     <div className="people-view">
       {selected && (
@@ -309,7 +297,7 @@ function PersonProfile({
           {led.length === 0 && <EmptyStateCard compact {...noWorkYet(person.name)} />}
           {groups.map(group => (
             <TaskGroup key={group.column.id} label={group.column.title} count={group.tasks.length} startsClosed={group.finished}>
-              {group.tasks.map(task => <PersonTaskRow key={task.id} {...describe(task)} />)}
+              {group.tasks.map(task => <TaskListRow key={task.id} {...describe(task)} />)}
             </TaskGroup>
           ))}
           {led.length === 0 && assignable.length > 0 && (
@@ -318,7 +306,7 @@ function PersonProfile({
               count={assignable.length}
               footer={assignable.length > MAX_UNASSIGNED ? <Button type="button" variant="link" onClick={onOpenAssign}>Show all {assignable.length}</Button> : null}
             >
-              {assignable.slice(0, MAX_UNASSIGNED).map(task => <PersonTaskRow key={task.id} {...describe(task)} onAssign={() => onAssign([task.id])} />)}
+              {assignable.slice(0, MAX_UNASSIGNED).map(task => <TaskListRow key={task.id} {...describe(task)} onAssign={() => onAssign([task.id])} />)}
             </TaskGroup>
           )}
         </div>
@@ -354,46 +342,6 @@ function EditPersonForm({ person, onCancel, onSave }: { person: Person; onCancel
       <Button type="button" variant="tertiary" size="lg" onClick={onCancel}>Cancel</Button>
       <Button type="submit" variant="primary" size="lg" disabled={!name.trim()}>Save</Button>
     </form>
-  );
-}
-
-function TaskGroup({ label, count, startsClosed = false, footer, children }: { label: string; count: number; startsClosed?: boolean; footer?: ReactNode; children: ReactNode }) {
-  const [isOpen, setIsOpen] = useState(!startsClosed);
-  return (
-    <section aria-label={label}>
-      <h3>
-        <button type="button" className="people-group-toggle" aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)}>
-          <DropdownChevron className="people-group-chevron" />
-          {label} <span>{count}</span>
-        </button>
-      </h3>
-      {isOpen && <ul className="people-group-tasks">{children}</ul>}
-      {isOpen && footer}
-    </section>
-  );
-}
-
-interface PersonTaskRowProps {
-  task: Task;
-  milestone?: string;
-  isLate: boolean;
-  onTaskClick: (task: Task) => void;
-  onAssign?: () => void;
-}
-
-function PersonTaskRow({ task, milestone, isLate, onTaskClick, onAssign }: PersonTaskRowProps) {
-  const priority = TASK_PRIORITY_ICONS[task.priority ?? 'normal'];
-  return (
-    <li className="people-task">
-      <img src={priority.src} alt={priority.label} className="size-[18px] shrink-0" />
-      {/* Covers the whole row, so there is one button for it. */}
-      <button type="button" className="people-task-title" title={task.title} onClick={() => onTaskClick(task)}>{task.title}</button>
-      {task.archived && <span className="people-pill">Archived</span>}
-      {isLate && <span className="people-pill" data-tone="danger">Late</span>}
-      <span className="people-task-milestone" title={milestone}>{milestone}</span>
-      {onAssign && <Button type="button" variant="link" className="people-task-assign" aria-label={`Assign ${task.title}`} onClick={onAssign}>Assign</Button>}
-      <span className="people-task-date">{formatShortDate(task.endDate) ?? 'No date'}</span>
-    </li>
   );
 }
 
@@ -490,7 +438,7 @@ function PersonContext({ person, led, everyone, people, projects, statusColumns,
           <ul>
             {agents.map(({ agent, count }) => (
               <li key={agent.id} className="people-context-row">
-                <span className="person-avatar" data-size="small" aria-hidden="true"><AgentIcon className="size-3" /></span>
+                <ContributorAvatar name={agent.name} kind="agentic" size="small" />
                 <span className="people-context-name">{agent.name}</span><span className="people-context-value">{countTasks(count)}</span>
               </li>
             ))}

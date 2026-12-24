@@ -94,4 +94,4 @@ function withLocalAttachmentPaths(task, store) {
   }) };
 }
 
-module.exports = { attachmentError, createWorkspaceAttachments, fileInfo, localWorkspaceFolder, withLocalAttachmentPaths };
+module.exports = { attachmentError, copyChecked, createWorkspaceAttachments, fileInfo, localWorkspaceFolder, withLocalAttachmentPaths };

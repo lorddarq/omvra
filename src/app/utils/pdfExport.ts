@@ -23,6 +23,10 @@ interface BuildPdfDocumentInput {
   entityId: string;
   exportedAt: string;
   projectLabels: string[];
+  /** Replaces the ID, date and projects under the title. */
+  meta?: string[];
+  /** Added after the shared styles. */
+  styles?: string;
   sections: PdfDocumentSection[];
 }
 
@@ -32,7 +36,7 @@ interface ExportPdfDocumentInput {
   entityLabel: string;
 }
 
-export function createPdfFileName(title: string, fallback: string): string {
+export function createPdfFileName(title: string, fallback: string, suffix = 'details'): string {
   const normalized = title
     .trim()
     .toLowerCase()
@@ -40,7 +44,7 @@ export function createPdfFileName(title: string, fallback: string): string {
     .replace(/^-+|-+$/g, '')
     .slice(0, 64);
 
-  return `${normalized || fallback}-details.pdf`;
+  return `${normalized || fallback}-${suffix}.pdf`;
 }
 
 export function buildPdfDocument(input: BuildPdfDocumentInput): string {
@@ -252,6 +256,7 @@ export function buildPdfDocument(input: BuildPdfDocumentInput): string {
       margin: 0;
       size: A4;
     }
+    ${input.styles ?? ''}
   </style>
 </head>
 <body>
@@ -260,9 +265,7 @@ export function buildPdfDocument(input: BuildPdfDocumentInput): string {
       <div class="eyebrow">${escapeHtml(input.eyebrow)}</div>
       <h1>${escapeHtml(input.title)}</h1>
       <div class="meta">
-        <span>${escapeHtml(input.entityLabel)}: ${escapeHtml(input.entityId)}</span>
-        <span>Exported: ${escapeHtml(exportedAt)}</span>
-        <span>Projects: ${escapeHtml(projectLabels)}</span>
+        ${(input.meta ?? [`${input.entityLabel}: ${input.entityId}`, `Exported: ${exportedAt}`, `Projects: ${projectLabels}`]).map(item => `<span>${escapeHtml(item)}</span>`).join('\n        ')}
       </div>
     </header>
 
@@ -461,7 +464,7 @@ function formatExportDate(value: string): string {
   return date.toLocaleString();
 }
 
-function escapeHtml(value: string): string {
+export function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')

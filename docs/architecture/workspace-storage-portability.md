@@ -120,11 +120,50 @@ The folder never contains tokens, sign-ins, raw prompts or transcripts. The file
 ## Linking a folder, as built (plan task 6)
 
 - `electron/services/workspace-folder.cjs` checks, sets up, links and unlinks. The link is a file next to the local database, not a saved setting, so a backup never carries it and clearing or restoring data never drops it.
-- Linking a folder that already holds a workspace needs the person's answer for that exact workspace id. Omvra then writes `before-link-<time>.json`, which Settings can restore, and sets `loadPending`. **Loading the folder's work is plan task 7.** Until then nothing on this computer is replaced, and nothing from here is sent to that folder.
+- Linking a folder that already holds a workspace needs the person's answer for that exact workspace id. Omvra then writes `before-link-<time>.json`, which Settings can restore, and sets `loadPending`. The next section says how the work is loaded. Until it is, nothing on this computer is replaced, and nothing from here is sent to that folder.
 - Attachments are saved on this computer first, then copied to the folder. A copy is checked against the checksum in its name before it is used. Files that could not be sent are tried again at the next check.
 - Unlinking first copies files that exist only in the folder.
 - `electron/domain/workspace-portable.cjs` decides what a published copy may contain: only the lists in `WORKSPACE_KEYS`, with `repositoryFolder` replaced by `needsFolder`. Loading puts this computer's own folders back. An agent cannot start on work that still needs its folder.
-- Task 7 must also decide what "Clear local data" means while a folder is linked, and check goal records for file paths before publishing them.
+
+## Carrying the workspace, as built (plan task 7)
+
+`electron/services/workspace-sync.cjs` runs one pass at a time: take in what is new in the folder, then publish what is new here. `electron/domain/workspace-copies.cjs` decides which copy descends from which, and `electron/domain/workspace-merge.cjs` combines two versions. Both are plain functions without files or clocks.
+
+**A copy.** `copies/v1_<time>_<copy>_<computer>_<made from>_<sha256>.omvra` is compressed JSON. The name holds its origin and checksum, so a copy that has not downloaded yet can already be placed, and half a file never passes the check. A later format must keep these six parts. Each copy also carries the history of older copies, because clean-up removes some of them.
+
+**Publishing** starts 30 seconds after the last change, at the latest after 5 minutes of constant changes, and at once on quit and sleep (at most 8 seconds). A worker makes, compresses and checks the copy on this computer. It is then copied into the folder under a temporary name, checked again and renamed. Nothing is published when nothing changed.
+
+**Loading** happens at start, on wake, when the window gets focus and every 30 seconds. It waits while an agent session runs, a save failed or something is half typed: a focused text field, or an open dialog with fields (`useDataFolder.ts`). No answer within a second counts as typing. Which copy is newer follows from what it was made from, never from the clock.
+
+**Combining two versions** compares each field with the last shared copy:
+
+| Case | Result |
+| --- | --- |
+| Changed on one computer | That change |
+| Different fields of one record | Both |
+| Deleted on one, changed on the other | The change. Its project or column comes back too |
+| Tags, links and other plain lists | Every addition and every removal |
+| Logged minutes | Both amounts added |
+| Same date, status or other setting | The version edited last, by the record's own time |
+| Same text | The later one is used, and the person is asked. Both stay in `omvra.workspaceChoices.v1` for 90 days after the answer. For a task, the text not chosen is also added as a comment |
+
+A combined record gets a revision above both. Both computers reach the same result, so two that combine at the same moment do not split again.
+
+**States.** `saved` means the copy is in the folder. `uploaded` needs macOS to confirm the last copy *and* its attachments, through the helper built from `native/sync-status.swift`. Without the helper, on other systems and in folders outside iCloud, Omvra never says it.
+
+**Newer format.** A folder whose description or any copy has a higher format is read if it can be, and never written.
+
+**Clean-up** keeps the 10 newest copies, the last copy shared by any two computers and one a day for a week. It removes only files with a valid copy name whose work is already here. Other files, such as `… 2.omvra` from a sync service, are counted and left alone.
+
+**Decisions**
+
+- "Clear local data" unlinks the folder first and leaves its files. Otherwise emptying one computer would be sent to the other as deletes.
+- Goal records can hold file paths. A path inside the home folder is published as `omvra-home:/…` and opens in the other computer's home folder. Other absolute paths stay as they are.
+- Goal schedules run on the computer that set up the folder, until the person picks another (`omvra.goalScheduleOwner.v1`). Times that passed before a switch are not repeated. If the old computer is offline when another is chosen, it keeps running them until it loads that choice.
+- The folder contains each computer's name, to say where a text came from.
+- Linking a moved folder that holds the same workspace carries on from there. It makes no backup, because nothing is replaced.
+
+**Not done.** Starting a task that an agent on another computer is working on does not warn first. Two real computers and real iCloud delays belong to plan task 9.
 
 ## Rollout and rollback
 

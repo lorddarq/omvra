@@ -1,115 +1,127 @@
-import { useEffect, useRef, useState } from 'react';
-import { FolderIcon } from '../icons/FolderIcon';
+import { useRef, useState } from 'react';
 import { Button } from '../ui/button';
+import { DeleteConfirmDialog } from '../dialogs/DeleteConfirmDialog';
+import { FolderStateIcon } from '../FolderStateIcon';
+import { describeFolder, folderLabel, type FolderAction } from '../../utils/dataFolder';
+import { pickDataFolder, setChoosingVersions, showDataFolderStatus, useDataFolder } from '../../hooks/useDataFolder';
 
-type Pending =
-  | { kind: 'link'; path: string; name: string; workspaceId: string }
-  | { kind: 'unlink'; count: number };
+const ACTION_LABELS: Record<FolderAction, string> = { open: 'Open folder', find: 'Find folder', retry: 'Try again', update: 'Check for updates' };
+const PRIVACY = 'Anyone who can open the folder can read your tasks and attachments. Sign-ins, tokens and agent transcripts are never put there.';
 
-/** A plain surface to try folder linking with. The final screens are plan task 8. */
+/** Settings, Data & backup: the folder that carries the workspace to the person's other computers. */
 export function WorkspaceFolderSettings() {
-  const [status, setStatus] = useState<WorkspaceFolderStatus | null>(null);
-  const [pending, setPending] = useState<Pending | null>(null);
-  const [message, setMessage] = useState('');
+  const { status } = useDataFolder();
   const [busy, setBusy] = useState(false);
-  const shownState = useRef<string | undefined>(undefined);
-  const confirmButton = useRef<HTMLButtonElement | null>(null);
+  const running = useRef(false);
+  const [message, setMessage] = useState('');
+  const [unlinking, setUnlinking] = useState<{ missing: number } | null>(null);
   const bridge = window.electron?.workspaceFolder;
+  if (!bridge) return null;
 
-  useEffect(() => {
-    let cancelled = false;
-    const refresh = () => {
-      void bridge?.getStatus().then(next => {
-        if (cancelled) return;
-        setStatus(next);
-        if (next.state !== shownState.current) setMessage('');
-        shownState.current = next.state;
-      }).catch(() => {
-        if (!cancelled) setMessage('Omvra couldn’t check the linked folder. Try again.');
-      });
-    };
-    refresh();
-    // A drive or folder often comes back while the person is in another app.
-    window.addEventListener('focus', refresh);
-    return () => { cancelled = true; window.removeEventListener('focus', refresh); };
-  }, [bridge]);
+  const view = describeFolder(status);
+  const sync = status?.sync;
+  const choices = sync?.choices ?? 0;
+  const otherComputer = sync?.schedules && !sync.schedules.here ? sync.schedules.computer || 'your other computer' : null;
 
-  useEffect(() => { if (pending) confirmButton.current?.focus(); }, [pending]);
-
-  if (!bridge || !status || (!status.enabled && status.state === 'not-linked')) return null;
-
-  const run = async (action: () => Promise<void>) => {
+  // Busy buttons stay focusable, because a disabled one drops keyboard focus.
+  const run = async (action: () => Promise<string | void>) => {
+    if (running.current) return;
+    running.current = true;
     setBusy(true);
     setMessage('');
     try {
-      await action();
+      setMessage(await action() || '');
     } catch {
       setMessage('Something went wrong. Your work on this computer was not changed.');
     } finally {
+      running.current = false;
       setBusy(false);
     }
   };
-  const show = (next?: WorkspaceFolderStatus) => {
-    if (!next) return;
-    setStatus(next);
-    shownState.current = next.state;
-  };
-  const link = (path: string, replaceWorkspaceId?: string) => run(async () => {
-    const result = await bridge.link({ path, replaceWorkspaceId });
-    setPending(null);
-    show(result.status);
-    if (!result.ok && result.code === 'CONFIRM_REPLACE' && result.workspaceId) {
-      setPending({ kind: 'link', path, name: path.split(/[\\/]/).pop() || path, workspaceId: result.workspaceId });
-    } else setMessage(result.ok ? (result.backupPath ? `Folder linked. Backup: ${result.backupPath}` : 'Folder linked.') : result.message ?? '');
+  const pick = () => run(async () => { await pickDataFolder(); });
+  const act = (action: FolderAction) => run(async () => {
+    if (action === 'find') { await pickDataFolder(); return; }
+    if (action === 'open') return (await bridge.openFolder()).ok ? '' : 'Omvra couldn’t open this folder.';
+    if (action === 'retry') { showDataFolderStatus(await bridge.checkNow()); return; }
+    const update = await window.electron.updates.check();
+    return update.status === 'available' ? '' : 'No update was found. Look in Updates for details.';
   });
-  const choose = () => run(async () => {
-    const check = await bridge.choose();
-    if (!check) return;
-    if (!check.usable) setMessage(check.message);
-    else await link(check.path);
-  });
-  const unlink = (leaveAttachments = false) => run(async () => {
-    const result = await bridge.unlink({ leaveAttachments });
-    setPending(null);
-    show(result.status);
-    if (!result.ok && result.code === 'ATTACHMENTS_LEFT') setPending({ kind: 'unlink', count: result.count ?? 0 });
-    else setMessage(result.ok ? 'Folder unlinked. Nothing was deleted from it.' : result.message ?? '');
+  const unlink = () => run(async () => {
+    const result = await bridge.unlink({ leaveAttachments: (unlinking?.missing ?? 0) > 0 });
+    showDataFolderStatus(result.status);
+    if (!result.ok && result.code === 'ATTACHMENTS_LEFT') { setUnlinking({ missing: result.count ?? 0 }); return; }
+    setUnlinking(null);
+    return result.ok ? 'Folder unlinked. Nothing was deleted from it.' : result.message;
   });
 
   return (
-    <div className="space-y-3">
-      <div className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">Linked folder</div>
-      <div className="omvra-surface space-y-2 p-3 text-xs leading-4 text-[var(--omvra-color-text-secondary)]">
-        {status.name && (
-          <div className="flex min-w-0 items-center gap-2 text-sm" title={status.path}>
-            <FolderIcon className="size-4 shrink-0" />
-            <span className="truncate font-semibold">{status.name}</span>
+    <section aria-labelledby="data-folder-title" data-focus-home tabIndex={-1} className="omvra-data-folder">
+      <div className="space-y-2 text-[13px] leading-5 text-[var(--omvra-color-text-body)]">
+        <h4 id="data-folder-title" className="flex items-center gap-2 font-medium">
+          Data folder
+          <span className="rounded-full border border-ink/10 px-1.5 text-[11px] leading-4 text-[var(--omvra-color-text-secondary)]">Beta</span>
+        </h4>
+        <p>{view
+          ? 'Changes are saved on this computer first. Omvra then puts a finished copy in this folder for your other computers.'
+          : 'Your workspace is saved on this computer only. Link a folder, such as one in iCloud Drive, to carry on from another computer.'}</p>
+      </div>
+
+      {view && (
+        <>
+          <div className="flex items-start gap-3 border-b border-[var(--omvra-color-border-subtle)] py-3">
+            <FolderStateIcon tone={view.tone} className="mt-0.5" />
+            <div className="min-w-0 flex-1">
+              <p className="text-[13px] leading-5 text-[var(--omvra-color-text-body)]">{view.title}</p>
+              <p className="text-xs leading-4 text-[var(--omvra-color-text-secondary)]">{view.detail}</p>
+              {status.waitingAttachments ? <p className="mt-1 text-xs leading-4 text-[var(--omvra-color-text-secondary)]">{status.waitingAttachments} {status.waitingAttachments === 1 ? 'attachment is' : 'attachments are'} still waiting to be copied.</p> : null}
+              {sync?.unknownFiles ? <p className="mt-1 text-xs leading-4 text-[var(--omvra-color-text-secondary)]">{sync.unknownFiles} {sync.unknownFiles === 1 ? 'file' : 'files'} in the copies folder {sync.unknownFiles === 1 ? 'was' : 'were'} not made by Omvra. {sync.unknownFiles === 1 ? 'It is' : 'They are'} left alone.</p> : null}
+            </div>
           </div>
-        )}
-        <p>{status.message}</p>
-        {status.loadPending && <p>This version can’t load the work in this folder yet. Your own work is unchanged and backed up.</p>}
-        {pending?.kind === 'link' && (
-          <p>“{pending.name}” already holds a workspace. Linking it means its work will replace the work on this computer once Omvra can load it. Omvra backs up this computer’s work first.</p>
-        )}
-        {pending?.kind === 'unlink' && (
-          <p>{pending.count} {pending.count === 1 ? 'attachment is' : 'attachments are'} only in the folder and can’t be copied to this computer now. They stay in the folder, but won’t open here after unlinking.</p>
-        )}
-        <p role="status" className="break-words empty:hidden [overflow-wrap:anywhere]">{message}</p>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {pending ? (
+          {choices > 0 && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <p className="min-w-0 flex-1 text-xs leading-4 text-[var(--omvra-color-text-body)]">{choices} {choices === 1 ? 'text was' : 'texts were'} changed on two computers. Choose which to keep.</p>
+              <Button type="button" size="sm" variant="primary" onClick={() => setChoosingVersions(true)}>Compare</Button>
+            </div>
+          )}
+          <div className="flex gap-2.5">
+            <div className="omvra-data-folder-path" title={status.path}>
+              <span className="sr-only">Linked folder: </span>
+              <span className="truncate">{folderLabel(status.path)}</span>
+            </div>
+            <Button type="button" variant="outline" className="h-10 shrink-0" aria-disabled={busy || undefined} onClick={() => { void pick(); }}>Choose folder</Button>
+          </div>
+        </>
+      )}
+
+      <div className="flex flex-wrap gap-3">
+        {view ? (
           <>
-            <Button ref={confirmButton} type="button" size="sm" variant="primary" disabled={busy} onClick={() => { void (pending.kind === 'link' ? link(pending.path, pending.workspaceId) : unlink(true)); }}>
-              {pending.kind === 'link' ? 'Back up and link' : 'Unlink anyway'}
-            </Button>
-            <Button type="button" size="sm" variant="tertiary" disabled={busy} onClick={() => setPending(null)}>Cancel</Button>
+            <Button type="button" variant="outline" aria-disabled={busy || undefined} onClick={() => { void act(view.action); }}>{ACTION_LABELS[view.action]}</Button>
+            <Button type="button" variant="outline" aria-disabled={busy || undefined} onClick={() => setUnlinking({ missing: 0 })}>Unlink</Button>
           </>
-        ) : status.state === 'not-linked' ? (
-          <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => { void choose(); }}>Choose folder</Button>
-        ) : (
-          <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => { void unlink(); }}>Unlink</Button>
-        )}
+        ) : <Button type="button" variant="outline" disabled={!status} aria-disabled={busy || undefined} onClick={() => { void pick(); }}>Link a folder</Button>}
       </div>
-    </div>
+      {otherComputer && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <p className="min-w-0 flex-1 text-xs leading-4 text-[var(--omvra-color-text-secondary)]">Goal schedules run on {otherComputer}, so none starts twice.</p>
+          <Button type="button" size="sm" variant="outline" aria-disabled={busy || undefined} onClick={() => { void run(async () => { await bridge.runSchedulesHere(); showDataFolderStatus(await bridge.getStatus()); return 'Goal schedules now run on this computer.'; }); }}>Run them here</Button>
+        </div>
+      )}
+      <p role="status" className="break-words text-xs leading-4 text-[var(--omvra-color-text-body)] empty:hidden [overflow-wrap:anywhere]">{message}</p>
+      <p className="text-xs leading-4 text-[var(--omvra-color-text-muted)]">{view?.hint ? `${view.hint} ` : ''}{PRIVACY}</p>
+
+      <DeleteConfirmDialog
+        isOpen={unlinking !== null}
+        destructive={false}
+        title={unlinking?.missing ? 'Some attachments are only in the folder' : 'Unlink this folder?'}
+        description={unlinking?.missing
+          ? `${unlinking.missing} ${unlinking.missing === 1 ? 'attachment' : 'attachments'} can’t be copied to this computer now. ${unlinking.missing === 1 ? 'It stays' : 'They stay'} in the folder, but won’t open here after unlinking.`
+          : 'All your work stays on this computer, and nothing is deleted from the folder. New changes no longer reach your other computers.'}
+        confirmLabel={unlinking?.missing ? 'Unlink anyway' : 'Unlink'}
+        onOpenChange={open => { if (!open) setUnlinking(null); }}
+        onCancel={() => setUnlinking(null)}
+        onConfirm={() => { void unlink(); }}
+      />
+    </section>
   );
 }

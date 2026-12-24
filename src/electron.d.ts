@@ -215,13 +215,53 @@ declare global {
     /** `not-linked`, `linked`, or the reason the linked folder cannot be used now. */
     state: string;
     message: string;
+    workspaceId?: string;
     path?: string;
     name?: string;
     linkedAt?: string;
     loadPending?: boolean;
     waitingAttachments?: number;
+    sync?: WorkspaceSyncStatus;
   }
-  interface WorkspaceFolderCheck { state: string; usable: boolean; path: string; name: string; message: string; workspaceId?: string }
+  interface WorkspaceSyncStatus {
+    /** `not-linked`, `saving`, `saved`, `uploaded`, `waiting`, `ready`, `newer`, `full`, `read-only`, `failed`, or why the folder cannot be used. */
+    state: string;
+    /** Why newer work is not loaded yet. */
+    hold?: 'agent' | 'editing' | 'unsaved' | null;
+    upload?: 'unknown' | 'not-synced' | 'uploading' | 'uploaded';
+    /** True only when the system said the last copy and its files are uploaded. */
+    safeToSwitch?: boolean;
+    /** This computer's own name, as the folder knows it. */
+    computer?: string;
+    loadPending?: boolean;
+    lastSavedAt?: string | null;
+    lastLoaded?: { createdAt: string; computer: string; at: string } | null;
+    /** Texts changed on two computers that wait for an answer. */
+    choices: number;
+    damagedCopies?: number;
+    unknownFiles?: number;
+    schedules?: { here: boolean; computer: string | null };
+    checkedAt?: string | null;
+  }
+  interface WorkspaceTextChoice {
+    id: string;
+    /** The list the text is in, such as `tasks`. */
+    kind: string;
+    recordId: string;
+    title: string;
+    field: string;
+    versions: [{ text: string; computer: string }, { text: string; computer: string }];
+    /** The text in use now. Null when its record is gone. */
+    current: string | null;
+    createdAt: string;
+  }
+  interface WorkspaceFolderCheck { state: string; usable: boolean; path: string; name: string; message: string; workspaceId?: string; preview?: WorkspaceFolderPreview }
+  interface WorkspaceCounts { tasks: number; projects: number; milestones: number }
+  interface WorkspaceFolderPreview {
+    here: WorkspaceCounts;
+    /** Null when the folder holds no copy yet. Counts are null while the copy is still downloading. */
+    folder: { savedAt: string; computer: string | null; counts: WorkspaceCounts | null } | null;
+  }
   interface WorkspaceFolderResult {
     ok: boolean;
     code?: string;
@@ -311,6 +351,13 @@ declare global {
         choose: () => Promise<WorkspaceFolderCheck | null>;
         link: (payload: { path: string; replaceWorkspaceId?: string }) => Promise<WorkspaceFolderResult>;
         unlink: (payload?: { leaveAttachments?: boolean }) => Promise<WorkspaceFolderResult>;
+        openFolder: () => Promise<{ ok: boolean }>;
+        checkNow: () => Promise<WorkspaceFolderStatus>;
+        getChoices: () => Promise<WorkspaceTextChoice[]>;
+        chooseVersion: (payload: { id: string; version: 0 | 1 | null }) => Promise<{ ok: boolean; code?: string; message?: string; remaining?: number }>;
+        runSchedulesHere: () => Promise<WorkspaceSyncStatus>;
+        onChanged: (listener: () => void) => () => void;
+        onAskEditing: (isEditing: () => boolean) => () => void;
       };
       goalAudit: {
         pickDirectory: () => Promise<string | null>;
@@ -389,8 +436,10 @@ declare global {
         appendCheckpoint: (payload: { taskId: string; expectedRevision: number; summary: string; idempotencyKey: string }) => Promise<any>;
       };
       agentConfigurations: {
+        /** One of the two: a set of agents as JSON, or one profile as Markdown. */
         export: (payload: {
-          json: string;
+          json?: string;
+          markdown?: string;
           defaultFileName?: string;
         }) => Promise<{ success: boolean; canceled?: boolean; filePath?: string; error?: string }>;
       };

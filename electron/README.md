@@ -17,7 +17,7 @@ Notes:
 - `attachments.reveal` uses `shell.showItemInFolder(path)` to reveal/select the attachment in Finder instead of opening the file.
 - `openExternal` intentionally remains limited to `http` and `https`; local files are handled only through attachment-specific IPC.
 - `attachments.embed` copies a file into the workspace, and to the linked folder when there is one.
-- `workspaceFolder.*` checks, links and unlinks a folder (`electron/services/workspace-folder.cjs`). Linking is offered only with `OMVRA_WORKSPACE_FOLDER=1` until its final screens exist. The link is remembered in `<store name>/linked-folder.json` on this computer.
+- `workspaceFolder.*` checks, links and unlinks a folder (`electron/services/workspace-folder.cjs`). Settings offers it as Beta. The link is remembered in `<store name>/linked-folder.json` on this computer.
 
 MCP attachment tools:
 

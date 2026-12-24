@@ -2,7 +2,7 @@ import React, { type RefObject } from 'react';
 import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
 import { Task, TimelineSwimlane, Person, TaskStatus, StatusColumn, ProjectMilestone } from '../../types';
-import type { CalendarViewState, LoopsViewState, PeopleViewState, RoadmapViewState, ViewType } from '../../hooks/useViewState';
+import type { AgentsViewState, CalendarViewState, LoopsViewState, PeopleViewState, ProjectsViewState, RoadmapViewState, ViewType } from '../../hooks/useViewState';
 import type { KanbanTaskFilters } from '../../utils/taskFilters';
 import type { TimelineLayoutState } from '../../services/uiState';
 import type { PersonUpdates } from '../../hooks/usePeopleActions';
@@ -16,6 +16,8 @@ const TimelineView = React.lazy(() => import('./TimelineView').then(module => ({
 const CalendarView = React.lazy(() => import('./CalendarView').then(module => ({ default: module.CalendarView })));
 const KanbanView = React.lazy(() => import('./KanbanView').then(module => ({ default: module.KanbanView })));
 const RoadmapView = React.lazy(() => import('./RoadmapView').then(module => ({ default: module.RoadmapView })));
+const ProjectsView = React.lazy(() => import('./ProjectsView').then(module => ({ default: module.ProjectsView })));
+const AgentsView = React.lazy(() => import('./AgentsView').then(module => ({ default: module.AgentsView })));
 const PeopleView = React.lazy(() => import('./PeopleView').then(module => ({ default: module.PeopleView })));
 const GoalsView = React.lazy(() => import('./GoalsView').then(module => ({ default: module.GoalsView })));
 
@@ -77,6 +79,19 @@ export interface RoadmapViewController {
   onRoadmapScroll: (state: RoadmapViewState) => void;
 }
 
+export interface ProjectsViewController {
+  projectsInitialState: ProjectsViewState;
+  onProjectsStateChange: (state: ProjectsViewState) => void;
+  onAddProject: () => void;
+  onEditProject: (project: TimelineSwimlane) => void;
+  onDeleteProject: (projectId: string) => void;
+  onAddProjectTask: (projectId: string) => void;
+  onAddProjectMilestone: (projectId: string) => void;
+  onProjectMilestoneClick: (milestone: ProjectMilestone) => void;
+  onProjectTaskClick: (task: Task) => void;
+  onOpenAgentSettings: () => void;
+}
+
 export interface PeopleViewController {
   loadStatuses: LoadStatuses;
   peopleInitialState: PeopleViewState;
@@ -91,6 +106,15 @@ export interface PeopleViewController {
   onPeopleTaskClick: (task: Task) => void;
 }
 
+export interface AgentsViewController {
+  loadStatuses: LoadStatuses;
+  agentsInitialState: AgentsViewState;
+  onAgentsStateChange: (state: AgentsViewState) => void;
+  onAddPerson: (person: Omit<Person, 'id'>) => string;
+  onUpdatePerson: (personId: string, updates: PersonUpdates) => void;
+  onDeletePerson: (personId: string, handOverTo?: string) => boolean;
+}
+
 export interface WorkflowsViewController {
   workflowsInitialState: LoopsViewState;
   onWorkflowsStateChange: (state: LoopsViewState) => void;
@@ -103,7 +127,9 @@ export interface AppMainViewsProps {
   calendar: CalendarViewController;
   kanban: KanbanViewController;
   roadmap: RoadmapViewController;
+  projects: ProjectsViewController;
   people: PeopleViewController;
+  agents: AgentsViewController;
   workflows: WorkflowsViewController;
 }
 
@@ -114,7 +140,9 @@ export const AppMainViews = React.memo(function AppMainViews({
   calendar,
   kanban,
   roadmap,
+  projects: projectsView,
   people: peopleView,
+  agents: agentsView,
   workflows,
 }: AppMainViewsProps) {
   const {
@@ -245,6 +273,27 @@ export const AppMainViews = React.memo(function AppMainViews({
           </div>
         )}
 
+        {currentView === 'projects' && (
+          <ProjectsView
+            key={`projects-${frame.viewRefreshKey}`}
+            projects={timelineSwimlanes}
+            tasks={tasks}
+            milestones={milestones}
+            people={people}
+            statusColumns={statusColumns}
+            initialState={projectsView.projectsInitialState}
+            onStateChange={projectsView.onProjectsStateChange}
+            onAddProject={projectsView.onAddProject}
+            onEditProject={projectsView.onEditProject}
+            onDeleteProject={projectsView.onDeleteProject}
+            onAddTask={projectsView.onAddProjectTask}
+            onAddMilestone={projectsView.onAddProjectMilestone}
+            onMilestoneClick={projectsView.onProjectMilestoneClick}
+            onTaskClick={projectsView.onProjectTaskClick}
+            onOpenAgentSettings={projectsView.onOpenAgentSettings}
+          />
+        )}
+
         {currentView === 'people' && (
           <PeopleView
             key={`people-${frame.viewRefreshKey}`}
@@ -263,6 +312,23 @@ export const AppMainViews = React.memo(function AppMainViews({
             onDeletePerson={peopleView.onDeletePerson}
             onAssignTasks={peopleView.onAssignTasks}
             onTaskClick={peopleView.onPeopleTaskClick}
+          />
+        )}
+
+        {currentView === 'agents' && (
+          <AgentsView
+            key={`agents-${frame.viewRefreshKey}`}
+            people={people}
+            tasks={tasks}
+            projects={timelineSwimlanes}
+            milestones={milestones}
+            statusColumns={statusColumns}
+            loadStatuses={agentsView.loadStatuses}
+            initialState={agentsView.agentsInitialState}
+            onStateChange={agentsView.onAgentsStateChange}
+            onAddPerson={agentsView.onAddPerson}
+            onUpdatePerson={agentsView.onUpdatePerson}
+            onDeletePerson={agentsView.onDeletePerson}
           />
         )}
 

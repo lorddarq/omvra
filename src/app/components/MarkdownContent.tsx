@@ -8,7 +8,10 @@ import { TaskCheckboxIndicator } from './TaskCheckboxControl';
 
 interface MarkdownContentProps {
   content: string;
+  /** False shows a picture's description instead of loading it, for text that came from a file. */
+  images?: boolean;
 }
+
 
 type CodeComponentProps = ComponentPropsWithoutRef<'code'> & {
   inline?: boolean;
@@ -154,7 +157,9 @@ export const markdownComponents: Components = {
   hr: () => <hr className="omvra-markdown-block border-gray-200" />,
 };
 
-export function MarkdownContent({ content }: MarkdownContentProps) {
+const componentsWithoutImages: Components = { ...markdownComponents, img: ({ alt }) => <span>{alt}</span> };
+
+export function MarkdownContent({ content, images = true }: MarkdownContentProps) {
   const markdownAppearance = useWorkspaceSelector(state => state.preferences.markdownAppearance);
 
   return (
@@ -162,7 +167,7 @@ export function MarkdownContent({ content }: MarkdownContentProps) {
       className="omvra-markdown-content min-w-0 max-w-full overflow-hidden"
       style={getMarkdownAppearanceCssVariables(markdownAppearance)}
     >
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={images ? markdownComponents : componentsWithoutImages}>
         {content}
       </ReactMarkdown>
     </div>

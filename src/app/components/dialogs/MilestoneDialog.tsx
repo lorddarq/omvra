@@ -34,6 +34,8 @@ interface MilestoneDialogProps {
   statusColumns: StatusColumn[];
   tasks: Task[];
   people: Person[];
+  /** Chosen for a new milestone. Without it, the first project. */
+  defaultProjectId?: string;
   onClose: () => void;
   onSave: (milestone: ProjectMilestone) => void;
   onUpdateTaskDependencies?: (updates: Array<{ taskId: string; dependencyIds: string[] }>) => void;
@@ -68,11 +70,12 @@ export function MilestoneDialog({ isOpen, milestone, onClose, ...props }: Milest
 type MilestoneFormProps = Omit<MilestoneDialogProps, 'isOpen'> & { onDirtyChange: (dirty: boolean) => void };
 
 function MilestoneForm({
-  milestone = null, milestones, projects, statusColumns, tasks, people, onClose, onSave, onUpdateTaskDependencies, onDelete, onDirtyChange,
+  milestone = null, defaultProjectId, milestones, projects, statusColumns, tasks, people, onClose, onSave, onUpdateTaskDependencies, onDelete, onDirtyChange,
 }: MilestoneFormProps) {
   const savedFields = (): MilestoneFields => {
     if (!milestone) {
-      return { title: '', color: resolveProjectColor(projects[0]) || FALLBACK_COLOR, startDate: '', endDate: '', projectIds: projects[0] ? [projects[0].id] : [], notes: '' };
+      const project = projects.find(item => item.id === defaultProjectId) ?? projects[0];
+      return { title: '', color: resolveProjectColor(project) || FALLBACK_COLOR, startDate: '', endDate: '', projectIds: project ? [project.id] : [], notes: '' };
     }
     const projectId = milestone.projectIds?.[0] ?? milestone.projectId;
     return getMilestoneFields(milestone, resolveProjectColor(projects.find(project => project.id === projectId)) || FALLBACK_COLOR);

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, nativeTheme, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, nativeTheme, powerMonitor, shell } = require('electron');
 const { spawnSync } = require('child_process');
 const { randomUUID } = require('crypto');
 const path = require('path');
@@ -77,6 +77,9 @@ const { createGoalRuntimeService } = require('./services/goal-runtime-service.cj
 const { getBundledSkillsRoot } = require('./services/skill-service.cjs');
 const { isMoveAllowed, openWorkspace } = require('./services/workspace-open.cjs');
 const { createWorkspaceFolderService } = require('./services/workspace-folder.cjs');
+const { createWorkspaceSyncService } = require('./services/workspace-sync.cjs');
+const { createUploadStatus, findHelper } = require('./services/workspace-upload-status.cjs');
+const { createEditingQuestion } = require('./services/workspace-editing.cjs');
 const { resolveWorkspaceUserDataPath } = require('./services/workspace-paths.cjs');
 const { createPerformanceLogService } = require('./services/performance-log.cjs');
 
@@ -333,6 +336,7 @@ function startGoalScheduleRuntime() {
   });
   const tick = () => {
     try {
+      if (!workspaceSync.mayRunSchedules()) return;
       const result = runDueSchedules({ store, lifecycle, onRuntimeChange: goalRuntime.emit });
       if (result.occurrences.length) console.log(`[goals] scheduled ${result.occurrences.length} occurrence(s)`);
     } catch (error) {
@@ -670,7 +674,8 @@ app.whenReady().then(async () => {
     const changedKeys = !store.databasePath && hintedRendererKeys.size > 0
       ? hintedRendererKeys
       : change.changedKeys;
-    if (changedKeys.has(TASKS_KEY)) {
+    // Work from another computer was already noted there.
+    if (changedKeys.has(TASKS_KEY) && !workspaceSync.isApplying()) {
       try {
         captureMeaningfulTaskCheckpoints(store, {
           previousTasks: change.readPrevious(TASKS_KEY),
@@ -708,6 +713,9 @@ app.whenReady().then(async () => {
   startGoalScheduleRuntime();
   startAgentRuntimeReconciliation();
   createWindow();
+  workspaceSync.start();
+  powerMonitor.on('suspend', () => { void workspaceSync.publishNow(); });
+  powerMonitor.on('resume', () => { void workspaceSync.sync(); });
   if (updateController && app.isPackaged) {
     void updateController.checkForUpdates();
   }
@@ -856,10 +864,29 @@ registerUpdateIpcHandlers({
 });
 
 registerDocumentIpcHandlers({ ipcMain, BrowserWindow, dialog, fs, shell });
-// The screens for this arrive with plan task 8, so only this switch offers linking
-// until then. A folder that is already linked keeps working without it.
-const workspaceFolder = createWorkspaceFolderService({ store, dataFolder: app.getPath('userData'), enabled: process.env.OMVRA_WORKSPACE_FOLDER === '1' });
-registerWorkspaceFolderIpcHandlers({ ipcMain, dialog, folder: workspaceFolder });
+const workspaceFolder = createWorkspaceFolderService({ store, dataFolder: app.getPath('userData') });
+async function isAgentSessionActive() {
+  const sessions = await listAgentRuntimeSessions(store, { limit: 100, activeOnly: true, includeEvents: false });
+  return (sessions?.bindings || []).some(binding => ['queued', 'starting', 'active', 'waiting-input', 'cancelling'].includes(binding.turn?.state));
+}
+const workspaceSync = createWorkspaceSyncService({
+  store,
+  carrier: workspaceFolder.carrier,
+  isAgentRunning: isAgentSessionActive,
+  isEditing: createEditingQuestion({ ipcMain, listWindows: () => BrowserWindow.getAllWindows() }),
+  uploadStatus: createUploadStatus({ helper: findHelper({ isPackaged: app.isPackaged, resourcesPath: process.resourcesPath, appPath: app.getAppPath() }) }),
+  onChange: () => {
+    for (const window of BrowserWindow.getAllWindows()) if (!window.isDestroyed()) window.webContents.send('workspace-folder/changed');
+  },
+});
+// Every window has closed and saved by now, so the copy holds the last edit.
+let sentLastCopy = false;
+app.on('will-quit', event => {
+  if (sentLastCopy) return;
+  event.preventDefault();
+  void workspaceSync.publishNow().catch(() => {}).finally(() => { workspaceSync.stop(); sentLastCopy = true; app.quit(); });
+});
+registerWorkspaceFolderIpcHandlers({ ipcMain, dialog, folder: workspaceFolder, sync: workspaceSync, shell });
 registerAttachmentIpcHandlers({ ipcMain, dialog, fs, shell, attachments: workspaceFolder });
 // Sends attachments that were added while the folder was away.
 workspaceFolder.status().catch(error => console.warn('[workspace-folder] The linked folder could not be checked:', error?.code || 'STATUS_FAILED'));
@@ -957,7 +984,6 @@ registerMcpIpcHandlers({
   store,
   getListenerStatus: () => mcpRuntimeState,
   connections: mcpConnections,
-  isAgentSessionActive: async () => ((await listAgentRuntimeSessions(store, { limit: 100, activeOnly: true, includeEvents: false }))?.bindings || [])
-    .some(binding => ['queued', 'starting', 'active', 'waiting-input', 'cancelling'].includes(binding.turn?.state)),
+  isAgentSessionActive,
   getLocalCommand: () => buildLocalCommand({ executable: process.execPath, appPath: app.getAppPath(), dataFolder: userDataPath, storeName }),
 });

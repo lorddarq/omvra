@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { ViewType } from '../hooks/useViewState';
 import { AgentIcon } from './icons/AgentIcon';
 import { CalendarIcon } from './icons/CalendarIcon';
+import { FolderIcon } from './icons/FolderIcon';
 import { KanbanIcon, MilestoneIcon, OmvraMark, SettingsIcon, TimelineIcon } from './icons/NavigationIcons';
 import { UsersIcon } from './icons/UsersIcon';
 import { WorkflowsIcon } from './icons/WorkflowsIcon';
@@ -14,7 +15,6 @@ interface AppSidebarProps {
   collapsed: boolean;
   onCollapsedChange: (collapsed: boolean) => void;
   onOpenPreferences: () => void;
-  onOpenAgents: () => void;
 }
 
 interface SidebarEntry {
@@ -31,18 +31,17 @@ export function AppSidebar({
   collapsed,
   onCollapsedChange,
   onOpenPreferences,
-  onOpenAgents,
 }: AppSidebarProps) {
   const viewEntry = (view: ViewType, label: string, icon: SidebarEntry['icon']): SidebarEntry => ({
     label, icon, view, onSelect: () => onViewChange(view),
   });
-  // Dashboard and Projects join their groups when their views work.
+  // Dashboard joins its group when its view works.
   const groups: SidebarEntry[][] = [
     [viewEntry('timeline', 'Timeline', TimelineIcon), viewEntry('calendar', 'Calendar', CalendarIcon), viewEntry('kanban', 'Kanban', KanbanIcon)],
-    [viewEntry('roadmap', 'Milestones', MilestoneIcon)],
+    [viewEntry('roadmap', 'Milestones', MilestoneIcon), viewEntry('projects', 'Projects', FolderIcon)],
     [
       viewEntry('people', 'People', UsersIcon),
-      { label: 'Agents', icon: AgentIcon, onSelect: onOpenAgents },
+      viewEntry('agents', 'Agents', AgentIcon),
     ],
     [viewEntry('loops', 'Workflows', WorkflowsIcon)],
   ];
@@ -50,7 +49,7 @@ export function AppSidebar({
   const ToggleIcon = collapsed ? ChevronRight : ChevronLeft;
 
   return (
-    <nav className="app-sidebar" data-collapsed={collapsed || undefined} data-next-to-list={currentView === 'people' || undefined} aria-label="Main">
+    <nav className="app-sidebar" data-collapsed={collapsed || undefined} aria-label="Main">
       <div className="app-sidebar-top">
         {collapsed ? null : <OmvraMark />}
         <Tooltip>

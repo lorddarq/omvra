@@ -131,12 +131,38 @@ export const EMPTY_STATES = {
     title: 'Context history unavailable',
     description: 'Open this workspace in the Omvra desktop app to see task context.',
   },
+  agents: {
+    picture: 'people',
+    title: 'No agents yet',
+    description: 'Add an agent to describe how it works and give it tasks, or import a profile from a Markdown file.',
+    actionLabel: 'Add an agent',
+    creates: true,
+  },
   people: {
     picture: 'people',
     title: 'No people yet',
-    description: 'Add the people you work with to assign tasks and see who has room. Agents have their own list in Settings.',
+    description: 'Add the people you work with to assign tasks and see who has room. Agents have their own view.',
     actionLabel: 'Add a person',
     creates: true,
+  },
+  projects: {
+    picture: 'projects',
+    title: 'No projects yet',
+    description: 'A project keeps its tasks, milestones and folder together, and shows what needs attention.',
+    actionLabel: 'Add a project',
+    creates: true,
+  },
+  projectTasks: {
+    picture: 'tasks-small',
+    title: 'No tasks in this project',
+    description: 'Add a task here, or choose this project on a task you already have.',
+    actionLabel: 'Add task',
+    creates: true,
+  },
+  projectAllocation: {
+    picture: 'people-small',
+    title: 'No one has worked on this yet',
+    description: 'Shares appear when a task with someone assigned has started.',
   },
   contributors: {
     picture: 'people-small',
@@ -152,6 +178,17 @@ export function kanbanNoMatch(query: string): EmptyStateMessage {
     picture: 'tasks-small',
     title: trimmed ? `No tasks match “${trimmed}”` : 'No tasks match these filters',
     description: 'Change the search or filters to bring tasks back.',
+    actionLabel: 'Clear filters',
+  };
+}
+
+/** The project directory when a search or a filter hides everything. */
+export function projectsNoMatch(query: string): EmptyStateMessage {
+  const trimmed = query.trim();
+  return {
+    picture: 'projects-small',
+    title: trimmed ? `No projects match “${trimmed}”` : 'No projects match these filters',
+    description: 'Change the search or filters to bring projects back.',
     actionLabel: 'Clear filters',
   };
 }

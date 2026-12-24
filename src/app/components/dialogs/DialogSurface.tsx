@@ -27,6 +27,8 @@ export function DialogSurface({
   ...props
 }: DialogSurfaceProps) {
   const opener = useRef<Element | null>(null);
+  // Where focus goes when the dialog's own work removed the button that opened it.
+  const home = useRef<HTMLElement | null>(null);
   return (
     <DialogContent
       showClose={false}
@@ -38,13 +40,14 @@ export function DialogSurface({
       )}
       onCloseAutoFocus={event => {
         onCloseAutoFocus?.(event);
-        if (event.defaultPrevented || !(opener.current instanceof HTMLElement) || !opener.current.isConnected) return;
+        const target = opener.current instanceof HTMLElement && opener.current.isConnected ? opener.current : home.current;
+        if (event.defaultPrevented || !target?.isConnected) return;
         event.preventDefault();
-        opener.current.focus();
+        target.focus();
       }}
       {...props}
     >
-      <RememberOpener onOpen={element => { opener.current = element; }} />
+      <RememberOpener onOpen={element => { opener.current = element; home.current = element?.closest<HTMLElement>('[data-focus-home]') ?? null; }} />
       {children}
     </DialogContent>
   );

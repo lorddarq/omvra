@@ -246,8 +246,13 @@ const IPC_INVOKE_CHANNELS = [
   'updates/get-state',
   'updates/install',
   'updates/set-channel',
+  'workspace-folder/check-now',
+  'workspace-folder/choices',
   'workspace-folder/choose',
+  'workspace-folder/choose-version',
   'workspace-folder/link',
+  'workspace-folder/open',
+  'workspace-folder/run-schedules-here',
   'workspace-folder/status',
   'workspace-folder/unlink',
 ].sort();

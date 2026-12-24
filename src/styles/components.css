@@ -60,7 +60,7 @@
 }
 
 /* Other views start with a card that has its own edge. A shadow, so the buttons do not move. */
-.app-sidebar[data-next-to-list] { box-shadow: inset -1px 0 0 var(--omvra-color-border-divider); }
+.app-sidebar:has(+ * .people-list) { box-shadow: inset -1px 0 0 var(--omvra-color-border-divider); }
 
 .app-sidebar-top {
   display: flex;

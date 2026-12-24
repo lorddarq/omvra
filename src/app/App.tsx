@@ -8,6 +8,7 @@ import { useAppShell } from './hooks/useAppShell.ts';
 import { UiLayoutStoreProvider } from './store/uiLayoutStore.tsx';
 import { WorkspaceStoreProvider, useWorkspaceSelector } from './store/workspaceStore.tsx';
 import { Toaster } from './components/ui/sonner';
+import { DataFolderDialogs } from './components/dialogs/DataFolderDialogs';
 import { OnboardingDialog } from './components/OnboardingDialog.tsx';
 import { hasCompletedOnboarding } from './utils/onboarding.ts';
 import { Profiler, useCallback, useEffect, useRef, useState } from 'react';
@@ -94,8 +95,8 @@ function AppContent({ performanceLoggingEnabled }: { performanceLoggingEnabled: 
       <div className="flex h-dvh bg-[var(--omvra-color-surface-canvas)]">
         <AppSidebar {...appShell.sidebarProps} />
         <div className="flex min-w-0 flex-1 flex-col">
-          <main className={`mr-1.5 mt-1.5 flex min-h-0 flex-1 flex-col ${appShell.mainViewsProps.currentView === 'people'
-            ? '' // Draws its own card, next to its list.
+          <main className={`mr-1.5 mt-1.5 flex min-h-0 flex-1 flex-col ${['projects', 'people', 'agents'].includes(appShell.mainViewsProps.currentView)
+            ? '' // Draw their own card, next to their list.
             : 'overflow-hidden rounded-xl border border-[var(--omvra-color-border-divider)] bg-[var(--omvra-color-surface-default)]'}`}>
             {performanceLoggingEnabled ? (
               <Profiler
@@ -113,6 +114,7 @@ function AppContent({ performanceLoggingEnabled }: { performanceLoggingEnabled: 
       </div>
 
       <DeleteConfirmDialog {...appShell.deleteConfirmProps} />
+      <DataFolderDialogs />
       <OnboardingChecklist
         tasks={appShell.panelsProps.workspace.tasks}
         people={appShell.panelsProps.workspace.people}

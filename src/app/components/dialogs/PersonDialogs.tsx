@@ -8,7 +8,7 @@ import { getMilestoneForTask } from '../../utils/roadmap';
 import { getTaskLoadContributionPercent } from '../../utils/taskLoad';
 import { EmptyStateCard } from '../EmptyStateCard';
 import { noSearchMatch } from '../emptyStates';
-import { PersonAvatar } from '../PersonAvatar';
+import { ContributorAvatar } from '../PersonAvatar';
 import { TaskCheckboxControl } from '../TaskCheckboxControl';
 import { Button } from '../ui/button';
 import { Dialog } from '../ui/dialog';
@@ -27,7 +27,8 @@ interface PersonDialogProps {
   onCloseAutoFocus?: (event: Event) => void;
 }
 
-export function AddPersonDialog({ onClose, onCloseAutoFocus, onAdd }: PersonDialogProps & { onAdd: (name: string, role: string) => void }) {
+export function AddPersonDialog({ kind = 'human', onClose, onCloseAutoFocus, onAdd }: PersonDialogProps & { kind?: Person['kind']; onAdd: (name: string, role: string) => void }) {
+  const what = kind === 'agentic' ? 'agent' : 'person';
   const [name, setName] = useState('');
   const [role, setRole] = useState('');
   const id = useId();
@@ -39,9 +40,9 @@ export function AddPersonDialog({ onClose, onCloseAutoFocus, onAdd }: PersonDial
     <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
       <DialogSurface className="w-[28rem]" aria-describedby={undefined} onCloseAutoFocus={onCloseAutoFocus}>
         <form onSubmit={submit}>
-          <DialogSurfaceHeader title="Add person" onClose={onClose} />
+          <DialogSurfaceHeader title={`Add ${what}`} onClose={onClose} />
           <DialogSurfaceBody className="flex gap-3 space-y-0">
-            <PersonAvatar name={name} size="profile" />
+            <ContributorAvatar name={name} kind={kind} size="profile" />
             <div className="flex min-w-0 flex-1 flex-col gap-4">
               <div className="space-y-1.5">
                 <Label htmlFor={`${id}-name`}>Name</Label>
@@ -56,7 +57,7 @@ export function AddPersonDialog({ onClose, onCloseAutoFocus, onAdd }: PersonDial
           </DialogSurfaceBody>
           <DialogSurfaceFooter>
             <Button type="button" variant="tertiary" onClick={onClose}>Cancel</Button>
-            <Button type="submit" variant="primary" disabled={!name.trim()}>Add person</Button>
+            <Button type="submit" variant="primary" disabled={!name.trim()}>Add {what}</Button>
           </DialogSurfaceFooter>
         </form>
       </DialogSurface>
@@ -149,15 +150,19 @@ interface DeletePersonDialogProps extends PersonDialogProps {
   tasks: Task[];
   statusColumns: StatusColumn[];
   loadStatuses: LoadStatuses;
+  /** What else depends on them. */
+  note?: string;
   /** False when nothing was changed. */
   onDelete: (handOverTo?: string) => boolean;
 }
 
-export function DeletePersonDialog({ person, people, tasks, statusColumns, loadStatuses, onDelete, onClose, onCloseAutoFocus }: DeletePersonDialogProps) {
-  const receivers = useMemo(() => getHumans(people)
+export function DeletePersonDialog({ person, people, tasks, statusColumns, loadStatuses, note, onDelete, onClose, onCloseAutoFocus }: DeletePersonDialogProps) {
+  const isAgent = person.kind === 'agentic';
+  // Work goes to someone of the same kind: an agent cannot take over from a person by itself.
+  const receivers = useMemo(() => (isAgent ? people.filter(item => item.kind === 'agentic') : getHumans(people))
     .filter(item => item.id !== person.id)
     .map(item => ({ person: item, load: getLoad(getTasksLedBy(tasks, item.id), loadStatuses) }))
-    .sort((left, right) => left.load.execution - right.load.execution || left.load.pipeline - right.load.pipeline), [loadStatuses, people, person.id, tasks]);
+    .sort((left, right) => left.load.execution - right.load.execution || left.load.pipeline - right.load.pipeline), [isAgent, loadStatuses, people, person.id, tasks]);
   // The person with the most room, until someone else is chosen. Empty means nobody.
   const [receiverId, setReceiverId] = useState(() => receivers[0]?.person.id ?? '');
   const [failed, setFailed] = useState(false);
@@ -188,20 +193,21 @@ export function DeletePersonDialog({ person, people, tasks, statusColumns, loadS
                 <option value="">No one, leave them without an owner</option>
               </NativeSelect>
               <p id={`${id}-load`} className="person-dialog-load" data-over={change?.overCapacity || undefined} aria-live="polite">
-                {receiverId ? change?.text ?? 'This does not change their load.' : 'You can assign them later from the People view.'}
+                {receiverId ? change?.text ?? 'This does not change their load.' : `You can assign them later${isAgent ? ' from each task' : ' from the People view'}.`}
               </p>
             </div>
           )}
+          {note && <DialogHint>{note}</DialogHint>}
           <DialogHint>{summary.outcome}</DialogHint>
           {failed && (
             <p role="alert" className="text-xs leading-4 text-[var(--omvra-color-feedback-danger)]">
-              Nothing was changed. One of these people is no longer here. Choose again, or close this.
+              Nothing was changed. One of these {isAgent ? 'agents' : 'people'} is no longer here. Choose again, or close this.
             </p>
           )}
         </DialogSurfaceBody>
         <DialogSurfaceFooter>
           <Button type="button" variant="tertiary" autoFocus onClick={onClose}>Cancel</Button>
-          <Button type="button" variant="destructive" onClick={() => setFailed(!onDelete(canHandOver && receiverId ? receiverId : undefined))}>Delete person</Button>
+          <Button type="button" variant="destructive" onClick={() => setFailed(!onDelete(canHandOver && receiverId ? receiverId : undefined))}>Delete {isAgent ? 'agent' : 'person'}</Button>
         </DialogSurfaceFooter>
       </DialogSurface>
     </Dialog>

@@ -23,10 +23,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { deleteStoredValue, persistJSONWithElectronMirror } from '../utils/storage.ts';
 
-export type ViewType = 'timeline' | 'calendar' | 'kanban' | 'roadmap' | 'people' | 'loops';
+export type ViewType = 'timeline' | 'calendar' | 'kanban' | 'roadmap' | 'projects' | 'people' | 'agents' | 'loops';
 
 /** Every view that can be opened today. Add a view here when it works, not before. */
-export const VIEW_TYPES: readonly ViewType[] = ['timeline', 'calendar', 'kanban', 'roadmap', 'people', 'loops'];
+export const VIEW_TYPES: readonly ViewType[] = ['timeline', 'calendar', 'kanban', 'roadmap', 'projects', 'people', 'agents', 'loops'];
 
 /** Names the interface uses for views whose saved name is older. */
 const VIEW_ALIASES: Readonly<Record<string, ViewType>> = { milestones: 'roadmap', workflows: 'loops', goals: 'loops' };
@@ -73,6 +73,17 @@ export interface PeopleViewState {
   selectedPersonId: string;
 }
 
+export interface ProjectsViewState {
+  /** Empty means the list of all projects. */
+  selectedProjectId: string;
+  tab: 'tasks' | 'allocation';
+}
+
+export interface AgentsViewState {
+  /** Empty means the first agent that is working or needs an answer. */
+  selectedAgentId: string;
+}
+
 export interface LoopsViewState {
   selectedGoalId?: string;
   zoom: number;
@@ -85,7 +96,9 @@ export type AllViewStates = {
   calendar: CalendarViewState;
   kanban: KanbanViewState;
   roadmap: RoadmapViewState;
+  projects: ProjectsViewState;
   people: PeopleViewState;
+  agents: AgentsViewState;
   loops: LoopsViewState;
 };
 
@@ -110,8 +123,15 @@ export const DEFAULT_STATES: AllViewStates = {
     scrollLeft: 0,
     scrollTop: 0,
   },
+  projects: {
+    selectedProjectId: '',
+    tab: 'tasks',
+  },
   people: {
     selectedPersonId: '',
+  },
+  agents: {
+    selectedAgentId: '',
   },
   loops: {
     zoom: 1,
@@ -130,7 +150,9 @@ export function useViewState(initialView: ViewType = 'timeline', initialStates: 
     calendar: { ...DEFAULT_STATES.calendar, ...initialStates.calendar },
     kanban: { ...DEFAULT_STATES.kanban, ...initialStates.kanban },
     roadmap: { ...DEFAULT_STATES.roadmap, ...initialStates.roadmap },
+    projects: { ...DEFAULT_STATES.projects, ...initialStates.projects },
     people: { ...DEFAULT_STATES.people, ...initialStates.people },
+    agents: { ...DEFAULT_STATES.agents, ...initialStates.agents },
     loops: { ...DEFAULT_STATES.loops, ...initialStates.loops },
   });
 
@@ -140,7 +162,9 @@ export function useViewState(initialView: ViewType = 'timeline', initialStates: 
       calendar: { ...DEFAULT_STATES.calendar, ...initialStates.calendar },
       kanban: { ...DEFAULT_STATES.kanban, ...initialStates.kanban },
       roadmap: { ...DEFAULT_STATES.roadmap, ...initialStates.roadmap },
+      projects: { ...DEFAULT_STATES.projects, ...initialStates.projects },
       people: { ...DEFAULT_STATES.people, ...initialStates.people },
+      agents: { ...DEFAULT_STATES.agents, ...initialStates.agents },
       loops: { ...DEFAULT_STATES.loops, ...initialStates.loops },
     };
   }, [initialStates]);
@@ -229,7 +253,9 @@ export function useViewState(initialView: ViewType = 'timeline', initialStates: 
         calendar: { ...DEFAULT_STATES.calendar },
         kanban: { ...DEFAULT_STATES.kanban },
         roadmap: { ...DEFAULT_STATES.roadmap },
+        projects: { ...DEFAULT_STATES.projects },
         people: { ...DEFAULT_STATES.people },
+        agents: { ...DEFAULT_STATES.agents },
         loops: { ...DEFAULT_STATES.loops },
       };
     }

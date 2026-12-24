@@ -1,6 +1,6 @@
 import { Button } from '../ui/button';
 import type React from 'react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Popover, PopoverTrigger, PopoverContent } from '../ui/popover';
 import { FeatheredScrollList } from '../FeatheredScrollList';
 import { cn } from '../ui/utils';
@@ -8,6 +8,9 @@ import { AtomSpinner } from '../ui/AtomSpinner';
 import { getMcpStatusSummary, getRecentMcpActivitySignal, type AgentStatusTone } from '../../utils/statusBar';
 import type { Person, Task } from '../../types';
 import { FiltersIcon } from '../SettingsPanel';
+import { FolderStateIcon } from '../FolderStateIcon';
+import { describeFolder } from '../../utils/dataFolder';
+import { setChoosingVersions, useDataFolder } from '../../hooks/useDataFolder';
 import { useAgentSessionSupervisor } from '../AgentSessionSupervisor';
 import type { AttentionState } from '../../utils/attention';
 import { ChevronUp, ChevronRight, CircleCheck, CircleAlert, CircleStop, Circle, Hourglass, ShieldAlert, TriangleAlert } from 'lucide-react';
@@ -46,10 +49,39 @@ export function AppStatusBar({
         tone={mcp.tone}
         title={recentMcpActivity.title ? `${mcp.label} • ${recentMcpActivity.title}` : mcp.label}
       />
+      <div data-focus-home tabIndex={-1} className="outline-none"><DataFolderStatus /></div>
       <div className="ml-auto min-w-0">
         <SessionDockStatus sessionDock={sessionDock} onOpen={openSession} />
       </div>
     </div>
+  );
+}
+
+/** Shown only while a folder is linked. A text to choose comes before everything else. */
+function DataFolderStatus() {
+  const { status } = useDataFolder();
+  const view = describeFolder(status);
+  const choices = status?.sync?.choices ?? 0;
+  const announced = useRef('');
+  const calm = view && ['Saving', 'Saved', 'Uploading', 'Safe to switch'].includes(view.short);
+  // Saving happens all day. Only a change that matters to the person is read out.
+  if (!view) announced.current = '';
+  else if (choices > 0) announced.current = `${choices} ${choices === 1 ? 'text needs' : 'texts need'} your choice.`;
+  else if (!calm) announced.current = `Data folder: ${view.title}. ${view.detail}`;
+  else if (view.short !== 'Saving' && announced.current && !announced.current.startsWith('Data folder works')) announced.current = 'Data folder works again.';
+  return (
+    <>
+      <span role="status" className="sr-only">{announced.current}</span>
+      {view && (choices > 0 ? (
+        <button type="button" onClick={() => setChoosingVersions(true)} className="flex min-h-6 shrink-0 items-center gap-1.5 rounded-md px-1.5 text-xs font-medium text-[var(--omvra-color-text-body)] hover:bg-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--omvra-color-focus)]">
+          <FolderStateIcon tone="warning" />{choices} {choices === 1 ? 'text' : 'texts'} to choose
+        </button>
+      ) : (
+        <div className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-[var(--omvra-color-text-secondary)]" title={`${view.title}. ${view.detail}`}>
+          <FolderStateIcon tone={view.tone} /><span className="sr-only">Data folder: </span>{view.short}
+        </div>
+      ))}
+    </>
   );
 }
 
@@ -117,7 +149,7 @@ function SessionDockStatus({ sessionDock, onOpen }: { sessionDock: ReturnType<ty
   );
 }
 
-function SessionStatusIcon({ attention, className, strokeWidth }: { attention: AttentionState | null | undefined; className: string; strokeWidth: number }) {
+export function SessionStatusIcon({ attention, className, strokeWidth }: { attention: AttentionState | null | undefined; className: string; strokeWidth: number }) {
   if (attention?.kind === 'active' || attention?.kind === 'starting') return <AtomSpinner className={className} aria-hidden="true" />;
   const Icon = attention?.kind === 'permission-required' ? ShieldAlert
       : attention?.kind === 'needs-input' ? Hourglass

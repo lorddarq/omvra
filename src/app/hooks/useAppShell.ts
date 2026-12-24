@@ -36,7 +36,7 @@ import type { AppMainViewsProps } from '../components/views/AppMainViews.tsx';
 import type { AppPanelsProps } from '../components/AppPanels.tsx';
 import type { AppStatusBarProps } from '../components/statuses/AppStatusBar.tsx';
 import type { ComponentProps } from 'react';
-import type { CalendarViewState, LoopsViewState, PeopleViewState, RoadmapViewState } from './useViewState.ts';
+import type { AgentsViewState, CalendarViewState, LoopsViewState, PeopleViewState, ProjectsViewState, RoadmapViewState } from './useViewState.ts';
 import { AppSidebar } from '../components/AppSidebar.tsx';
 import { DeleteConfirmDialog } from '../components/dialogs/DeleteConfirmDialog.tsx';
 import { UpdateAvailablePopup } from '../components/UpdateAvailablePopup.tsx';
@@ -147,6 +147,7 @@ export function useAppShell(): AppShellState {
     selectedMilestone,
     detailsMilestone,
     isMilestoneDialogOpen,
+    defaultMilestoneProjectId,
     resetLocalDataConfirmOpen,
     currentView,
     switchView,
@@ -316,7 +317,11 @@ export function useAppShell(): AppShellState {
   }, [preferences.mcpAgentAccessEnabled, refreshMcpAuditLog]);
 
   const saveCalendarState = useCallback((state: CalendarViewState) => saveViewState('calendar', { ...state }), [saveViewState]);
+  const saveProjectsState = useCallback((state: ProjectsViewState) => saveViewState('projects', { ...state }), [saveViewState]);
+  const addTaskToProject = useCallback((projectId: string) => handleAddTaskFromSwimlane('open', projectId), [handleAddTaskFromSwimlane]);
   const savePeopleState = useCallback((state: PeopleViewState) => saveViewState('people', { ...state }), [saveViewState]);
+  const saveAgentsState = useCallback((state: AgentsViewState) => saveViewState('agents', { ...state }), [saveViewState]);
+  const openAgents = useCallback(() => switchView('agents'), [switchView]);
   const loadStatuses = useMemo(
     () => ({ execution: executionLoadStatusIds, pipeline: pipelineLoadStatusIds }),
     [executionLoadStatusIds, pipelineLoadStatusIds],
@@ -373,6 +378,15 @@ export function useAppShell(): AppShellState {
   }, [updateGoalPolicy]);
 
   const handleConfirmNukeLocalData = useCallback(async () => {
+    try {
+      // First of all: a linked folder would send the empty workspace to the other computer.
+      const unlinked = await window.electron?.workspaceFolder?.unlink({ leaveAttachments: true });
+      if (unlinked && !unlinked.ok) throw new Error('UNLINK_FAILED');
+    } catch {
+      notifyDataOperation({ type: 'error', message: 'Omvra couldn’t unlink your folder, so nothing was cleared. Try again.' });
+      setResetLocalDataConfirmOpen(false);
+      return;
+    }
     try {
       window.localStorage.clear();
       await clearPortableElectronStoreKeys();
@@ -609,7 +623,6 @@ export function useAppShell(): AppShellState {
         }
       },
       onOpenPreferences: openPreferences,
-      onOpenAgents: openAgentsPanel,
       collapsed: sidebarCollapsed ?? preferences.condensedUI,
       onCollapsedChange: setSidebarCollapsed,
     },
@@ -668,6 +681,18 @@ export function useAppShell(): AppShellState {
         roadmapInitialScroll: getViewStateSnapshot('roadmap') as RoadmapViewState,
         onRoadmapScroll: rememberRoadmapScroll,
       },
+      projects: {
+        projectsInitialState: getViewStateSnapshot('projects') as ProjectsViewState,
+        onProjectsStateChange: saveProjectsState,
+        onAddProject: handleAddSwimlane,
+        onEditProject: handleEditSwimlane,
+        onDeleteProject: handleDeleteSwimlane,
+        onAddProjectTask: addTaskToProject,
+        onAddProjectMilestone: addMilestone,
+        onProjectMilestoneClick: openMilestoneDetails,
+        onProjectTaskClick: handleTaskClick,
+        onOpenAgentSettings: openAgentsPanel,
+      },
       people: {
         loadStatuses,
         peopleInitialState: getViewStateSnapshot('people') as PeopleViewState,
@@ -680,6 +705,14 @@ export function useAppShell(): AppShellState {
         onAssignTasks: handleAssignTasksToPerson,
         onPeopleTaskClick: handleTaskClick,
       },
+      agents: {
+        loadStatuses,
+        agentsInitialState: getViewStateSnapshot('agents') as AgentsViewState,
+        onAgentsStateChange: saveAgentsState,
+        onAddPerson: handleAddPerson,
+        onUpdatePerson: handleUpdatePerson,
+        onDeletePerson: handleDeletePerson,
+      },
       workflows: {
         workflowsInitialState: getViewStateSnapshot('loops') as LoopsViewState,
         onWorkflowsStateChange: rememberWorkflowsState,
@@ -688,7 +721,7 @@ export function useAppShell(): AppShellState {
     onboardingActions: {
       onAddTask: handleAddTaskFromOnboarding,
       onOpenPeople: openAddPerson,
-      onOpenAgents: openAgentsPanel,
+      onOpenAgents: openAgents,
     },
     statusBarProps: {
       tasks,
@@ -716,6 +749,7 @@ export function useAppShell(): AppShellState {
         defaultSwimlaneId,
         defaultAssigneeId,
         isMilestoneDialogOpen,
+        defaultMilestoneProjectId,
       },
       workspace: {
         tasks,

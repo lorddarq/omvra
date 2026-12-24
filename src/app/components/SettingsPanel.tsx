@@ -117,6 +117,7 @@ export function SettingsPanel({ isOpen, onClose, initialAnchor = 'general', chil
   return (
     <Sheet open={isOpen} onOpenChange={onClose}>
       <SheetContent
+        data-draft-free // Settings save as you go, so newer work may load behind them.
         className="omvra-settings-sheet !bottom-2 !left-auto !right-2 !top-2 !h-auto !w-[min(800px,calc(100vw-16px))] !translate-x-0 !translate-y-0 gap-0 overflow-hidden rounded-[24px] border-0 bg-card p-2 shadow-[0_2px_8px_rgba(0,0,0,0.10),0_-6px_12px_rgba(0,0,0,0.10),0_14px_28px_rgba(0,0,0,0.10)] sm:max-w-none"
         overlayClassName="omvra-settings-overlay"
         showClose={false}
@@ -604,8 +605,8 @@ export function DataSettingsSection({
   return (
     <AnchoredPanelSection id="storage" title="Local data & backup" icon={LayersIcon} description="Find local workspace data, storage usage, and backup controls.">
       <div className="min-w-0 space-y-8">
-        <DataPoliciesSettings />
         <WorkspaceFolderSettings />
+        <DataPoliciesSettings />
         <div className="space-y-3">
           <div className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">Archiving</div>
           <p className="text-xs leading-4 text-[var(--omvra-color-text-secondary)]">Restore archived tasks and milestones without deleting their history or relationships.</p>

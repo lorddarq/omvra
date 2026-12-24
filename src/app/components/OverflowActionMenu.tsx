@@ -4,7 +4,7 @@ import { Button } from '@/app/components/ui/button';
 
 interface OverflowActionMenuItem {
   label: string;
-  icon?: ComponentType<{ className?: string }>;
+  icon?: ComponentType<{ className?: string; 'aria-hidden'?: 'true' }>;
   disabled?: boolean;
   tone?: 'default' | 'danger';
   title?: string;
@@ -23,7 +23,7 @@ export function OverflowActionMenu({
   menuLabel,
   items,
   buttonClassName = 'h-8 w-9 rounded-xl border-ink/10 bg-card text-[var(--omvra-color-text-secondary)] shadow-none hover:bg-[#71717a]/5',
-  menuClassName = 'absolute right-0 top-[34px] z-[100] w-[168px] overflow-hidden rounded-xl border border-ink/10 bg-card p-1 text-sm shadow-[0_8px_24px_rgba(15,23,42,0.12),0_1px_2px_rgba(0,0,0,0.06)]',
+  menuClassName = 'absolute right-0 top-[34px] z-[100] w-max min-w-[168px] overflow-hidden rounded-xl border border-ink/10 bg-card p-1 text-sm shadow-[0_8px_24px_rgba(15,23,42,0.12),0_1px_2px_rgba(0,0,0,0.06)]',
   onOpenChange,
 }: OverflowActionMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -98,7 +98,7 @@ export function OverflowActionMenu({
                 className="omvra-menu-item"
                 onClick={() => runAction(item)}
               >
-                {Icon ? <Icon className="size-4 shrink-0" /> : null}
+                {Icon ? <Icon aria-hidden="true" className="size-4 shrink-0" /> : null}
                 {item.label}
               </button>
             );

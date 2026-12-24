@@ -11,6 +11,8 @@ export function areAppMainViewsPropsEqual(
     && areShallowValuesEqual(previous.calendar, next.calendar)
     && areShallowValuesEqual(previous.kanban, next.kanban)
     && areShallowValuesEqual(previous.roadmap, next.roadmap)
+    && areShallowValuesEqual(previous.projects, next.projects)
     && areShallowValuesEqual(previous.people, next.people)
+    && areShallowValuesEqual(previous.agents, next.agents)
     && areShallowValuesEqual(previous.workflows, next.workflows);
 }

@@ -30,6 +30,8 @@ test('AppMainViews ignores shell-only updates but renders changed view inputs', 
     calendar: { showCompleted: false },
     kanban: { onKanbanTaskClick: () => undefined },
     roadmap: { onRoadmapTaskClick: () => undefined },
+    projects: {},
+    agents: {},
     people: { isAddPersonOpen: false },
     workflows: { onWorkflowsStateChange: () => undefined },
   } as any;
@@ -41,6 +43,7 @@ test('AppMainViews ignores shell-only updates but renders changed view inputs', 
     calendar: { ...shared.calendar },
     kanban: { ...shared.kanban },
     roadmap: { ...shared.roadmap },
+    projects: { ...shared.projects },
     people: { ...shared.people },
     workflows: { ...shared.workflows },
   };
@@ -447,7 +450,9 @@ test('useViewState exposes hydrated timeline state on first render and preserves
   try {
     const hydratedStates: AllViewStates = {
       loops: { zoom: 1, panX: 0, panY: 0 },
+      projects: { selectedProjectId: '', tab: 'tasks' },
       people: { selectedPersonId: 'person-1' },
+      agents: { selectedAgentId: '' },
       calendar: { mode: 'month', date: '2026-03-09' },
       timeline: {
         scrollLeft: 320,

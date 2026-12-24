@@ -60,6 +60,7 @@ interface UiLayoutStoreValue {
   selectedMilestone: ProjectMilestone | null;
   detailsMilestone: ProjectMilestone | null;
   isMilestoneDialogOpen: boolean;
+  defaultMilestoneProjectId?: string;
   resetLocalDataConfirmOpen: boolean;
   currentView: ViewType;
   switchView: (view: ViewType) => void;
@@ -92,7 +93,8 @@ interface UiLayoutStoreValue {
   closePreferences: () => void;
   openAgentsPanel: () => void;
   closeTaskDetails: () => void;
-  addMilestone: () => void;
+  /** Starts with this project chosen, or the first one. */
+  addMilestone: (projectId?: string) => void;
   openMilestoneDetails: (milestone: ProjectMilestone) => void;
   editMilestoneFromDetails: (milestone: ProjectMilestone) => void;
   closeMilestoneDialog: () => void;
@@ -102,7 +104,7 @@ interface UiLayoutStoreValue {
   handleEditTaskFromKanban: (task: Task) => void;
   handleEditTaskFromDetails: (task: Task) => void;
   handleAddTaskFromTimeline: (date: Date, swimlaneId?: string, endDate?: Date, mode?: 'projects' | 'people') => void;
-  handleAddTaskFromSwimlane: (status: TaskStatus) => void;
+  handleAddTaskFromSwimlane: (status: TaskStatus, projectId?: string) => void;
   handleAddTaskFromOnboarding: () => void;
   handleCloseTaskDialog: () => void;
   handleEditSwimlane: (swimlane: TimelineSwimlane) => void;
@@ -139,6 +141,7 @@ export function UiLayoutStoreProvider({
   const [preferencesInitialAnchor, setPreferencesInitialAnchor] = useState('general');
   const [selectedMilestone, setSelectedMilestone] = useState<ProjectMilestone | null>(null);
   const [detailsMilestoneId, setDetailsMilestoneId] = useState<string | null>(null);
+  const [defaultMilestoneProjectId, setDefaultMilestoneProjectId] = useState<string | undefined>(undefined);
   const [isMilestoneDialogOpen, setIsMilestoneDialogOpen] = useState(false);
   const [resetLocalDataConfirmOpen, setResetLocalDataConfirmOpen] = useState(false);
   const viewState = useViewState('timeline', hydratedViewStates);
@@ -167,8 +170,10 @@ export function UiLayoutStoreProvider({
     dialogs.setIsTaskDetailsOpen(false);
   }, [dialogs]);
 
-  const addMilestone = useCallback(() => {
+  const addMilestone = useCallback((projectId?: string) => {
     setSelectedMilestone(null);
+    // Some buttons pass their click event.
+    setDefaultMilestoneProjectId(typeof projectId === 'string' ? projectId : undefined);
     setIsMilestoneDialogOpen(true);
   }, []);
 
@@ -263,7 +268,9 @@ export function UiLayoutStoreProvider({
     viewState: {
       timeline: { ...DEFAULT_STATES.timeline, ...getViewStateSnapshot('timeline') },
       calendar: { ...DEFAULT_STATES.calendar, ...getViewStateSnapshot('calendar') },
+      projects: { ...DEFAULT_STATES.projects, ...getViewStateSnapshot('projects') },
       people: { ...DEFAULT_STATES.people, ...getViewStateSnapshot('people') },
+      agents: { ...DEFAULT_STATES.agents, ...getViewStateSnapshot('agents') },
       kanban: { ...DEFAULT_STATES.kanban, ...getViewStateSnapshot('kanban') },
       roadmap: { ...DEFAULT_STATES.roadmap, ...getViewStateSnapshot('roadmap') },
       loops: { ...DEFAULT_STATES.loops, ...getViewStateSnapshot('loops') },
@@ -282,8 +289,14 @@ export function UiLayoutStoreProvider({
     if (payload?.viewState?.calendar) {
       viewState.saveViewState('calendar', payload.viewState.calendar);
     }
+    if (payload?.viewState?.projects) {
+      viewState.saveViewState('projects', payload.viewState.projects);
+    }
     if (payload?.viewState?.people) {
       viewState.saveViewState('people', payload.viewState.people);
+    }
+    if (payload?.viewState?.agents) {
+      viewState.saveViewState('agents', payload.viewState.agents);
     }
     if (payload?.viewState?.kanban) {
       viewState.saveViewState('kanban', payload.viewState.kanban);
@@ -400,6 +413,7 @@ export function UiLayoutStoreProvider({
     selectedMilestone,
     detailsMilestone,
     isMilestoneDialogOpen,
+    defaultMilestoneProjectId,
     resetLocalDataConfirmOpen,
     currentView: viewState.currentView,
     switchView,
@@ -479,6 +493,7 @@ export function UiLayoutStoreProvider({
     hydratedKanbanFilters,
     hydratedViewStates,
     isMilestoneDialogOpen,
+    defaultMilestoneProjectId,
     openAgentsPanel,
     openMilestoneDetails,
     openPreferences,

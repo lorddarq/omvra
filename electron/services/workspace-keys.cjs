@@ -23,6 +23,8 @@ const WORKSPACE_KEYS = Object.freeze([
   'omvra.goalArtifactAudit.v1',
   'omvra.goalProjectBindingAudit.v1',
   'omvra.goalHandoffs.v1',
+  'omvra.goalScheduleOwner.v1',
+  'omvra.workspaceChoices.v1',
 ]);
 
 // Logs of this computer. They live in the database because they change with

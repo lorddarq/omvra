@@ -107,6 +107,24 @@ contextBridge.exposeInMainWorld('electron', {
     choose: () => ipcRenderer.invoke('workspace-folder/choose'),
     link: (payload) => ipcRenderer.invoke('workspace-folder/link', payload),
     unlink: (payload) => ipcRenderer.invoke('workspace-folder/unlink', payload),
+    openFolder: () => ipcRenderer.invoke('workspace-folder/open'),
+    checkNow: () => ipcRenderer.invoke('workspace-folder/check-now'),
+    getChoices: () => ipcRenderer.invoke('workspace-folder/choices'),
+    chooseVersion: (payload) => ipcRenderer.invoke('workspace-folder/choose-version', payload),
+    runSchedulesHere: () => ipcRenderer.invoke('workspace-folder/run-schedules-here'),
+    onChanged: (listener) => {
+      if (typeof listener !== 'function') return () => {};
+      const wrapped = () => listener();
+      ipcRenderer.on('workspace-folder/changed', wrapped);
+      return () => ipcRenderer.removeListener('workspace-folder/changed', wrapped);
+    },
+    /** Omvra asks before it loads another computer's work. Answer true while something is half typed. */
+    onAskEditing: (isEditing) => {
+      if (typeof isEditing !== 'function') return () => {};
+      const wrapped = (_event, requestId) => ipcRenderer.send('workspace-folder/editing', { requestId, editing: isEditing() === true });
+      ipcRenderer.on('workspace-folder/ask-editing', wrapped);
+      return () => ipcRenderer.removeListener('workspace-folder/ask-editing', wrapped);
+    },
   },
 
   goalAudit: {

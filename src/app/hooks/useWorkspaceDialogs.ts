@@ -62,11 +62,11 @@ export function useWorkspaceDialogs(tasks: Task[]) {
     setIsTaskDialogOpen(true);
   }, []);
 
-  const handleAddTaskFromSwimlane = useCallback((status: TaskStatus) => {
+  const handleAddTaskFromSwimlane = useCallback((status: TaskStatus, projectId?: string) => {
     setSelectedTask(null);
     setDefaultStatus(status);
     setDefaultDate(undefined);
-    setDefaultSwimlaneId(undefined);
+    setDefaultSwimlaneId(projectId);
     setIsTaskDialogOpen(true);
   }, []);
 

@@ -1,0 +1,68 @@
+@layer components {
+  .omvra-data-folder {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    border-radius: 24px;
+    background: light-dark(#f6f6f6, var(--omvra-color-surface-muted));
+  }
+
+  /* Only holds the place for the next Tab. */
+  .omvra-data-folder:focus { outline: none; }
+
+  .omvra-data-folder-path {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    min-width: 0;
+    height: 40px;
+    padding: 0 12px;
+    border-radius: 8px;
+    background: var(--omvra-color-surface-default);
+    box-shadow: 0 0 0 1px light-dark(#0000000f, #ffffff1a), 0 2px 4px #0000000a;
+    font-size: 14px;
+    color: var(--omvra-color-text-body);
+  }
+
+  .omvra-data-folder-facts {
+    padding: 10px 16px;
+    border-radius: 16px;
+    background: light-dark(#f6f6f6, var(--omvra-color-surface-muted));
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  .omvra-data-folder-facts > div { display: flex; gap: 12px; padding: 6px 0; }
+  .omvra-data-folder-facts dt { width: 116px; flex-shrink: 0; color: var(--omvra-color-text-secondary); }
+  .omvra-data-folder-facts dd { min-width: 0; color: var(--omvra-color-text-body); overflow-wrap: anywhere; }
+  .omvra-data-folder-facts dd::first-letter { text-transform: uppercase; }
+
+  .omvra-version-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 8px; }
+
+  .omvra-version-option {
+    display: flex;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--omvra-color-border-default);
+    border-radius: 12px;
+    background: var(--omvra-color-surface-default);
+    cursor: pointer;
+  }
+
+  .omvra-version-option:has(input:checked) { border-color: var(--omvra-color-action-primary); background: var(--omvra-color-surface-accent-subtle); }
+  .omvra-version-option:has(input:focus-visible) { outline: 2px solid var(--omvra-color-focus); outline-offset: 2px; }
+  .omvra-version-option input { width: 16px; height: 16px; margin-top: 2px; flex-shrink: 0; accent-color: var(--omvra-color-action-primary); outline: none; }
+
+  .omvra-version-text {
+    display: block;
+    max-height: 220px;
+    margin-top: 2px;
+    overflow: auto;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--omvra-color-text-secondary);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}

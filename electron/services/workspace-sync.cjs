@@ -1,0 +1,569 @@
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { randomBytes } = require('node:crypto');
+const { isDeepStrictEqual } = require('node:util');
+const { Worker } = require('node:worker_threads');
+const { COPY_FORMAT, copiesToRemove, lastShared, lineage, newestOf, parseCopyName, trimHistory } = require('../domain/workspace-copies.cjs');
+const { CHOICES_KEY, mergeWorkspaces } = require('../domain/workspace-merge.cjs');
+const { isPlainObject } = require('../domain/store-diff.cjs');
+const { fromPortable, toPortable } = require('../domain/workspace-portable.cjs');
+const { copyChecked, fileInfo } = require('./workspace-attachments.cjs');
+const { WORKSPACE_KEYS } = require('./workspace-keys.cjs');
+
+const SCHEDULE_OWNER_KEY = 'omvra.goalScheduleOwner.v1';
+const SCHEDULE_RUNTIME_KEY = 'omvra.goalScheduleRuntime.v1';
+/** Everything else in the workspace is a list. */
+const DOCUMENT_KEYS = new Set(['omvra.goalPolicy.v1', SCHEDULE_OWNER_KEY]);
+const REVISIONED_KEYS = new Set(['omvra.tasks.v1', 'omvra.milestones.v1']);
+const COPIES = 'copies';
+const OWN_TEMP_FILE = /^\.omvra-[0-9a-f-]{36}\.tmp$/;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const KEPT_LOCALLY = 5;
+const HISTORY_LIMIT = 200;
+const ANSWERED_CHOICE_DAYS = 90;
+const PROBLEMS = { ENOSPC: 'full', EDQUOT: 'full', EACCES: 'read-only', EPERM: 'read-only', EROFS: 'read-only' };
+
+const COPY_ID = /^[0-9a-f]{12}$/;
+
+const listOf = value => (Array.isArray(value) ? value : []);
+const emptyState = workspaceId => ({ workspaceId, parents: [], graph: {}, extra: {}, computers: {}, unsent: [], lastSaved: null, lastLoaded: null, newerFormat: false });
+
+function runWorker(workerData) {
+  let worker;
+  const result = new Promise((resolve, reject) => {
+    worker = new Worker(path.join(__dirname, 'workspace-copy-worker.cjs'), { workerData });
+    worker.once('message', resolve);
+    worker.once('error', reject);
+    worker.once('exit', code => reject(Object.assign(new Error('The copy was not finished.'), { code: 'COPY_FAILED', exit: code })));
+  });
+  return result;
+}
+
+async function writeJson(file, value) {
+  const pending = `${file}.pending`;
+  await fs.promises.mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
+  await fs.promises.writeFile(pending, `${JSON.stringify(value)}\n`, { mode: 0o600, flush: true });
+  await fs.promises.rename(pending, file);
+}
+
+function hasKnownShape(values) {
+  return WORKSPACE_KEYS.every(key => values[key] === undefined || (DOCUMENT_KEYS.has(key) ? isPlainObject(values[key]) : Array.isArray(values[key])));
+}
+
+const fieldName = field => ({ notes: 'description', text: 'comment', content: 'comment' })[field] || field.replace(/([A-Z])/g, ' $1').toLowerCase();
+
+/** Follows a choice's path to the object that holds the text. */
+function holderOf(record, steps) {
+  return steps.slice(0, -1).reduce((node, step) => (
+    typeof step === 'string' ? node?.[step] : listOf(node).find(item => item?.id === step.id)
+  ), record);
+}
+
+/**
+ * Carries the workspace between computers through the linked folder. The live
+ * database stays here; the folder only ever gets finished copies under new names.
+ * One pass takes in what is new in the folder, then publishes what is new here.
+ */
+function createWorkspaceSyncService({
+  store,
+  carrier,
+  computerName = os.hostname().replace(/\.local$/i, ''),
+  home = os.homedir(),
+  isAgentRunning = async () => false,
+  isEditing = async () => false,
+  uploadStatus = async () => 'unknown',
+  onChange = () => {},
+  now = () => new Date(),
+  quietMs = 30_000,
+  longestWaitMs = 5 * 60_000,
+  checkEveryMs = 30_000,
+  logger = console,
+}) {
+  const localCopies = path.join(carrier.localFolder, COPIES);
+  const stateFile = path.join(carrier.localFolder, 'folder-copies.json');
+  const computerFile = path.join(carrier.localFolder, 'computer.json');
+  const view = { link: null, folderState: 'not-linked', saving: false, waitingFor: 0, hold: null, problem: null, upload: 'unknown', damaged: 0, unknownFiles: 0, checkedAt: null };
+  let computer = null;
+  let state = null;
+  let applying = false;
+  let changeCount = 1; // What this computer has saved since the app opened is unknown, so check once.
+  let sentCount = 0;
+  let firstChangeAt = 0;
+  let quietTimer = null;
+  let checkTimer = null;
+  let stopped = false;
+  let queue = Promise.resolve();
+  let lastReport = '';
+
+  const countsOf = values => Object.fromEntries([['tasks', 'omvra.tasks.v1'], ['projects', 'omvra.swimlanes.v1'], ['milestones', 'omvra.milestones.v1']].map(([name, key]) => [name, listOf(values[key]).length]));
+
+  const inOrder = action => {
+    const result = queue.then(action);
+    queue = result.catch(() => {});
+    return result;
+  };
+
+  function readComputer() {
+    if (computer) return computer;
+    try {
+      const saved = JSON.parse(fs.readFileSync(computerFile, 'utf8'));
+      if (/^[0-9a-f]{12}$/.test(saved.id)) computer = { id: saved.id, name: computerName };
+    } catch {
+      // First use, or unreadable: a new id only means this looks like another computer.
+    }
+    if (!computer) {
+      computer = { id: randomBytes(6).toString('hex'), name: computerName };
+      fs.mkdirSync(carrier.localFolder, { recursive: true, mode: 0o700 });
+      fs.writeFileSync(computerFile, `${JSON.stringify({ id: computer.id })}\n`, { mode: 0o600 });
+    }
+    return computer;
+  }
+
+  async function loadState(link) {
+    if (state?.workspaceId === link.workspaceId) return;
+    let saved = null;
+    try {
+      saved = JSON.parse(await fs.promises.readFile(stateFile, 'utf8'));
+    } catch (error) {
+      if (error.code !== 'ENOENT') logger.warn?.('[workspace-sync] The record of loaded copies is unreadable. Both versions will be compared again.');
+    }
+    // Joining again starts over: the folder's work replaces what is here.
+    state = saved?.workspaceId === link.workspaceId && !link.loadPending ? { ...emptyState(link.workspaceId), ...saved } : emptyState(link.workspaceId);
+  }
+
+  const saveState = () => writeJson(stateFile, state);
+
+  /** One slow call to a folder that does not answer must not become many: each blocks a file thread of the whole app. */
+  const running = new Map();
+  function shared(name, action) {
+    if (!running.has(name)) running.set(name, action().finally(() => running.delete(name)));
+    return running.get(name);
+  }
+
+  function remember(copies) {
+    for (const { id, parents, computerId, createdAt } of copies) state.graph[id] ||= { parents, computerId, createdAt };
+    state.graph = trimHistory(state.graph, [...copies.map(copy => copy.id), ...state.parents.map(parent => parent.id), ...state.unsent.map(copy => copy.id)], HISTORY_LIMIT);
+  }
+
+  function report() {
+    const next = JSON.stringify({ ...describe(), checkedAt: null });
+    if (next === lastReport) return;
+    lastReport = next;
+    try { onChange(); } catch (error) { logger.warn?.('[workspace-sync] A status listener failed:', error?.message); }
+  }
+
+  function readLocal() {
+    const read = key => (store.read ? store.read(key) : store.get(key));
+    return Object.fromEntries(WORKSPACE_KEYS.map(key => [key, read(key)]).filter(([, value]) => value !== undefined));
+  }
+
+  async function listCopies(link) {
+    const reading = shared('list', () => fs.promises.readdir(path.join(link.path, COPIES)).catch(error => { if (error.code === 'ENOENT') return []; throw error; }));
+    const names = await carrier.withTimeout(reading, () => { throw Object.assign(new Error('The folder did not answer in time.'), { code: 'FOLDER_SLOW' }); });
+    const copies = new Map();
+    let unknownFiles = 0;
+    for (const name of names) {
+      const copy = parseCopyName(name);
+      if (copy) { if (!copies.has(copy.id) || !copy.placeholder) copies.set(copy.id, copy); }
+      // Sync services put a second version beside the first, such as "… 2.omvra". Never opened, never deleted.
+      else if (!name.startsWith('.') && !/^(Icon\r|Thumbs\.db|desktop\.ini)$/.test(name)) unknownFiles += 1;
+    }
+    return { copies: [...copies.values()], unknownFiles, names };
+  }
+
+  /** Brings one copy to this computer and checks it against the checksum in its name. */
+  async function fetchCopy(link, copy) {
+    const local = path.join(localCopies, copy.name);
+    if (await fileInfo(local)) return 'ready';
+    if (copy.placeholder) return 'waiting';
+    await fs.promises.mkdir(localCopies, { recursive: true, mode: 0o700 });
+    const fetching = shared(copy.name, () => copyChecked(path.join(link.path, COPIES, copy.name), localCopies, hash => {
+      if (hash !== copy.hash) throw Object.assign(new Error('The copy is damaged.'), { code: 'COPY_DAMAGED' });
+      return copy.name;
+    })).then(() => 'ready', error => (error.code === 'COPY_DAMAGED' ? 'damaged' : 'waiting'));
+    return carrier.withTimeout(fetching, () => 'waiting');
+  }
+
+  /** Copies in the folder with work that is not here yet, best first, skipping damaged ones. */
+  async function findNew(link, copies) {
+    const byId = new Map(copies.map(copy => [copy.id, copy]));
+    const loaded = lineage(state.graph, state.parents.map(parent => parent.id));
+    const isNew = id => byId.has(id) && !loaded.has(id);
+    const bad = new Set();
+    for (;;) {
+      const open = newestOf(state.graph, copies.map(copy => copy.id).filter(id => isNew(id) && !bad.has(id)));
+      const results = await Promise.all(open.map(async id => [byId.get(id), await fetchCopy(link, byId.get(id))]));
+      const damaged = results.filter(([, result]) => result === 'damaged');
+      if (damaged.length === 0) {
+        return { ready: results.filter(([, result]) => result === 'ready').map(([copy]) => copy), waiting: results.filter(([, result]) => result === 'waiting').length, damaged: bad.size };
+      }
+      damaged.forEach(([copy]) => bad.add(copy.id));
+    }
+  }
+
+  function applyValues(portable, replacesAll) {
+    const local = readLocal();
+    const next = fromPortable(portable, local, { home });
+    const entries = {};
+    const removed = [];
+    for (const key of WORKSPACE_KEYS) {
+      if (next[key] === undefined) {
+        if (!replacesAll || local[key] === undefined) continue;
+        if (DOCUMENT_KEYS.has(key)) removed.push(key); else entries[key] = [];
+      } else if (!isDeepStrictEqual(next[key], local[key])) entries[key] = next[key];
+    }
+    applying = true;
+    try {
+      if (Object.keys(entries).length) store.setMany(entries);
+      removed.forEach(key => store.delete(key));
+    } finally {
+      applying = false;
+    }
+    return Object.keys(entries).length + removed.length > 0;
+  }
+
+  const unknownValues = values => Object.fromEntries(Object.entries(values).filter(([key]) => !WORKSPACE_KEYS.includes(key)));
+
+  async function receive(link) {
+    const { copies, unknownFiles } = await listCopies(link);
+    view.unknownFiles = unknownFiles;
+    remember(copies);
+    // The app closed between moving a copy into the folder and writing that down.
+    const landed = state.unsent.filter(item => copies.some(copy => copy.id === item.id));
+    if (landed.length) {
+      landed.forEach(commitSent);
+      await saveState();
+    }
+    state.newerFormat = copies.some(copy => copy.format > COPY_FORMAT);
+    const found = await findNew(link, copies);
+    view.damaged = found.damaged;
+    view.waitingFor = found.waiting;
+    // A folder that was set up but holds no work yet: the first copy is still on its way.
+    if (link.loadPending && copies.length === 0) view.waitingFor = 1;
+    view.hold = null;
+    if (found.ready.length === 0) return;
+
+    // Oldest first, so every computer combines them in the same order.
+    const heads = found.ready.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+    const byId = new Map(copies.map(copy => [copy.id, copy]));
+    for (const head of heads) {
+      const [content] = await readFiles([path.join(localCopies, head.name)], link);
+      if (!content || content.id !== head.id || !hasKnownShape(content.values)) {
+        view.damaged += 1;
+        continue;
+      }
+      // Copies in between may be gone from the folder, so each one brings its own history.
+      for (const [id, entry] of Object.entries(isPlainObject(content.history) ? content.history : {})) {
+        if (COPY_ID.test(id) && Array.isArray(entry?.parents) && entry.parents.every(parent => COPY_ID.test(parent)) && typeof entry.createdAt === 'string') state.graph[id] ||= { parents: entry.parents, computerId: String(entry.computerId), createdAt: entry.createdAt };
+      }
+      const [start] = lastShared(state.graph, state.parents.map(parent => parent.id), [head.id]);
+      const baseContent = start ? await readStart(start, byId.get(start), link) : null;
+      const hold = store.getLastSaveError?.() ? 'unsaved' : await isAgentRunning() ? 'agent' : await isEditing() ? 'editing' : null;
+      if (hold) { view.hold = hold; return; }
+
+      // Nothing waits from here to the save, so no edit can slip in between.
+      const from = { id: content.computer?.id || head.computerId, name: typeof content.computer?.name === 'string' ? content.computer.name.slice(0, 80) : '' };
+      const replaces = Boolean(link.loadPending && state.parents.length === 0);
+      let next = content.values;
+      if (!replaces) {
+        const local = { ...state.extra, ...toPortable(readLocal(), WORKSPACE_KEYS, { home }) };
+        next = mergeWorkspaces({ base: baseContent && hasKnownShape(baseContent.values) ? baseContent.values : {}, local, remote: content.values, names: { local: readComputer().name, remote: from.name } }).values;
+      }
+      applyValues(next, replaces);
+      state.extra = unknownValues(next);
+      if (from.name) state.computers[from.id] = from.name;
+      const kept = newestOf(state.graph, [...state.parents.map(parent => parent.id), head.id]);
+      state.parents = [...state.parents, { id: head.id, digest: content.digest }].filter(parent => kept.includes(parent.id));
+      state.lastLoaded = { createdAt: head.createdAt, computer: from.name, at: now().toISOString() };
+      await saveState();
+      if (link.loadPending) { await carrier.markLoaded(link); link.loadPending = false; }
+      changeCount += 1; // Combining may have made something new. If not, nothing is published.
+    }
+  }
+
+  const readFiles = (files, link) => carrier.withTimeout(runWorker({ job: 'read', files, workspaceId: link.workspaceId }), () => []);
+
+  /** The copy both sides started from, kept here or still in the folder. */
+  async function readStart(id, listed, link) {
+    const name = (await fs.promises.readdir(localCopies)).find(item => parseCopyName(item)?.id === id)
+      || (listed && await fetchCopy(link, listed) === 'ready' ? listed.name : null);
+    return name ? (await readFiles([path.join(localCopies, name)], link))[0] : null;
+  }
+
+  /** This computer's work already contains its own copies, also one that arrived late. */
+  function commitSent({ id, digest, name, createdAt }) {
+    const kept = newestOf(state.graph, [...state.parents.map(parent => parent.id), id]);
+    state.parents = [...state.parents, { id, digest }].filter(parent => kept.includes(parent.id));
+    state.unsent = state.unsent.filter(item => item.id !== id);
+    state.lastSaved = { id, name, createdAt };
+    view.upload = 'unknown';
+  }
+
+  async function send(copy, link, limitMs) {
+    const slow = () => { throw Object.assign(new Error('The folder did not answer in time.'), { code: 'FOLDER_SLOW' }); };
+    if (running.has('send')) slow();
+    const { hash } = parseCopyName(copy.name);
+    const local = path.join(localCopies, copy.name);
+    const sending = shared('send', () => copyChecked(local, path.join(link.path, COPIES), sentHash => {
+      if (sentHash !== hash) throw Object.assign(new Error('The copy was not written correctly.'), { code: 'COPY_FAILED' });
+      return copy.name;
+    }));
+    try {
+      await carrier.withTimeout(sending, slow, limitMs);
+    } catch (error) {
+      // A slow copy may still arrive. A failed one never will, and the next try makes a new one.
+      if (error.code !== 'FOLDER_SLOW') {
+        state.unsent = state.unsent.filter(item => item.id !== copy.id);
+        await fs.promises.rm(local, { force: true });
+      }
+      throw error;
+    }
+  }
+
+  async function publish(link, limitMs) {
+    if (changeCount === sentCount) return;
+    const count = changeCount;
+    view.saving = true;
+    view.problem = null;
+    report();
+    try {
+      // Files first, so a copy never names an attachment the folder lacks.
+      await carrier.withTimeout(carrier.sendAttachments(link), () => 0, limitMs);
+      const values = { ...state.extra, ...toPortable(readLocal(), WORKSPACE_KEYS, { home }) };
+      const createdAt = now().toISOString();
+      const made = await runWorker({
+        job: 'make', values, workspaceId: link.workspaceId, computer: readComputer(), createdAt, history: state.graph, directory: localCopies,
+        parents: state.parents.map(parent => parent.id), knownDigests: state.parents.map(parent => parent.digest).filter(Boolean),
+      });
+      if (!made.unchanged) {
+        const copy = { id: made.id, digest: made.digest, name: made.name, createdAt };
+        state.unsent = [copy, ...state.unsent].slice(0, 10);
+        remember([parseCopyName(made.name)]);
+        await saveState();
+        await send(copy, link, limitMs);
+        commitSent(copy);
+        await saveState();
+      }
+      sentCount = count;
+      firstChangeAt = 0;
+    } catch (error) {
+      view.problem = PROBLEMS[error.code] || 'failed';
+      logger.warn?.('[workspace-sync] The copy was not saved to the folder:', error.code || 'COPY_FAILED');
+    } finally {
+      view.saving = false;
+    }
+  }
+
+  async function cleanUp(link) {
+    const { copies, names } = await listCopies(link);
+    const remove = async file => fs.promises.rm(file, { force: true }).catch(error => logger.warn?.('[workspace-sync] An old copy could not be removed:', error.code));
+    const loaded = state.parents.map(parent => parent.id);
+    for (const copy of copiesToRemove({ copies, graph: state.graph, loaded, now: now() })) await remove(path.join(link.path, COPIES, copy.name));
+    for (const name of names.filter(item => OWN_TEMP_FILE.test(item))) {
+      const file = path.join(link.path, COPIES, name);
+      const info = await fileInfo(file).catch(() => null);
+      if (info && now().getTime() - info.mtimeMs > DAY_MS) await remove(file);
+    }
+    const local = (await fs.promises.readdir(localCopies).catch(() => [])).map(parseCopyName).filter(Boolean).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    for (const copy of local.slice(KEPT_LOCALLY)) if (!loaded.includes(copy.id)) await remove(path.join(localCopies, copy.name));
+  }
+
+  async function askUpload(link) {
+    if (!state.lastSaved || changeCount !== sentCount) { view.upload = 'unknown'; return; }
+    if (view.upload === 'uploaded') return;
+    const files = [path.join(link.path, COPIES, state.lastSaved.name)];
+    for (const file of carrier.attachmentPaths(link)) if (await fileInfo(file).catch(() => null)) files.push(file);
+    view.upload = await uploadStatus(files).catch(() => 'unknown');
+  }
+
+  async function pass({ receives = true, publishes = true, limitMs } = {}) {
+    try {
+      const { link, state: folderState } = await carrier.currentLink();
+      if (!link || link.workspaceId !== view.link?.workspaceId) { view.problem = null; view.damaged = 0; view.waitingFor = 0; view.hold = null; view.upload = 'unknown'; }
+      view.link = link;
+      view.folderState = folderState;
+      view.checkedAt = now().toISOString();
+      if (!link) { state = null; return; }
+      if (folderState !== 'linked' && folderState !== 'newer') { view.waitingFor = 0; view.hold = null; return; }
+      await loadState(link);
+      const loadedBefore = state.lastLoaded?.at;
+      if (receives) await receive(link);
+      // A newer version's folder is only read. Writing the old format there could lose its fields.
+      if (isNewer() || link.loadPending) return;
+      if (publishes || state.lastLoaded?.at !== loadedBefore) {
+        const before = state.lastSaved?.id;
+        await publish(link, limitMs);
+        if (state.lastSaved?.id !== before && receives) await cleanUp(link);
+      }
+      await askUpload(link);
+    } catch (error) {
+      view.problem = PROBLEMS[error.code] || 'failed';
+      logger.warn?.('[workspace-sync] The linked folder could not be used:', error.code || error.message);
+    } finally {
+      report();
+    }
+  }
+
+  const sync = options => inOrder(() => pass(options));
+
+  function noteChange() {
+    changeCount += 1;
+    firstChangeAt ||= now().getTime();
+    if (stopped || !view.link) return;
+    clearTimeout(quietTimer);
+    // A busy agent never leaves a quiet moment, so waiting has an end.
+    const wait = Math.max(0, Math.min(quietMs, firstChangeAt + longestWaitMs - now().getTime()));
+    quietTimer = setTimeout(() => { void sync(); }, wait);
+    quietTimer.unref?.();
+    report();
+  }
+
+  const stopListening = store.onDidChangeKeys(change => {
+    if (!applying && WORKSPACE_KEYS.some(key => change.changedKeys.has(key))) noteChange();
+  });
+
+  const isNewer = () => view.folderState === 'newer' || Boolean(state?.newerFormat);
+
+  function openChoices() {
+    return listOf(store.get(CHOICES_KEY)).filter(choice => !choice.chosenAt && Array.isArray(choice.versions) && Array.isArray(choice.path));
+  }
+
+  function describe() {
+    const { link } = view;
+    if (!link) return { state: 'not-linked', choices: openChoices().length, schedules: describeSchedules() };
+    const pendingWork = changeCount !== sentCount;
+    const attention = view.folderState !== 'linked' && view.folderState !== 'newer' ? view.folderState : view.problem;
+    const uploaded = view.upload === 'uploaded' && !pendingWork && !view.saving;
+    return {
+      state: attention || (isNewer() ? 'newer' : view.waitingFor ? 'waiting' : view.hold ? 'ready' : view.saving || pendingWork ? 'saving' : uploaded ? 'uploaded' : 'saved'),
+      hold: view.hold,
+      upload: view.upload,
+      computer: readComputer().name,
+      /** Only ever true when the system itself said the last copy and its files are uploaded. */
+      safeToSwitch: Boolean(uploaded && !attention && !view.waitingFor && !isNewer() && !link.loadPending),
+      loadPending: Boolean(link.loadPending),
+      lastSavedAt: state?.lastSaved?.createdAt || null,
+      lastLoaded: state?.lastLoaded || null,
+      choices: openChoices().length,
+      damagedCopies: view.damaged,
+      unknownFiles: view.unknownFiles,
+      schedules: describeSchedules(),
+      checkedAt: view.checkedAt,
+    };
+  }
+
+  function describeSchedules() {
+    const owner = store.get(SCHEDULE_OWNER_KEY);
+    return { here: mayRunSchedules(), computer: typeof owner?.name === 'string' ? owner.name : null };
+  }
+
+  /** Goal schedules run on the one computer the person chose, so none starts twice. */
+  function mayRunSchedules() {
+    const owner = store.get(SCHEDULE_OWNER_KEY);
+    if (owner?.computerId) return owner.computerId === readComputer().id;
+    return !fs.existsSync(carrier.linkFile);
+  }
+
+  function runSchedulesHere() {
+    // Times that passed on the other computer are its own; this one starts from now.
+    store.set(SCHEDULE_RUNTIME_KEY, { lastCheckedAt: now().toISOString() });
+    store.set(SCHEDULE_OWNER_KEY, { computerId: readComputer().id, name: readComputer().name, chosenAt: now().toISOString() });
+    report();
+  }
+
+  /** The person's open questions, with the text that is in use now. */
+  function choices() {
+    return openChoices().map(choice => {
+      const record = listOf(store.get(choice.key)).find(item => item?.id === choice.recordId);
+      const field = choice.path.at(-1);
+      return { id: choice.id, kind: choice.key.split('.')[1], recordId: choice.recordId, title: record?.title || record?.name || '', field, versions: choice.versions, current: holderOf(record, choice.path)?.[field] ?? null, createdAt: choice.createdAt };
+    });
+  }
+
+  /** Uses one version, or keeps the current text when `version` is null. Both stay in the record of the choice. */
+  function choose({ id, version }) {
+    const all = listOf(store.get(CHOICES_KEY));
+    const choice = all.find(item => item?.id === id && !item.chosenAt);
+    if (!choice || !(version === null || choice.versions?.[version])) return { ok: false, code: 'CHOICE_NOT_FOUND', message: 'This question was already answered.' };
+    const entries = {};
+    const time = now().toISOString();
+    if (version !== null && WORKSPACE_KEYS.includes(choice.key) && choice.key !== CHOICES_KEY) {
+      const records = store.get(choice.key);
+      const record = listOf(records).find(item => item?.id === choice.recordId);
+      const holder = record ? holderOf(record, choice.path) : null;
+      const field = choice.path.at(-1);
+      if (isPlainObject(holder) && typeof field === 'string' && field !== '__proto__' && holder[field] !== choice.versions[version].text) {
+        holder[field] = choice.versions[version].text;
+        if (REVISIONED_KEYS.has(choice.key) || record.__mcpRevision !== undefined) record.__mcpRevision = (record.__mcpRevision || 0) + 1;
+        if (record.revision !== undefined && Number.isFinite(record.revision)) record.revision += 1;
+        if (record.updatedAt) record.updatedAt = time;
+        entries[choice.key] = records;
+      }
+      // A task shows its own history, so the other text goes where a person will find it.
+      const other = choice.versions[1 - version];
+      if (record && choice.key === 'omvra.tasks.v1') {
+        record.comments = [...listOf(record.comments), { id: `${choice.id}_kept`, author: 'Omvra', createdAt: time, content: `Text not used for the ${fieldName(field)}${other.computer ? `, from ${other.computer}` : ''}:\n\n${other.text}` }];
+        entries[choice.key] = records;
+      }
+    }
+    Object.assign(choice, { chosen: version, chosenAt: time });
+    const oldest = now().getTime() - ANSWERED_CHOICE_DAYS * DAY_MS;
+    entries[CHOICES_KEY] = all.filter(item => !item.chosenAt || Date.parse(item.chosenAt) > oldest);
+    store.setMany(entries);
+    report();
+    return { ok: true, remaining: openChoices().length };
+  }
+
+  /** What linking a folder that already holds a workspace would bring, before anything changes. */
+  async function preview({ path: folder, workspaceId }) {
+    const here = countsOf(readLocal());
+    try {
+      const { copies } = await listCopies({ path: folder });
+      const graph = Object.fromEntries(copies.map(copy => [copy.id, copy]));
+      const newest = newestOf(graph, Object.keys(graph)).map(id => graph[id]).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+      if (!newest) return { here, folder: null };
+      const ready = await fetchCopy({ path: folder }, newest) === 'ready';
+      const [content] = ready ? await readFiles([path.join(localCopies, newest.name)], { workspaceId }) : [];
+      return { here, folder: { savedAt: newest.createdAt, computer: typeof content?.computer?.name === 'string' ? content.computer.name : null, counts: content && hasKnownShape(content.values) ? countsOf(content.values) : null } };
+    } catch {
+      return { here, folder: null };
+    }
+  }
+
+  return {
+    choices,
+    choose,
+    describe,
+    preview,
+    isApplying: () => applying,
+    mayRunSchedules,
+    runSchedulesHere,
+    /** After linking or unlinking: `created` means this computer set the folder up. */
+    async linkChanged({ created = false, moved = false } = {}) {
+      if (!moved) state = null;
+      if (created) runSchedulesHere();
+      noteChange();
+      return sync();
+    },
+    start() {
+      void sync();
+      checkTimer = setInterval(() => { void sync({ publishes: view.problem !== null }); }, checkEveryMs);
+      checkTimer.unref?.();
+    },
+    sync,
+    /** Before quitting or sleeping: no loading, and no waiting for a folder that does not answer. */
+    async publishNow(limitMs = 8000) {
+      clearTimeout(quietTimer);
+      await carrier.withTimeout(sync({ receives: false, limitMs }), () => {}, limitMs);
+    },
+    stop() {
+      stopped = true;
+      clearTimeout(quietTimer);
+      clearInterval(checkTimer);
+      stopListening?.();
+    },
+  };
+}
+
+module.exports = { SCHEDULE_OWNER_KEY, createWorkspaceSyncService };

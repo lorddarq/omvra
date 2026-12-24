@@ -70,7 +70,18 @@ test('linking an empty folder sets up a workspace in it and remembers it on this
 
   const restarted = createWorkspaceFolderService({ store: mac.store, dataFolder: mac.dataFolder, enabled: false, logger: quiet });
   assert.equal((await restarted.status()).state, 'linked', 'a linked folder keeps working without the switch');
-  assert.equal((await mac.folder.link({ path: shared })).code, 'ALREADY_LINKED');
+
+  const moved = `${shared}-moved`;
+  fs.renameSync(shared, moved);
+  assert.equal((await mac.folder.status()).state, 'not-found');
+  const found = await mac.folder.link({ path: moved });
+  assert.equal(found.moved, true, 'the same workspace in a new place is found again');
+  assert.equal(found.status.path, moved);
+  assert.equal(found.status.state, 'linked');
+
+  const other = path.join(path.dirname(shared), 'other');
+  fs.mkdirSync(other);
+  assert.equal((await mac.folder.link({ path: other })).code, 'ALREADY_LINKED', 'another workspace needs an unlink first');
 });
 
 test('linking an existing workspace asks first, and backs up this computer before it links', async t => {

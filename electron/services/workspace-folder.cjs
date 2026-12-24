@@ -176,8 +176,16 @@ function createWorkspaceFolderService({ store, dataFolder, enabled = true, timeo
     return description || { state: 'empty' };
   }
 
+  const inspecting = new Map();
+  /** The linked folder is checked often. One that does not answer is asked once, not again and again. */
+  function inspectOnce(folder, options) {
+    if (options.forLinking) return inspect(folder, options);
+    if (!inspecting.has(folder)) inspecting.set(folder, inspect(folder, options).finally(() => inspecting.delete(folder)));
+    return inspecting.get(folder);
+  }
+
   async function check(folder, options = { forLinking: true }) {
-    const result = await withTimeout(inspect(folder, options), timeoutMs, () => ({ state: 'downloading' }));
+    const result = await withTimeout(inspectOnce(folder, options), timeoutMs, () => ({ state: 'downloading' }));
     return { ...result, path: folder, name: path.basename(folder || ''), message: MESSAGES[result.state], usable: ['empty', 'workspace', 'newer'].includes(result.state) };
   }
 
@@ -252,7 +260,7 @@ function createWorkspaceFolderService({ store, dataFolder, enabled = true, timeo
       newer: MESSAGES.newer,
     };
     return {
-      enabled, state, path: link.path, name: path.basename(link.path), linkedAt: link.linkedAt, loadPending: Boolean(link.loadPending), waitingAttachments,
+      enabled, state, workspaceId: link.workspaceId, path: link.path, name: path.basename(link.path), linkedAt: link.linkedAt, loadPending: Boolean(link.loadPending), waitingAttachments,
       message: messages[state] || `${MESSAGES[state]} Your work is still saved on this computer.`,
     };
   }
@@ -265,9 +273,15 @@ function createWorkspaceFolderService({ store, dataFolder, enabled = true, timeo
    */
   const link = ({ path: folder, replaceWorkspaceId } = {}) => inOrder(async () => {
     if (!enabled) return { ok: false, code: 'NOT_AVAILABLE', message: 'Linking a folder is not available in this version.' };
-    if (await readLink()) return { ok: false, code: 'ALREADY_LINKED', message: 'Unlink the current folder first.' };
+    const existing = await readLink();
     const found = await check(folder);
     if (!found.usable) return { ok: false, code: found.state, message: found.message };
+    if (existing) {
+      if (existing.workspaceId !== found.workspaceId) return { ok: false, code: 'ALREADY_LINKED', message: 'Unlink the current folder first.' };
+      // The same workspace in another place: the folder was moved or renamed.
+      await writeLink({ ...existing, path: folder });
+      return { ok: true, moved: true, backupPath: null, status: await readStatus() };
+    }
     const joins = Boolean(found.workspaceId);
     if (joins && replaceWorkspaceId !== found.workspaceId) return { ok: false, code: 'CONFIRM_REPLACE', message: found.message, workspaceId: found.workspaceId };
     try {
@@ -342,7 +356,22 @@ function createWorkspaceFolderService({ store, dataFolder, enabled = true, timeo
     return attachments.localPath(reference);
   }
 
-  return { addAttachment, check, findAttachment, link, openableAttachment, status, unlink };
+  /** The computer-to-computer part (`workspace-sync.cjs`) works on the same link. */
+  const carrier = {
+    localFolder,
+    linkFile,
+    currentLink,
+    withTimeout: (promise, onTimeout, limitMs = timeoutMs) => withTimeout(promise, limitMs, onTimeout),
+    sendAttachments: current => inOrder(() => sendAttachments(current)),
+    attachmentPaths: current => referencedAttachments().map(reference => path.join(current.path, reference)),
+    /** This computer's work now comes from the folder, so new work can go there. */
+    markLoaded: current => inOrder(async () => {
+      const saved = await readLink();
+      if (saved?.workspaceId === current.workspaceId && saved.loadPending) await writeLink({ ...saved, loadPending: false });
+    }),
+  };
+
+  return { addAttachment, carrier, check, findAttachment, link, openableAttachment, status, unlink };
 }
 
 module.exports = { FORMAT_VERSION, createWorkspaceFolderService };

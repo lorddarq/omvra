@@ -1,3 +1,4 @@
+import { NativeSelect } from '../ui/native-select';
 import { useEffect, useRef, useState } from 'react';
 import type { RetentionPolicy } from '../../../../electron/services/agent-work-repository.cjs';
 import type { DataPolicyAction, DataPolicyResult, DataPolicyStatus, PolicyPreview } from '../../../../electron/services/agent-work-maintenance.cjs';
@@ -64,8 +65,8 @@ export function DataPoliciesSettings() {
   if(!api)return <section aria-labelledby="data-policies-heading"><h3 id="data-policies-heading">Data policies</h3><p className="text-xs">Available in the desktop app.</p></section>;
   const m=status?.metrics,op=status?.operation;
   return <section aria-labelledby="data-policies-heading" className="space-y-3">
-    <h3 id="data-policies-heading" className="text-sm font-semibold text-[#71717a]">Data policies</h3>
-    <p className="text-xs text-[#6a7282]">Choose how long Omvra keeps local agent history. Active and recovery-critical snapshots remain protected. These settings do not delete provider-owned history or change your tasks.</p>
+    <h3 id="data-policies-heading" className="text-sm font-semibold text-[var(--omvra-color-text-secondary)]">Data policies</h3>
+    <p className="text-xs text-[var(--omvra-color-text-secondary)]">Choose how long Omvra keeps local agent history. Active and recovery-critical snapshots remain protected. These settings do not delete provider-owned history or change your tasks.</p>
     {error&&<p role="alert" className="text-xs text-red-700">{error}</p>}
     {!draft||!m ? <><p role="status">Loading data policies…</p><Button onClick={()=>void perform(()=>refresh())} disabled={busy}>Retry</Button></> : <>
       <form className="space-y-3" onSubmit={e=>{e.preventDefault();void requestPreview('policy');}}>
@@ -73,12 +74,12 @@ export function DataPoliciesSettings() {
           <legend className="mb-2 text-xs font-semibold">Retention</legend>
           {fields.map(({key,label})=><div key={key} className="space-y-1">
             <label htmlFor={`data-policy-${key}`} className="text-xs">{label}</label>
-            {key.endsWith('Days') ? <select id={`data-policy-${key}`} className="h-9 w-full rounded-md border bg-transparent px-2 text-sm" value={draft[key]} onChange={e=>setDraft({...draft,[key]:Number(e.target.value)})}>{[1,7,30,90].map(day=><option key={day} value={day}>{day} days</option>)}</select>
+            {key.endsWith('Days') ? <NativeSelect id={`data-policy-${key}`} value={draft[key]} onChange={e=>setDraft({...draft,[key]:Number(e.target.value)})}>{[1,7,30,90].map(day=><option key={day} value={day}>{day} days</option>)}</NativeSelect>
               : <Input id={`data-policy-${key}`} type="number" required min={1} max={status!.defaults[key]*10} step={1} value={Number.isNaN(draft[key])?'':draft[key]} onChange={e=>setDraft({...draft,[key]:e.target.valueAsNumber})}/>}
           </div>)}
           <div className="flex items-center gap-2 sm:col-span-2"><Switch id="data-policy-automatic" checked={draft.automatic} onCheckedChange={automatic=>setDraft({...draft,automatic})}/><label htmlFor="data-policy-automatic" className="text-xs">Automatic maintenance</label></div>
         </fieldset>
-        <p className="text-xs text-[#6a7282]">Turning maintenance off keeps ingestion limits and storage-pressure protection active. Prune and compact remain available. Limits are positive and at most ten times their defaults.</p>
+        <p className="text-xs text-[var(--omvra-color-text-secondary)]">Turning maintenance off keeps ingestion limits and storage-pressure protection active. Prune and compact remain available. Limits are positive and at most ten times their defaults.</p>
         <div className="flex flex-wrap gap-2">
           <Button type="submit" size="sm" disabled={busy||running} onClick={e=>{trigger.current=e.currentTarget;}}>Review changes</Button>
           <Button type="button" size="sm" variant="outline" disabled={busy||running} onClick={()=>setDraft(status!.defaults)}>Reset to defaults</Button>

@@ -1,6 +1,6 @@
 # UI 2.0 design tokens and approved frames
 
-**Status:** ready for Sorin to review, 2026-12-24. Design only; no code has changed.
+**Status:** ready for Sorin to review, 2026-12-24. Applied to the code by task 10 on the same day.
 Figma is the source: [tokens](https://www.figma.com/design/xK22WyMtqAJLx21eZr3QqS/?node-id=1988-20927), [added tokens](https://www.figma.com/design/xK22WyMtqAJLx21eZr3QqS/?node-id=2005-71786), [frames to build from](https://www.figma.com/design/xK22WyMtqAJLx21eZr3QqS/?node-id=2005-71957).
 
 ## Decisions
@@ -14,7 +14,7 @@ Figma is the source: [tokens](https://www.figma.com/design/xK22WyMtqAJLx21eZr3Qq
 
 ## Tokens
 
-"In code" compares with `src/styles/design-tokens.css` today. Task 10 applies the differences. Text and status dots use different greens and reds, so dots get their own `indicator` names.
+"In code" is what `src/styles/design-tokens.css` held before task 10. The file now holds the Value column. Text and status dots use different greens and reds, so dots get their own `indicator` names.
 
 | Figma name | Value | Code token | In code |
 | --- | --- | --- | --- |

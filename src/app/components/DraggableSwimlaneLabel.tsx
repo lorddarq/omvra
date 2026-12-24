@@ -1,3 +1,4 @@
+import { Button } from './ui/button';
 import { useRef } from 'react';
 import type { CSSProperties } from 'react';
 import { useDrag, useDrop } from 'react-dnd';
@@ -141,10 +142,10 @@ export function DraggableSwimlaneLabel({
                 {personKind === 'agentic' ? <AgentIcon className="w-4 h-4" /> : <UserIcon className="w-4 h-4" />}
               </div>
               <div className="min-w-0">
-                <div className="text-sm font-semibold text-gray-700 truncate">{swimlane.name}</div>
+                <div className="text-sm font-semibold text-[var(--omvra-color-text-body)] truncate">{swimlane.name}</div>
               </div>
             </div>
-            <span className="text-xs text-gray-500 whitespace-nowrap flex-shrink-0">{taskCount} {taskCount === 1 ? 'task' : 'tasks'}</span>
+            <span className="text-xs text-[var(--omvra-color-text-secondary)] whitespace-nowrap flex-shrink-0">{taskCount} {taskCount === 1 ? 'task' : 'tasks'}</span>
           </>
         ) : (
           <>
@@ -154,15 +155,14 @@ export function DraggableSwimlaneLabel({
         )}
 
         {mode === 'projects' && (
-          <button
+          <Button variant="link" className="timeline-row-edit-button"
             type="button"
-            className="timeline-row-edit-button"
             onClick={() => onEditSwimlane(swimlane)}
             aria-label={`Edit project ${swimlane.name}`}
             title={`Edit ${swimlane.name}`}
           >
             Edit
-          </button>
+          </Button>
         )}
       </div>
     </div>

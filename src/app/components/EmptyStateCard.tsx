@@ -24,7 +24,7 @@ export function EmptyStateCard({
       >
         {icon ? (
           <span
-            className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#f3f4f6] text-[#6a7282]"
+            className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#f3f4f6] text-[var(--omvra-color-text-secondary)]"
             aria-hidden="true"
           >
             {icon}
@@ -33,7 +33,7 @@ export function EmptyStateCard({
         <div className="min-w-0">
           <div className="text-sm font-medium leading-5 text-[#111827]">{title}</div>
           {description ? (
-            <p className="mt-0.5 text-xs leading-4 text-[#6a7282]">{description}</p>
+            <p className="mt-0.5 text-xs leading-4 text-[var(--omvra-color-text-secondary)]">{description}</p>
           ) : null}
         </div>
       </div>
@@ -46,7 +46,7 @@ export function EmptyStateCard({
     >
       {icon ? (
         <div
-          className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-[#f3f4f6] text-[#6a7282]"
+          className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-[#f3f4f6] text-[var(--omvra-color-text-secondary)]"
           aria-hidden="true"
         >
           {icon}
@@ -54,7 +54,7 @@ export function EmptyStateCard({
       ) : null}
       <h3 className="text-lg font-semibold tracking-[-0.02em] text-[#111827]">{title}</h3>
       {description ? (
-        <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-[#6a7282]">{description}</p>
+        <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-[var(--omvra-color-text-secondary)]">{description}</p>
       ) : null}
       {action ? <div className="mt-5 flex justify-center">{action}</div> : null}
     </section>

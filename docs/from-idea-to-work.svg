@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1530" height="406" viewBox="0 0 1530 406" role="img" aria-labelledby="title description">
+<title id="title">From idea to work</title>
+<desc id="description">Omvra is a shared workspace where people and AI agents can save ideas, plan work, and pick it up later without rereading the chat. A person can save the idea and why it matters without creating tasks, or approve a brief for an assistant to hand off to a local agent. Omvra keeps the milestone so a person can later open it, see what to do next, and hand a task to an agent with its checklist and context. The brief defines the deliverable, the persona guides what the agent pays attention to, and the skill supplies a procedure and checks. A product planner looks for dependencies and unresolved decisions. A roadmap-shaping skill turns the brief into sequenced tasks with acceptance checks.</desc>
+<defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#546275"/></marker></defs>
+<rect width="1530" height="406" fill="#f8fafc"/>
+<g font-family="system-ui, sans-serif">
+<text x="22" y="52" font-size="24" font-weight="700" fill="#172334">From idea to work</text>
+<text x="22" y="77" font-size="15" fill="#344358">Omvra is a shared workspace where people and AI agents can save ideas, plan work, and pick it up later without rereading the chat.</text>
+<g transform="translate(0 66)">
+<g id="agent-guidance">
+<path d="M1038 181V212" stroke="#8299b6" stroke-dasharray="3 3"/>
+<rect x="852" y="45" width="656" height="136" rx="9" fill="#eef3f8" stroke="#afbbc9"/>
+<text x="868" y="67" font-size="15" font-weight="700" fill="#172334">What guides the local agent</text>
+<text x="868" y="88" font-size="12" fill="#172334"><tspan font-weight="700">Task brief</tspan><tspan x="1010">What to deliver.</tspan></text>
+<text x="868" y="105" font-size="12" fill="#172334"><tspan font-weight="700">Personality (persona)</tspan><tspan x="1010">The role, perspective, and priorities to bring.</tspan></text>
+<text x="868" y="122" font-size="12" fill="#172334"><tspan font-weight="700">Skill</tspan><tspan x="1010">A reusable procedure with checks for doing the work.</tspan></text>
+<text x="868" y="147" font-size="12" fill="#344358">A product planner looks for dependencies and unresolved decisions.</text>
+<text x="868" y="164" font-size="12" fill="#344358">A roadmap-shaping skill turns the brief into sequenced tasks with acceptance checks.</text>
+</g>
+<g id="A">
+<rect x="22" y="120" width="160" height="100" rx="9" fill="white" stroke="#afbbc9"/>
+<text x="102" y="150" text-anchor="middle" font-size="11.5" font-weight="700" fill="#172334">Person</text>
+<text x="102" y="167" text-anchor="middle" font-size="11.5" font-weight="400" fill="#172334">Capture a rough idea</text>
+<text x="102" y="184" text-anchor="middle" font-size="11.5" font-weight="400" fill="#172334">by voice or text</text>
+</g>
+<g id="B">
+<rect x="208" y="120" width="160" height="100" rx="9" fill="white" stroke="#afbbc9"/>
+<text x="288" y="150" text-anchor="middle" font-size="11.5" font-weight="700" fill="#172334">Person + Assistant</text>
+<text x="288" y="167" text-anchor="middle" font-size="11.5" font-weight="400" fill="#172334">Discuss the idea</text>
+<text x="288" y="184" text-anchor="middle" font-size="11.5" font-weight="400" fill="#172334">Keep the rationale</text>
+<text x="288" y="201" text-anchor="middle" font-size="11.5" font-weight="400" fill="#172334">Clarify the next decision</text>
+</g>
+<g id="C">
+<path d="M394 170L474 120L554 170L474 220Z" fill="#eaf1fa" stroke="#8299b6"/>
+<text x="474" y="150" text-anchor="middle" font-size="11.5" font-weight="700" fill="#172334">Person</text>
+<text x="474" y="167" text-anchor="middle" font-size="11.5" font-weight="400" fill="#172334">Ready to shape</text>
+<text x="474" y="184" text-anchor="middle" font-size="11.5" font-weight="400" fill="#172334">into work?</text>
+</g>
+<g id="D">
+<rect x="586" y="28" width="160" height="100" rx="9" fill="white" stroke="#afbbc9"/>
+<text x="666" y="58" text-anchor="middle" font-size="11.5" font-weight="700" fill="#172334">Omvra Ideas</text>
+<text x="666" y="75" text-anchor="middle" font-size="11.5" font-weight="400" fill="#172334">Keep the idea and</text>
+<text x="666" y="92" text-anchor="middle" font-size="11.5" font-weight="400" fill="#172334">why it matters</text>
+</g>
+<g id="E">
+<rect x="586" y="212" width="160" height="100" rx="9" fill="white" stroke="#afbbc9"/>
+<text x="666" y="242" text-anchor="middle" font-size="11.5" font-weight="700" fill="#172334">Person</text>
+<text x="666" y="259" text-anchor="middle" font-size="11.5" font-weight="400" fill="#172334">Approve the brief</text>
+</g>
+<g id="F">
+<rect x="772" y="212" width="160" height="100" rx="9" fill="white" stroke="#afbbc9"/>
+<text x="852" y="242" text-anchor="middle" font-size="11.5" font-weight="700" fill="#172334">Assistant</text>
+<text x="852" y="259" text-anchor="middle" font-size="11.5" font-weight="400" fill="#172334">Coordinate the handoff</text>
+<text x="852" y="276" text-anchor="middle" font-size="11.5" font-weight="400" fill="#172334">to a local agent</text>
+</g>
+<g id="G">
+<rect x="958" y="212" width="160" height="100" rx="9" fill="white" stroke="#afbbc9"/>
+<text x="1038" y="242" text-anchor="middle" font-size="11.5" font-weight="700" fill="#172334">Local agent</text>
+<text x="1038" y="259" text-anchor="middle" font-size="11.5" font-weight="400" fill="#172334">Use context and skills</text>
+<text x="1038" y="276" text-anchor="middle" font-size="11.5" font-weight="400" fill="#172334">Draft the project note</text>
+<text x="1038" y="293" text-anchor="middle" font-size="11.5" font-weight="400" fill="#172334">Scope the milestone</text>
+</g>
+<g id="H">
+<rect x="1144" y="212" width="160" height="100" rx="9" fill="white" stroke="#afbbc9"/>
+<text x="1224" y="242" text-anchor="middle" font-size="11.5" font-weight="700" fill="#172334">Omvra</text>
+<text x="1224" y="259" text-anchor="middle" font-size="11.5" font-weight="400" fill="#172334">Keep the milestone</text>
+<text x="1224" y="276" text-anchor="middle" font-size="11.5" font-weight="400" fill="#172334">and its task order</text>
+<text x="1224" y="293" text-anchor="middle" font-size="11.5" font-weight="400" fill="#172334">and dependencies</text>
+</g>
+<g id="I">
+<rect x="1346" y="212" width="162" height="100" rx="9" fill="#eaf1fa" stroke="#8299b6"/>
+<text x="1427" y="233" text-anchor="middle" font-size="11.5" font-weight="700" fill="#172334">Person</text>
+<text x="1427" y="249" text-anchor="middle" font-size="11.5" font-weight="400" fill="#172334">Open the milestone</text>
+<text x="1427" y="265" text-anchor="middle" font-size="11.5" font-weight="400" fill="#172334">See what to do next</text>
+<text x="1427" y="281" text-anchor="middle" font-size="11.5" font-weight="400" fill="#172334">Hand a task to an agent</text>
+<text x="1427" y="297" text-anchor="middle" font-size="11.5" font-weight="400" fill="#172334">with checklist and context</text>
+</g>
+<path id="A-B" d="M182 170H208" fill="none" stroke="#546275" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path id="B-C" d="M368 170H394" fill="none" stroke="#546275" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path id="C-D" d="M554 170H570V78H586" fill="none" stroke="#546275" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="486" y="81" font-size="11" fill="#344358">Save for later</text>
+<path id="C-E" d="M554 170H570V262H586" fill="none" stroke="#546275" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="479" y="240" font-size="11" fill="#344358">Shape into work</text>
+<path id="D-B" d="M586 48H288V120" fill="none" stroke="#546275" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="372" y="38" font-size="11" fill="#344358">Revisit discussion</text>
+<path id="E-F" d="M746 262H772" fill="none" stroke="#546275" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path id="F-G" d="M932 262H958" fill="none" stroke="#546275" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path id="G-H" d="M1118 262H1144" fill="none" stroke="#546275" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path id="H-I" d="M1304 262H1346" fill="none" stroke="#546275" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="1325" y="253" text-anchor="middle" font-size="10" fill="#344358">Later</text>
+<text x="22" y="331" font-size="12" fill="#344358">Saving an idea creates no tasks. The plan stays in Omvra until someone explicitly starts work.</text>
+</g></g></svg>

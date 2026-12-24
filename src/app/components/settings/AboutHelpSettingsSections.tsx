@@ -1,3 +1,5 @@
+import { Textarea } from '../ui/textarea';
+import { Button } from '../ui/button';
 import {
   Check,
   ChevronRight,
@@ -103,21 +105,20 @@ export function HelpSettingsSection({ onReplayOnboarding }: { onReplayOnboarding
       <div className="min-w-0 space-y-8">
         <section className="space-y-3" aria-labelledby="help-onboarding-title">
           <div className="space-y-1">
-            <h4 id="help-onboarding-title" className="text-sm font-semibold leading-5 text-[#71717a]">
+            <h4 id="help-onboarding-title" className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">
               Onboarding
             </h4>
-            <p className="break-words text-xs leading-4 text-[#6a7282] [overflow-wrap:anywhere]">
+            <p className="break-words text-xs leading-4 text-[var(--omvra-color-text-secondary)] [overflow-wrap:anywhere]">
               Restart the first-run guide and revisit the basics.
             </p>
           </div>
-          <button
+          <Button variant="tertiary"
             type="button"
-            className="inline-flex h-8 items-center gap-2 rounded-xl border border-black/10 bg-white px-3 text-sm font-medium text-[#71717a] outline-none hover:bg-[#fafafa] focus-visible:ring-2 focus-visible:ring-[#76879d]"
             onClick={onReplayOnboarding}
           >
             <RotateCcw className="size-4" />
             Restart Onboarding
-          </button>
+          </Button>
         </section>
 
         <ResourceList title="Tutorials">
@@ -202,7 +203,7 @@ export function AboutSettingsSection({
         </div>
 
         <section className="space-y-3" aria-labelledby="about-version-title">
-          <h4 id="about-version-title" className="text-sm font-semibold leading-5 text-[#71717a]">
+          <h4 id="about-version-title" className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">
             Version
           </h4>
           <div className="rounded-xl bg-[#fafafa] px-4 py-3">
@@ -216,10 +217,10 @@ export function AboutSettingsSection({
         <section className="space-y-3" aria-labelledby="about-update-title">
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0 space-y-1">
-              <h4 id="about-update-title" className="text-sm font-semibold leading-5 text-[#71717a]">
+              <h4 id="about-update-title" className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">
                 Update
               </h4>
-              <p className="break-words text-xs leading-4 text-[#6a7282] [overflow-wrap:anywhere]">
+              <p className="break-words text-xs leading-4 text-[var(--omvra-color-text-secondary)] [overflow-wrap:anywhere]">
                 Check if there is a new version available to download.
               </p>
             </div>
@@ -230,28 +231,26 @@ export function AboutSettingsSection({
           </div>
           <div className="space-y-3 rounded-xl bg-[#fafafa] px-4 py-3">
             <div className="flex flex-wrap gap-2">
-              <button
+              <Button variant={updateChannel === 'stable' ? 'secondary' : 'ghost'} aria-pressed={updateChannel === 'stable'}
                 type="button"
                 onClick={() => handleUpdateChannelSelect('stable')}
-                className={getChannelButtonClass(updateChannel === 'stable')}
               >
                 Stable releases
-              </button>
-              <button
+              </Button>
+              <Button variant={updateChannel === 'rc' ? 'secondary' : 'ghost'} aria-pressed={updateChannel === 'rc'}
                 type="button"
                 onClick={() => handleUpdateChannelSelect('rc')}
-                className={getChannelButtonClass(updateChannel === 'rc')}
               >
                 Release candidates
-              </button>
+              </Button>
             </div>
 
-            <div className="space-y-1 text-xs leading-4 text-[#6a7282]">
+            <div className="space-y-1 text-xs leading-4 text-[var(--omvra-color-text-secondary)]">
               <p>
                 {getUpdateSummary(updateState)}
               </p>
               {updateState.update ? (
-                <p className="text-[#71717a]">
+                <p className="text-[var(--omvra-color-text-secondary)]">
                   Version {updateState.update.version}
                   {updateState.update.releaseDate ? ` • ${formatUpdateDate(updateState.update.releaseDate)}` : ''}
                 </p>
@@ -268,7 +267,7 @@ export function AboutSettingsSection({
             </div>
 
             {parsedReleaseNotes.items.length > 0 ? (
-              <div className="space-y-2 text-xs leading-4 text-[#71717a]">
+              <div className="space-y-2 text-xs leading-4 text-[var(--omvra-color-text-secondary)]">
                 {parsedReleaseNotes.summary && !parsedReleaseNotes.items.includes(parsedReleaseNotes.summary) ? (
                   <p>{parsedReleaseNotes.summary}</p>
                 ) : null}
@@ -280,70 +279,65 @@ export function AboutSettingsSection({
                 {parsedReleaseNotes.hasMore ? <p>...and more in the full release notes.</p> : null}
               </div>
             ) : parsedReleaseNotes.summary ? (
-              <p className="text-xs leading-4 text-[#71717a]">{parsedReleaseNotes.summary}</p>
+              <p className="text-xs leading-4 text-[var(--omvra-color-text-secondary)]">{parsedReleaseNotes.summary}</p>
             ) : null}
 
             <div className="flex flex-wrap gap-2">
-              <button
+              <Button variant="tertiary"
                 type="button"
                 disabled={isCheckingForUpdates}
                 onClick={() => {
                   void handleCheckForUpdates();
                 }}
-                className="inline-flex h-8 items-center gap-2 rounded-xl border border-black/10 bg-white px-3 text-sm font-medium text-[#67676f] outline-none hover:bg-[#71717a]/5 focus-visible:ring-2 focus-visible:ring-gray-300 disabled:cursor-wait disabled:opacity-80"
               >
                 <RotateCcw className={isCheckingForUpdates ? 'size-4 shrink-0 animate-spin' : 'size-4 shrink-0'} />
                 Check now
-              </button>
+              </Button>
 
               {showBackupAction ? (
-                <button
+                <Button variant="tertiary"
                   type="button"
                   onClick={() => {
                     void handleExportBackup();
                   }}
-                  className="inline-flex h-8 items-center gap-2 rounded-xl border border-black/10 bg-white px-3 text-sm font-medium text-[#67676f] outline-none hover:bg-[#71717a]/5 focus-visible:ring-2 focus-visible:ring-gray-300"
                 >
                   <Download className="size-4 shrink-0" />
                   Export backup
-                </button>
+                </Button>
               ) : null}
 
               {showDownloadAction ? (
-                <button
+                <Button variant="primary"
                   type="button"
                   onClick={() => {
                     void handleDownloadUpdate();
                   }}
-                  className="inline-flex h-8 items-center gap-2 rounded-xl border border-[#111827]/10 bg-[#111827] px-3 text-sm font-medium text-white outline-none hover:bg-[#1f2937] focus-visible:ring-2 focus-visible:ring-gray-300"
                 >
                   Download
-                </button>
+                </Button>
               ) : null}
 
               {showInstallAction ? (
-                <button
+                <Button variant="primary"
                   type="button"
                   disabled={installBlocked}
                   onClick={() => {
                     void handleInstallUpdate();
                   }}
-                  className="inline-flex h-8 items-center gap-2 rounded-xl border border-[#111827]/10 bg-[#111827] px-3 text-sm font-medium text-white outline-none hover:bg-[#1f2937] focus-visible:ring-2 focus-visible:ring-gray-300 disabled:cursor-not-allowed disabled:bg-[#d4d4d8] disabled:text-[#71717a]"
                 >
                   Restart and install
-                </button>
+                </Button>
               ) : null}
 
               {(showDownloadAction || showInstallAction || updateState.status === 'error') ? (
-                <button
+                <Button variant="tertiary"
                   type="button"
                   onClick={() => {
                     void handleDismissUpdate();
                   }}
-                  className="inline-flex h-8 items-center gap-2 rounded-xl border border-black/10 bg-white px-3 text-sm font-medium text-[#67676f] outline-none hover:bg-[#71717a]/5 focus-visible:ring-2 focus-visible:ring-gray-300"
                 >
                   Later
-                </button>
+                </Button>
               ) : null}
             </div>
           </div>
@@ -351,10 +345,10 @@ export function AboutSettingsSection({
 
         <section className="space-y-3" aria-labelledby="about-feedback-title">
           <div className="space-y-1">
-            <h4 id="about-feedback-title" className="text-sm font-semibold leading-5 text-[#71717a]">
+            <h4 id="about-feedback-title" className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">
               Suggestions & feedback
             </h4>
-            <p className="break-words text-xs leading-4 text-[#6a7282] [overflow-wrap:anywhere]">
+            <p className="break-words text-xs leading-4 text-[var(--omvra-color-text-secondary)] [overflow-wrap:anywhere]">
               Share ideas, questions, and issues with the person building Omvra.
             </p>
           </div>
@@ -367,8 +361,8 @@ export function AboutSettingsSection({
                 className="size-10 shrink-0 rounded-full object-cover"
               />
               <div className="min-w-0">
-                <div className="truncate text-sm font-semibold leading-5 text-[#71717a]">Sorin Jurcut</div>
-                <div className="truncate text-xs leading-4 text-[#8a8a92]">Product Designer</div>
+                <div className="truncate text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">Sorin Jurcut</div>
+                <div className="truncate text-xs leading-4 text-[var(--omvra-color-text-muted)]">Product Designer</div>
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-2">
@@ -384,20 +378,19 @@ export function AboutSettingsSection({
 
         <section className="space-y-3" aria-labelledby="about-licenses-title">
           <div className="space-y-1">
-            <h4 id="about-licenses-title" className="text-sm font-semibold leading-5 text-[#71717a]">
+            <h4 id="about-licenses-title" className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">
               Licenses
             </h4>
-            <p className="break-words text-xs leading-4 text-[#6a7282] [overflow-wrap:anywhere]">
+            <p className="break-words text-xs leading-4 text-[var(--omvra-color-text-secondary)] [overflow-wrap:anywhere]">
               Omvra is built with React, Electron, Vite, Tailwind CSS, Radix UI, and Lucide.
             </p>
           </div>
-          <textarea
+          <Textarea className="min-h-32"
             disabled
             aria-label="Open-source licenses"
             value={LICENSE_TEXT}
             readOnly
             rows={6}
-            className="min-h-32 w-full resize-none rounded-xl border border-black/10 bg-[#fafafa] px-4 py-3 text-sm leading-5 text-[#71717a] opacity-100 outline-none disabled:cursor-default disabled:opacity-100"
           />
         </section>
       </div>
@@ -405,16 +398,10 @@ export function AboutSettingsSection({
   );
 }
 
-function getChannelButtonClass(selected: boolean) {
-  return selected
-    ? 'inline-flex h-8 items-center rounded-xl border border-[#111827]/10 bg-[#111827] px-3 text-sm font-medium text-white outline-none focus-visible:ring-2 focus-visible:ring-gray-300'
-    : 'inline-flex h-8 items-center rounded-xl border border-black/10 bg-white px-3 text-sm font-medium text-[#67676f] outline-none hover:bg-[#71717a]/5 focus-visible:ring-2 focus-visible:ring-gray-300';
-}
-
 function getUpdateBadge(updateState: AppUpdateState) {
   if (!updateState.packaged) {
     return {
-      className: 'inline-flex h-7 shrink-0 items-center rounded-full border border-black/10 bg-[#f4f4f5] px-3 text-xs font-semibold text-[#71717a]',
+      className: 'omvra-pill omvra-tone-neutral',
       label: 'Packaged builds only',
       showCheck: false,
     };
@@ -422,7 +409,7 @@ function getUpdateBadge(updateState: AppUpdateState) {
 
   if (!updateState.supported) {
     return {
-      className: 'inline-flex h-7 shrink-0 items-center rounded-full border border-black/10 bg-[#f4f4f5] px-3 text-xs font-semibold text-[#71717a]',
+      className: 'omvra-pill omvra-tone-neutral',
       label: updateState.unsupportedReason === 'updater-unavailable'
         ? 'Updater failed to load'
         : 'Updater unavailable',
@@ -432,7 +419,7 @@ function getUpdateBadge(updateState: AppUpdateState) {
 
   if (updateState.status === 'downloaded') {
     return {
-      className: 'inline-flex h-7 shrink-0 items-center rounded-full border border-[#2563eb]/15 bg-[#2563eb]/10 px-3 text-xs font-semibold text-[#1d4ed8]',
+      className: 'omvra-pill omvra-tone-info',
       label: 'Ready to install',
       showCheck: false,
     };
@@ -440,7 +427,7 @@ function getUpdateBadge(updateState: AppUpdateState) {
 
   if (updateState.status === 'available' || updateState.status === 'downloading') {
     return {
-      className: 'inline-flex h-7 shrink-0 items-center rounded-full border border-[#f59e0b]/15 bg-[#f59e0b]/10 px-3 text-xs font-semibold text-[#b45309]',
+      className: 'omvra-pill omvra-tone-warning',
       label: updateState.status === 'downloading' && updateState.progressPercent !== null
         ? `Downloading ${updateState.progressPercent}%`
         : 'Update available',
@@ -450,7 +437,7 @@ function getUpdateBadge(updateState: AppUpdateState) {
 
   if (updateState.status === 'error') {
     return {
-      className: 'inline-flex h-7 shrink-0 items-center rounded-full border border-[#c40000]/15 bg-[#c40000]/10 px-3 text-xs font-semibold text-[#c40000]',
+      className: 'omvra-pill omvra-tone-danger',
       label: 'Update issue',
       showCheck: false,
     };
@@ -458,14 +445,14 @@ function getUpdateBadge(updateState: AppUpdateState) {
 
   if (updateState.status === 'checking') {
     return {
-      className: 'inline-flex h-7 shrink-0 items-center rounded-full border border-black/10 bg-[#f4f4f5] px-3 text-xs font-semibold text-[#71717a]',
+      className: 'omvra-pill omvra-tone-neutral',
       label: 'Checking…',
       showCheck: false,
     };
   }
 
   return {
-    className: 'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-[#15c349]/15 bg-[#15c349]/10 px-3 text-xs font-semibold text-[#138a39]',
+    className: 'omvra-pill omvra-tone-positive',
     label: updateState.status === 'not-available' ? 'Up to date' : 'Not checked',
     showCheck: updateState.status === 'not-available',
   };
@@ -526,8 +513,8 @@ function formatUpdateDate(value: string) {
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="grid min-h-8 grid-cols-[minmax(0,1fr)_auto] items-center gap-4 border-b border-black/[0.04] last:border-b-0">
-      <span className="min-w-0 truncate text-xs leading-4 text-[#8a8a92]">{label}</span>
-      <span className="max-w-[260px] truncate text-right text-xs font-semibold leading-4 text-[#71717a]">{value}</span>
+      <span className="min-w-0 truncate text-xs leading-4 text-[var(--omvra-color-text-muted)]">{label}</span>
+      <span className="max-w-[260px] truncate text-right text-xs font-semibold leading-4 text-[var(--omvra-color-text-secondary)]">{value}</span>
     </div>
   );
 }
@@ -570,7 +557,7 @@ async function loadMcpVersion(): Promise<string> {
 function ResourceList({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="space-y-3" aria-labelledby={`${title.toLowerCase()}-title`}>
-      <h4 id={`${title.toLowerCase()}-title`} className="text-sm font-semibold leading-5 text-[#71717a]">
+      <h4 id={`${title.toLowerCase()}-title`} className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">
         {title}
       </h4>
       <div className="overflow-hidden rounded-xl bg-[#fafafa]">
@@ -581,7 +568,7 @@ function ResourceList({ title, children }: { title: string; children: ReactNode 
 }
 
 function HelpEmptyState({ label }: { label: string }) {
-  return <p className="px-4 py-6 text-center text-xs leading-5 text-[#8a8a92]">{label}</p>;
+  return <p className="px-4 py-6 text-center text-xs leading-5 text-[var(--omvra-color-text-muted)]">{label}</p>;
 }
 
 function ResourceRow({
@@ -595,11 +582,11 @@ function ResourceRow({
     <button
       type="button"
       onClick={() => openExternal(resource.url)}
-      className="flex min-h-12 w-full items-center gap-3 border-b border-black/[0.04] px-4 py-3 text-left outline-none last:border-b-0 hover:bg-[#f4f4f5] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-300"
+      className="flex min-h-12 w-full items-center gap-3 border-b border-black/[0.04] px-4 py-3 text-left outline-none last:border-b-0 hover:bg-[#f4f4f5] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--omvra-color-focus)]"
     >
       {icon && <span className="flex size-5 shrink-0 items-center justify-center text-[#797981]">{icon}</span>}
-      <span className="min-w-0 flex-1 truncate text-sm font-medium leading-5 text-[#71717a]">{resource.title}</span>
-      <ExternalLink className="size-3.5 shrink-0 text-[#8a8a92]" />
+      <span className="min-w-0 flex-1 truncate text-sm font-medium leading-5 text-[var(--omvra-color-text-secondary)]">{resource.title}</span>
+      <ExternalLink className="size-3.5 shrink-0 text-[var(--omvra-color-text-muted)]" />
     </button>
   );
 }
@@ -607,11 +594,11 @@ function ResourceRow({
 function FaqRow({ faq }: { faq: HelpFaq }) {
   return (
     <details className="group border-b border-black/[0.04] last:border-b-0">
-      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 px-4 py-3 text-left outline-none hover:bg-[#f4f4f5] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-300 [&::-webkit-details-marker]:hidden">
-        <span className="min-w-0 flex-1 text-sm font-medium leading-5 text-[#71717a]">{faq.question}</span>
-        <ChevronRight className="size-4 shrink-0 text-[#8a8a92] transition-transform group-open:rotate-90" />
+      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 px-4 py-3 text-left outline-none hover:bg-[#f4f4f5] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--omvra-color-focus)] [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0 flex-1 text-sm font-medium leading-5 text-[var(--omvra-color-text-secondary)]">{faq.question}</span>
+        <ChevronRight className="size-4 shrink-0 text-[var(--omvra-color-text-muted)] transition-transform group-open:rotate-90" />
       </summary>
-      <p className="whitespace-pre-line px-4 pb-4 pr-10 text-xs leading-5 text-[#6a7282] [overflow-wrap:anywhere]">{faq.answer}</p>
+      <p className="whitespace-pre-line px-4 pb-4 pr-10 text-xs leading-5 text-[var(--omvra-color-text-secondary)] [overflow-wrap:anywhere]">{faq.answer}</p>
     </details>
   );
 }
@@ -629,14 +616,13 @@ function openExternal(url: string) {
 
 function IconAction({ label, url, children }: { label: string; url: string; children: ReactNode }) {
   return (
-    <button
+    <Button variant="tertiary" size="icon"
       type="button"
       aria-label={label}
       onClick={() => openExternal(url)}
-      className="inline-flex size-8 items-center justify-center rounded-full border border-black/10 bg-white text-[#71717a] outline-none hover:bg-[#71717a]/5 focus-visible:ring-2 focus-visible:ring-gray-300"
     >
       {children}
-    </button>
+    </Button>
   );
 }
 

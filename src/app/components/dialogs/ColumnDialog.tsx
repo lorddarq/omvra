@@ -19,8 +19,6 @@ interface ColumnDialogProps {
 }
 
 const FALLBACK_COLUMN_COLOR = '#9CA3AF';
-const columnSelectClassName = 'h-9 w-full rounded-xl border-[#e5e7eb] bg-white px-3 text-sm font-medium text-[#71717a] shadow-[0_1px_2px_rgba(0,0,0,0.04)] focus-visible:ring-gray-200';
-
 function normalizeHexColor(value: string): string | null {
   const trimmed = value.trim();
   if (!trimmed) return null;
@@ -97,25 +95,24 @@ export function ColumnDialog({
         showClose={false}
         aria-describedby={undefined}
         overlayClassName="omvra-settings-overlay"
-        className="max-h-[calc(100vh-2rem)] w-[min(520px,calc(100vw-2rem))] gap-0 overflow-y-auto rounded-[28px] border border-black/5 bg-white p-0 shadow-[0_24px_70px_rgba(15,23,42,0.24)] sm:max-w-none"
+        className="max-h-[calc(100vh-2rem)] w-[min(520px,calc(100vw-2rem))] gap-0 overflow-y-auto p-0 sm:max-w-none"
       >
         <div className="flex items-start justify-between px-8 pb-0 pt-8">
-          <DialogTitle className="text-[15px] font-medium tracking-[-0.02em] text-[#67676f]">
+          <DialogTitle className="text-[15px] font-medium tracking-[-0.02em] text-[var(--omvra-color-text-secondary)]">
             {column ? 'Edit Column' : 'Create Column'}
           </DialogTitle>
-          <button
+          <Button variant="ghost" size="icon"
             type="button"
             onClick={onClose}
-            className="inline-flex size-8 items-center justify-center rounded-full text-[#2f2f35] transition-colors hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/10"
             aria-label="Close dialog"
           >
             <X className="size-5 stroke-[1.75]" />
-          </button>
+          </Button>
         </div>
 
         <div className="space-y-5 px-8 pb-8 pt-7">
           <div className="space-y-2">
-            <Label htmlFor="title" className="text-[15px] font-medium text-[#67676f]">
+            <Label htmlFor="title">
               Column name
             </Label>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_128px]">
@@ -125,9 +122,8 @@ export function ColumnDialog({
                 onChange={(event) => setTitle(event.target.value)}
                 placeholder={column ? '' : 'Column name'}
                 autoFocus
-                className="h-9 rounded-[13px] border-[#d9d9df] bg-white px-3 text-[15px] font-normal text-[#3d3d45] shadow-none placeholder:text-[#b7b7c0] focus-visible:border-[#d0d0d7] focus-visible:ring-2 focus-visible:ring-black/5"
               />
-              <div className="relative flex h-9 items-center rounded-[13px] border border-[#d9d9df] bg-white pl-3 pr-3 focus-within:border-[#d0d0d7] focus-within:ring-2 focus-within:ring-black/5">
+              <div className="omvra-field relative flex items-center focus-within:shadow-[var(--omvra-focus-ring)]">
                 <input
                   id="color"
                   type="color"
@@ -145,32 +141,32 @@ export function ColumnDialog({
                   value={color}
                   onChange={(event) => setColor(event.target.value)}
                   placeholder={FALLBACK_COLUMN_COLOR}
-                  className="h-full border-0 bg-transparent px-0 py-0 font-mono text-[15px] text-[#3d3d45] shadow-none focus-visible:ring-0"
+                  className="h-full bg-transparent px-0 font-mono shadow-none focus-visible:shadow-none"
                 />
               </div>
             </div>
-            <p className="max-w-[365px] text-[13px] leading-4 text-[#71717a]">
+            <p className="max-w-[365px] text-[13px] leading-4 text-[var(--omvra-color-text-secondary)]">
               Assign a default color for the column to help you identify tasks associated faster.
             </p>
           </div>
 
           <div className="space-y-4 border-t border-black/5 pt-5">
             <div>
-              <h3 className="text-[15px] font-medium text-[#67676f]">Workflow semantics</h3>
-              <p className="mt-1 text-[13px] leading-4 text-[#71717a]">Roadmap and workload views derive their state from this column.</p>
+              <h3 className="text-[15px] font-medium text-[var(--omvra-color-text-secondary)]">Workflow semantics</h3>
+              <p className="mt-1 text-[13px] leading-4 text-[var(--omvra-color-text-secondary)]">Roadmap and workload views derive their state from this column.</p>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="column-load">Workload classification</Label>
                 <Select value={loadClassification} onValueChange={value => setLoadClassification(value as LoadClassification)}>
-                  <SelectTrigger id="column-load" className={columnSelectClassName}><SelectValue /></SelectTrigger>
+                  <SelectTrigger id="column-load"><SelectValue /></SelectTrigger>
                   <SelectContent>{LOAD_CLASSIFICATIONS.map(option => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="column-roadmap">Roadmap stage</Label>
                 <Select value={roadmapStage} onValueChange={value => setRoadmapStage(value as RoadmapStage)}>
-                  <SelectTrigger id="column-roadmap" className={columnSelectClassName}><SelectValue /></SelectTrigger>
+                  <SelectTrigger id="column-roadmap"><SelectValue /></SelectTrigger>
                   <SelectContent>{ROADMAP_STAGES.map(option => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
@@ -179,19 +175,19 @@ export function ColumnDialog({
 
           <div className="space-y-2">
             <div className="flex items-baseline justify-between gap-3">
-              <Label htmlFor="column-description" className="text-[15px] font-medium text-[#67676f]">
+              <Label htmlFor="column-description">
                 Description
               </Label>
-              <span className="text-xs text-[#8a8a92]">Supports Markdown</span>
+              <span className="text-xs text-[var(--omvra-color-text-muted)]">Supports Markdown</span>
             </div>
             <Textarea
               id="column-description"
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               placeholder="Describe this board in markdown..."
-              className="min-h-[96px] rounded-[16px] border-[#d9d9df] bg-white px-3 py-2 text-[14px] text-[#3d3d45] shadow-none placeholder:text-[#b7b7c0] focus-visible:border-[#d0d0d7] focus-visible:ring-2 focus-visible:ring-black/5"
+              className="min-h-[96px]"
             />
-            <p className="max-w-[365px] text-[13px] leading-4 text-[#71717a]">
+            <p className="max-w-[365px] text-[13px] leading-4 text-[var(--omvra-color-text-secondary)]">
               Give agents and collaborators a short note about the purpose of this board.
             </p>
           </div>
@@ -201,9 +197,8 @@ export function ColumnDialog({
               {column && onDelete && (
                 <Button
                   type="button"
-                  variant="destructive"
+                  variant="destructive-subtle"
                   onClick={handleDelete}
-                  className="h-8 rounded-[13px] border-[#f0c8c8] bg-[#fbeaea] px-4 text-[15px] font-normal text-[#ff0000] shadow-none hover:bg-[#f7dddd] hover:text-[#ff0000]"
                 >
                   Delete
                 </Button>
@@ -218,7 +213,7 @@ export function ColumnDialog({
               >
                 Cancel
               </Button>
-              <Button
+              <Button variant={column ? 'confirm' : 'primary'}
                 type="button"
                 size="sm"
                 onClick={handleSave}

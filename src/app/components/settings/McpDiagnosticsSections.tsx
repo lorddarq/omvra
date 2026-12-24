@@ -37,8 +37,8 @@ export function McpActivityLogSection({
     <div className="space-y-8">
       <div className="space-y-4">
         <div className="space-y-3">
-          <div className="text-sm font-semibold leading-5 text-[#71717a]">Activity Log</div>
-          <p className="text-xs leading-4 text-[#6a7282] text-pretty">
+          <div className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">Activity Log</div>
+          <p className="text-xs leading-4 text-[var(--omvra-color-text-secondary)] text-pretty">
             Recent requests from connected agents, recorded locally. Use this when an agent action does not behave as expected.
           </p>
         </div>
@@ -77,8 +77,8 @@ export function McpActivityLogSection({
       )}
 
       <div className="space-y-3">
-        <div className="text-sm font-semibold leading-5 text-[#71717a]">Status</div>
-        <div className="rounded-xl bg-[#fafafa] px-3 py-3 text-xs leading-4 text-[#6a7282]">
+        <div className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">Status</div>
+        <div className="rounded-xl bg-[#fafafa] px-3 py-3 text-xs leading-4 text-[var(--omvra-color-text-secondary)]">
           <p>{listenerStatusLabel}</p>
           <p>{connectionStatusLabel}</p>
           <p>{tokenExpiryLabel}</p>
@@ -118,12 +118,12 @@ function McpAuditSummaryCard({ summary }: { summary: McpAuditSummary | null }) {
     <div className="space-y-3" aria-label="MCP benchmark summary">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <div className="text-sm font-semibold leading-5 text-[#71717a]">Benchmark Summary</div>
-          <p className="text-xs leading-4 text-[#6a7282]">
+          <div className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">Benchmark Summary</div>
+          <p className="text-xs leading-4 text-[var(--omvra-color-text-secondary)]">
             {summary.sampleSize} sampled redacted event{summary.sampleSize === 1 ? '' : 's'}; grouped locally.
           </p>
         </div>
-        <LoadIcon className="mt-0.5 size-4 text-[#71717a]" aria-hidden="true" />
+        <LoadIcon className="mt-0.5 size-4 text-[var(--omvra-color-text-secondary)]" aria-hidden="true" />
       </div>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -134,8 +134,8 @@ function McpAuditSummaryCard({ summary }: { summary: McpAuditSummary | null }) {
       </div>
 
       {topAgents.length > 0 && (
-        <div className="space-y-1 text-xs leading-4 text-[#6a7282]">
-          <div className="font-medium text-[#71717a]">Provenance groups</div>
+        <div className="space-y-1 text-xs leading-4 text-[var(--omvra-color-text-secondary)]">
+          <div className="font-medium text-[var(--omvra-color-text-secondary)]">Provenance groups</div>
           {topAgents.map(agent => (
             <div className="flex items-center justify-between gap-3" key={agent.key}>
               <span className="truncate">{agent.key === 'unknown' ? 'Unknown / missing metadata' : agent.key}</span>
@@ -146,7 +146,7 @@ function McpAuditSummaryCard({ summary }: { summary: McpAuditSummary | null }) {
       )}
 
       {overall.duration.sampleSize === 0 && (
-        <p className="text-xs leading-4 text-[#6a7282]">
+        <p className="text-xs leading-4 text-[var(--omvra-color-text-secondary)]">
           Timing is unavailable for this sample. Older audit entries may predate telemetry capture.
         </p>
       )}
@@ -157,7 +157,7 @@ function McpAuditSummaryCard({ summary }: { summary: McpAuditSummary | null }) {
 function SummaryMetric({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg bg-[#f7f7f8] px-2.5 py-2">
-      <div className="text-[11px] leading-4 text-[#6a7282]">{label}</div>
+      <div className="text-[11px] leading-4 text-[var(--omvra-color-text-secondary)]">{label}</div>
       <div className="text-sm font-semibold leading-5 text-[#3f3f46]">{value}</div>
     </div>
   );
@@ -171,20 +171,19 @@ function ActivityActionButton({
   onClick: () => void;
 }) {
   return (
-    <button
+    <Button variant="tertiary"
       type="button"
       onClick={onClick}
-      className="inline-flex h-8 items-center gap-2 rounded-xl border border-[#e5e7eb] bg-white px-3 text-sm font-medium leading-5 text-[#71717a] outline-none transition-[background-color,color] hover:bg-[#71717a]/5 focus-visible:ring-2 focus-visible:ring-gray-300"
     >
       {children}
-    </button>
+    </Button>
   );
 }
 
 function ActivityLogEntry({ entry }: { entry: McpAuditEntry }) {
   return (
     <div className="border-b border-[#e5e7eb] py-3 last:border-b-0 last:pb-0 first:pt-0">
-      <div className="space-y-0.5 text-xs leading-4 text-[#6a7282]">
+      <div className="space-y-0.5 text-xs leading-4 text-[var(--omvra-color-text-secondary)]">
         <p>{entry.toolName || entry.method || entry.type || 'mcp_event'}</p>
         {entry.outcome && <p>{entry.outcome}</p>}
         {(entry.agent || entry.clientName) && (
@@ -235,7 +234,7 @@ export function McpHealthDiagnosticsSection({
         />
       )}
       {result && (
-        <div className="space-y-1 text-xs text-gray-600">
+        <div className="space-y-1 text-xs text-[var(--omvra-color-text-body)]">
           <p>
             Status: {result.ok ? 'ok' : 'issues found'} | latency: {result.latencyMs ?? 0}ms
           </p>

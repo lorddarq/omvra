@@ -11,7 +11,7 @@ import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Switch } from '../ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
-import { taskEditFieldClassName, taskEditLabelClassName, taskEditSelectClassName } from '../taskFormStyles';
+import { taskEditSelectClassName } from '../taskFormStyles';
 import { CopySettingField, LABEL_CLASS, ReadOnlyCopyField } from '../settings/McpAccessSettingsSection';
 import { swimlanes } from '../../constants/swimlanes';
 import { getAttentionState } from '../../utils/attention';
@@ -46,10 +46,10 @@ function Column({ status, count, children, style, className = '' }: { status: ke
             <span className="kanban-column-count-pill">{count}</span>
           </div>
         </div>
-        <span className="kanban-column-edit-control">Edit</span>
+        <span className="omvra-button omvra-button--link">Edit</span>
       </div>
       <div className="kanban-column-task-list omvra-scene-task-list">
-        <div className="kanban-add-task-row"><span>Add Task</span></div>
+        <div className="omvra-button omvra-button--create w-full"><span>Add Task</span></div>
         {children}
       </div>
     </div>
@@ -180,10 +180,10 @@ export function MakeTaskScene({ playKey, freezeAt }: SceneProps) {
       {dialogOut < 1 && (
         <div className="omvra-scene-dialog absolute" style={{ left: 170, top: 28, width: 320, opacity: 1 - dialogOut, transform: `scale(${1 - dialogOut * 0.04})` }}>
           <div className="text-base font-semibold text-[#27272a]">New task</div>
-          <div className="mt-4 space-y-1"><Label className={taskEditLabelClassName}>Title</Label><Input readOnly value={typed(TASK.title, t, 300, 1300)} placeholder="Task title" className={taskEditFieldClassName} /></div>
+          <div className="mt-4 space-y-1"><Label>Title</Label><Input readOnly value={typed(TASK.title, t, 300, 1300)} placeholder="Task title" /></div>
           <div className="mt-3 grid grid-cols-[1.2fr_1fr] gap-2">
-            <div className="space-y-1"><Label className={taskEditLabelClassName}>Project</Label><div className={`${taskEditSelectClassName} flex items-center gap-2`}>{t >= 1500 ? <><span className="size-2 rounded-full bg-amber-500" />{TASK.project}</> : <span className="text-[#b5b5ba]">Select</span>}</div></div>
-            <div className="space-y-1"><Label className={taskEditLabelClassName}>Dates</Label><div className={`${taskEditSelectClassName} flex items-center`}>{t >= 1800 ? 'Jan 12 – 16' : <span className="text-[#b5b5ba]">Pick dates</span>}</div></div>
+            <div className="space-y-1"><Label>Project</Label><div className={`${taskEditSelectClassName} flex items-center gap-2`}>{t >= 1500 ? <><span className="size-2 rounded-full bg-amber-500" />{TASK.project}</> : <span className="text-[#b5b5ba]">Select</span>}</div></div>
+            <div className="space-y-1"><Label>Dates</Label><div className={`${taskEditSelectClassName} flex items-center`}>{t >= 1800 ? 'Jan 12 – 16' : <span className="text-[#b5b5ba]">Pick dates</span>}</div></div>
           </div>
           <div className="mt-6 flex justify-end gap-2"><Button variant="outline" size="sm">Cancel</Button><Button size="sm" className={t > 2380 && t < 2520 ? 'scale-[0.97]' : ''}>Create task</Button></div>
         </div>
@@ -279,16 +279,16 @@ export function AssignScene({ playKey, freezeAt }: SceneProps) {
         <div className="text-sm font-semibold text-[#27272a]">{TASK.title}</div>
         <div className="flex items-center justify-between gap-3"><span className="text-xs font-medium leading-5 text-[#71717a]">Status</span><span className="omvra-summary-pill">Open</span></div>
         <div className="space-y-1">
-          <Label className={taskEditLabelClassName}>Assignee</Label>
+          <Label>Assignee</Label>
           <Select value={assigned ? 'lp' : 'unassigned'}>
-            <SelectTrigger className={taskEditSelectClassName}><SelectValue placeholder="Unassigned" /></SelectTrigger>
+            <SelectTrigger><SelectValue placeholder="Unassigned" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="unassigned">Unassigned</SelectItem>
               {PEOPLE.map(person => { const Icon = person.kind === 'agentic' ? AgentIcon : UserIcon; return <SelectItem key={person.id} value={person.id}><Icon className="size-4 text-[#8a8a91]" aria-hidden="true" />{person.name}</SelectItem>; })}
             </SelectContent>
           </Select>
         </div>
-        <div className="space-y-1"><Label className={taskEditLabelClassName}>Contributors</Label><div className={`${taskEditSelectClassName} flex items-center gap-2 text-[#a1a1aa]`}><AgentIcon className="size-4 text-[#8a8a91]" />{assigned ? 'None' : 'No agentic assignee'}</div></div>
+        <div className="space-y-1"><Label>Contributors</Label><div className={`${taskEditSelectClassName} flex items-center gap-2 text-[#a1a1aa]`}><AgentIcon className="size-4 text-[#8a8a91]" />{assigned ? 'None' : 'No agentic assignee'}</div></div>
         {open && (
           <div className="omvra-scene-listbox" style={{ top: 132 }}>
             <div className="omvra-scene-option">Unassigned</div>

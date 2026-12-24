@@ -1,3 +1,4 @@
+import { NativeCheckbox } from '../ui/native-checkbox';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Download, Upload } from 'lucide-react';
@@ -38,8 +39,7 @@ interface PeopleManagementSectionsProps {
 
 type AddSection = 'people' | 'agents';
 
-const SETTINGS_POPOVER_FIELD_CLASS = 'h-8 rounded-xl border-black/10 bg-white/10 px-2 text-sm font-normal text-[#303038] caret-[#303038] placeholder:text-[#b5b5ba] focus-visible:ring-gray-300';
-const SETTINGS_POPOVER_PROMPT_CLASS = 'max-h-[min(220px,32vh)] min-h-[125px] resize-none overflow-y-auto rounded-xl border-black/10 bg-white/10 p-3 text-sm font-normal leading-5 text-[#303038] caret-[#303038] placeholder:text-[#b5b5ba] focus-visible:ring-gray-300';
+const SETTINGS_POPOVER_PROMPT_CLASS = 'max-h-[min(220px,32vh)] min-h-[125px] resize-none overflow-y-auto rounded-xl border-black/10 bg-white/10 p-3 text-sm font-normal leading-5 text-[var(--omvra-color-text-heading)] caret-[#303038] placeholder:text-[#b5b5ba] focus-visible:ring-[var(--omvra-color-focus)]';
 
 export function PeopleManagementSections({
   people,
@@ -425,23 +425,21 @@ export function PeopleManagementSections({
         )}
         secondaryAction={(
           <div className="flex flex-wrap items-center gap-2">
-            <button
+            <Button variant="tertiary"
               type="button"
               onClick={handleExportAgentConfigurations}
               disabled={exportingAgentConfigurations}
-              className="inline-flex h-8 items-center gap-2 rounded-xl border border-black/10 bg-white px-3 text-sm font-medium text-[#67676f] outline-none hover:bg-[#71717a]/5 focus-visible:ring-2 focus-visible:ring-gray-300"
             >
               <Download className="size-4 shrink-0" />
               Export Agents
-            </button>
-            <button
+            </Button>
+            <Button variant="tertiary"
               type="button"
               onClick={handleImportAgentConfigurations}
-              className="inline-flex h-8 items-center gap-2 rounded-xl border border-black/10 bg-white px-3 text-sm font-medium text-[#67676f] outline-none hover:bg-[#71717a]/5 focus-visible:ring-2 focus-visible:ring-gray-300"
             >
               <Upload className="size-4 shrink-0" />
               Import Agents
-            </button>
+            </Button>
           </div>
         )}
       >
@@ -601,12 +599,12 @@ function AddAgentPopover({
             onChange={onNameChange}
           />
           <div className="space-y-1">
-            <Label htmlFor="settings-agent-kind" className="text-xs font-medium leading-5 text-[#71717a]">
+            <Label htmlFor="settings-agent-kind">
               Type
             </Label>
             <div
               id="settings-agent-kind"
-              className="flex h-8 items-center gap-1 rounded-xl bg-white px-2 text-sm font-normal text-[#303038] shadow-[0_0_1px_1px_rgba(0,0,0,0.05),0_2px_4px_rgba(0,0,0,0.04),0_1px_2px_rgba(0,0,0,0.06)]"
+              className="omvra-surface flex h-8 items-center gap-1 px-2 text-sm font-normal text-[var(--omvra-color-text-heading)]"
             >
               <AgentIcon className="size-4 shrink-0" />
               <span className="min-w-0 flex-1 truncate">Agentic</span>
@@ -638,8 +636,8 @@ function AddAgentPopover({
             onBehaviorChange={onAgentInstructionsChange}
             onOperationalChange={onAgentOperationalInstructionsChange}
             fieldClassName={SETTINGS_POPOVER_PROMPT_CLASS}
-            labelClassName="text-xs font-medium leading-5 text-[#71717a]"
-            descriptionClassName="text-xs leading-5 text-[#71717a]"
+            labelClassName="text-xs font-medium leading-5 text-[var(--omvra-color-text-secondary)]"
+            descriptionClassName="text-xs leading-5 text-[var(--omvra-color-text-secondary)]"
           />
         </div>
         <SettingsPopoverActions
@@ -701,14 +699,13 @@ function EditPersonPopover({
     <SettingsAddPopupShell open={open} onOpenChange={onOpenChange}>
       {!hideTrigger ? (
         <SettingsAddPopupTrigger>
-          <button
+          <Button variant="link"
             type="button"
             onClick={() => onOpenChange(!open)}
-            className="h-auto rounded-sm px-0 py-0 text-xs font-semibold leading-4 text-[#1a60cb] hover:text-[#164ea4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-300"
             aria-expanded={open}
           >
             Edit
-          </button>
+          </Button>
         </SettingsAddPopupTrigger>
       ) : null}
       <SettingsAddPopupContent open={open}>
@@ -769,13 +766,12 @@ function EditPersonPopoverContent({
           onChange={onNameChange}
         />
         <div className="space-y-1">
-          <Label htmlFor={`settings-edit-person-kind-${person.id}`} className="text-xs font-medium leading-5 text-[#71717a]">
+          <Label htmlFor={`settings-edit-person-kind-${person.id}`}>
             Type
           </Label>
           <Select value={kind} onValueChange={(value) => onKindChange(value as PersonKind)}>
             <SelectTrigger
               id={`settings-edit-person-kind-${person.id}`}
-              className={SETTINGS_POPOVER_FIELD_CLASS}
             >
               <SelectValue />
             </SelectTrigger>
@@ -813,8 +809,8 @@ function EditPersonPopoverContent({
               onBehaviorChange={onAgentInstructionsChange}
               onOperationalChange={onAgentOperationalInstructionsChange}
               fieldClassName={SETTINGS_POPOVER_PROMPT_CLASS}
-              labelClassName="text-xs font-medium leading-5 text-[#71717a]"
-              descriptionClassName="text-xs leading-5 text-[#71717a]"
+              labelClassName="text-xs font-medium leading-5 text-[var(--omvra-color-text-secondary)]"
+              descriptionClassName="text-xs leading-5 text-[var(--omvra-color-text-secondary)]"
             />
           </div>
         </>
@@ -887,7 +883,7 @@ function PersonCardActions({
       <div className="flex justify-end">
         <OverflowActionMenu
           menuLabel={`${person.kind === 'agentic' ? 'Agent' : 'Person'} actions`}
-          buttonClassName="h-8 w-9 rounded-xl border-black/10 bg-white/85 text-[#71717a] shadow-none hover:bg-[#71717a]/5"
+          buttonClassName="h-8 w-9 rounded-xl border-black/10 bg-white/85 text-[var(--omvra-color-text-secondary)] shadow-none hover:bg-[#71717a]/5"
           onOpenChange={handleMenuOpenChange}
           items={[
             {
@@ -1018,7 +1014,7 @@ function SettingsPopoverField({
 }: SettingsPopoverFieldProps) {
   return (
     <div className="space-y-1">
-      <Label htmlFor={id} className="text-xs font-medium leading-5 text-[#71717a]">
+      <Label htmlFor={id}>
         {label}
       </Label>
       <Input
@@ -1027,7 +1023,6 @@ function SettingsPopoverField({
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         autoFocus={autoFocus}
-        className={SETTINGS_POPOVER_FIELD_CLASS}
       />
     </div>
   );
@@ -1048,19 +1043,17 @@ function DelegationEligibilityField({
       htmlFor={id}
       className="flex min-h-10 cursor-pointer items-start gap-3 rounded-xl border border-black/10 bg-white/60 px-3 py-2.5"
     >
-      <input
-        type="checkbox"
+      <NativeCheckbox className="mt-0.5"
         id={id}
         checked={checked}
         onChange={(event) => onCheckedChange(event.target.checked)}
         aria-describedby={descriptionId}
-        className="mt-0.5 size-4 shrink-0 accent-[#1a60cb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-300 focus-visible:ring-offset-2"
       />
       <span className="min-w-0">
-        <span className="block text-xs font-medium leading-5 text-[#303038]">
+        <span className="block text-xs font-medium leading-5 text-[var(--omvra-color-text-heading)]">
           Available for subagent delegation
         </span>
-        <span id={descriptionId} className="block text-xs leading-5 text-[#71717a]">
+        <span id={descriptionId} className="block text-xs leading-5 text-[var(--omvra-color-text-secondary)]">
           Allows this agent to appear in subagent selection. Omvra does not automatically spawn or assign work.
         </span>
       </span>
@@ -1127,10 +1120,10 @@ export function PeopleSettingsSection({ children, empty = false, action, popupOp
       <div className="space-y-6">
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <h4 className="text-sm font-semibold leading-5 text-[#71717a]">Available People</h4>
+            <h4 className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">Available People</h4>
             {action}
           </div>
-          <p className="text-xs leading-4 text-[#6a7282]">Manage humans for task assignment.</p>
+          <p className="text-xs leading-4 text-[var(--omvra-color-text-secondary)]">Manage humans for task assignment.</p>
         </div>
         {empty ? (
           <EmptyStateCard
@@ -1157,10 +1150,10 @@ export function AgentsSettingsSection({ children, empty = false, action, seconda
       <div className="space-y-6">
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <h4 className="text-sm font-semibold leading-5 text-[#71717a]">Available Agents</h4>
+            <h4 className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">Available Agents</h4>
             {action}
           </div>
-          <p className="text-xs leading-4 text-[#6a7282]">Manage agentic sub-agents for task assignment.</p>
+          <p className="text-xs leading-4 text-[var(--omvra-color-text-secondary)]">Manage agentic sub-agents for task assignment.</p>
         </div>
         {empty ? (
           <EmptyStateCard
@@ -1171,7 +1164,7 @@ export function AgentsSettingsSection({ children, empty = false, action, seconda
           />
         ) : children}
         <div className="space-y-3">
-          <p className="max-w-[42rem] rounded-xl bg-[#f7f7f8] px-3 py-2 text-xs leading-4 text-[#6a7282]">
+          <p className="max-w-[42rem] rounded-xl bg-[#f7f7f8] px-3 py-2 text-xs leading-4 text-[var(--omvra-color-text-secondary)]">
             Export all agents to one editable JSON file, then import it after making changes. Matching IDs (or names when IDs are absent) are updated in place, while new entries are added; existing task assignments stay with their agents.
           </p>
           {secondaryAction}

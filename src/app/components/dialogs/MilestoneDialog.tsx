@@ -23,12 +23,7 @@ import { ProjectBadge } from '../ProjectBadge';
 import { FolderIcon } from '../icons/FolderIcon';
 import { TaskCheckboxControl } from '../TaskCheckboxControl';
 import { Textarea } from '../ui/textarea';
-import {
-  taskEditFieldClassName,
-  taskEditIconFieldClassName,
-  taskEditIconSelectClassName,
-  taskEditLabelClassName,
-} from '../taskFormStyles';
+import { taskEditIconSelectClassName } from '../taskFormStyles';
 
 const milestoneDialogProjectListClassName = 'max-h-36 rounded-[18px] border border-black/[0.06] bg-white p-0 shadow-[0_0_1px_rgba(0,0,0,0.06),0_1px_2px_rgba(0,0,0,0.06),0_2px_4px_rgba(0,0,0,0.04)]';
 
@@ -243,7 +238,7 @@ export function MilestoneDialog({
       <DialogSurface
         showClose={false}
         overlayClassName="omvra-settings-overlay"
-        className="h-[min(920px,calc(100vh-2rem))] w-[min(837px,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] gap-0 overflow-hidden rounded-[28px] border border-black/5 bg-white p-0 shadow-[0_14px_28px_rgba(0,0,0,0.10),0_-6px_12px_rgba(0,0,0,0.10),0_2px_8px_rgba(0,0,0,0.10)] sm:max-w-none"
+        className="h-[min(920px,calc(100vh-2rem))] w-[min(837px,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] gap-0 overflow-hidden p-0 sm:max-w-none"
       >
         <form onSubmit={handleSubmit} className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
           <div className="sr-only">
@@ -254,7 +249,7 @@ export function MilestoneDialog({
           </div>
           <div className="flex items-start border-b border-black/6 px-8 py-5">
             <div className="min-w-0">
-              <h2 className="break-words text-[18px] font-normal tracking-[-0.02em] text-[#71717a] [overflow-wrap:anywhere]">
+              <h2 className="break-words text-[18px] font-normal tracking-[-0.02em] text-[var(--omvra-color-text-secondary)] [overflow-wrap:anywhere]">
                 {milestone ? 'Edit Milestone' : 'Create Milestone'}
               </h2>
             </div>
@@ -262,28 +257,27 @@ export function MilestoneDialog({
 
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-white px-8 py-8">
             <section className="space-y-6">
-              <h3 className="text-[14px] font-semibold text-[#71717a]">Basic Information</h3>
+              <h3 className="text-[14px] font-semibold text-[var(--omvra-color-text-secondary)]">Basic Information</h3>
 
               <div className="grid grid-cols-1 gap-x-5 gap-y-5 md:grid-cols-[88px_minmax(0,1.1fr)_minmax(0,0.85fr)_minmax(0,0.85fr)]">
                 <div className="space-y-1 md:w-[88px]">
-                  <Label htmlFor="milestone-color" className={taskEditLabelClassName}>Color</Label>
+                  <Label htmlFor="milestone-color">Color</Label>
                   <Input
                     id="milestone-color"
                     type="color"
                     value={color}
                     onChange={(event) => setColor(event.target.value)}
-                    className="h-8 w-full rounded-[14px] border border-black/10 bg-white p-1 shadow-[0_0_1px_rgba(0,0,0,0.06),0_1px_2px_rgba(0,0,0,0.06),0_2px_4px_rgba(0,0,0,0.04)] md:min-w-[88px]"
+                    className="md:min-w-[88px]"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <Label htmlFor="milestone-title" className={taskEditLabelClassName}>Milestone Name</Label>
+                  <Label htmlFor="milestone-title">Milestone Name</Label>
                   <Input
                     id="milestone-title"
                     value={title}
                     onChange={(event) => setTitle(event.target.value)}
                     placeholder="Name"
-                    className={taskEditFieldClassName}
                     required
                   />
                 </div>
@@ -304,7 +298,7 @@ export function MilestoneDialog({
               </div>
 
               <div className="max-w-[300px] space-y-1">
-                <Label htmlFor="project-search" className={taskEditLabelClassName}>Search Project:</Label>
+                <Label htmlFor="project-search">Search Project:</Label>
                 <div className="relative">
                   <MagnifierIcon className="pointer-events-none absolute left-2 top-1/2 z-10 size-[18px] -translate-y-1/2" />
                   <Input
@@ -313,7 +307,7 @@ export function MilestoneDialog({
                     value={projectSearchQuery}
                     onChange={(event) => setProjectSearchQuery(event.target.value)}
                     placeholder="Search projects..."
-                    className={taskEditIconFieldClassName}
+                    className="pl-8"
                   />
                 </div>
               </div>
@@ -336,7 +330,7 @@ export function MilestoneDialog({
                           ariaLabel={`Select ${project.name}`}
                           onCheckedChange={() => toggleProject(project.id)}
                         />
-                        <FolderIcon className="size-4 shrink-0 text-[#71717a]" />
+                        <FolderIcon className="size-4 shrink-0 text-[var(--omvra-color-text-secondary)]" />
                         <span className="min-w-0 flex-1 truncate text-sm font-medium text-[#3f3f46]">
                           {project.name}
                         </span>
@@ -346,14 +340,14 @@ export function MilestoneDialog({
                 ) : (
                   <EmptyStateCard
                     compact
-                    icon={<FolderIcon className="size-4 text-[#71717a]" />}
+                    icon={<FolderIcon className="size-4 text-[var(--omvra-color-text-secondary)]" />}
                     title={`No projects match "${projectSearchQuery}"`}
                     description="Try a different project name or clear the search to see all available projects."
                   />
                 )}
               </FeatheredScrollList>
 
-              <div className="flex min-h-6 flex-wrap items-center gap-1.5 text-sm font-medium text-[#71717a]">
+              <div className="flex min-h-6 flex-wrap items-center gap-1.5 text-sm font-medium text-[var(--omvra-color-text-secondary)]">
                 <span>Projects:</span>
                 {selectedProjectChips.length > 0 ? (
                   <>
@@ -361,7 +355,7 @@ export function MilestoneDialog({
                       <Badge
                         key={project.id}
                         variant="outline"
-                        className="max-w-[180px] rounded-full border-black/10 bg-[#71717a]/10 px-2 py-0.5 text-[11px] font-semibold text-[#71717a]"
+                        className="max-w-[180px]"
                         title={project.name}
                       >
                         <span className="truncate">{project.name}</span>
@@ -370,21 +364,20 @@ export function MilestoneDialog({
                     {remainingSelectedProjectCount > 0 ? (
                       <Badge
                         variant="outline"
-                        className="rounded-full border-black/10 bg-[#71717a]/10 px-2 py-0.5 text-[11px] font-semibold text-[#71717a]"
                       >
                         {remainingSelectedProjectCount} More
                       </Badge>
                     ) : null}
                   </>
                 ) : (
-                  <span className="text-[#a1a1aa]">None</span>
+                  <span className="text-[var(--omvra-color-text-muted)]">None</span>
                 )}
               </div>
 
               <div className="space-y-2">
                 <div className="flex items-baseline justify-between gap-3">
-                  <Label htmlFor="milestone-notes" className="text-[14px] font-semibold text-[#71717a]">Goals:</Label>
-                  <span className="text-xs text-[#8a8a92]">Supports Markdown</span>
+                  <Label htmlFor="milestone-notes">Goals:</Label>
+                  <span className="text-xs text-[var(--omvra-color-text-muted)]">Supports Markdown</span>
                 </div>
                 <Textarea
                   id="milestone-notes"
@@ -392,7 +385,7 @@ export function MilestoneDialog({
                   onChange={(event) => setNotes(event.target.value)}
                   placeholder="Write a description in markdown..."
                   rows={5}
-                  className="min-h-[190px] rounded-[24px] border-black/10 bg-white p-5 text-base font-medium leading-relaxed text-[#67676f] shadow-[0_0_1px_rgba(0,0,0,0.06),0_1px_2px_rgba(0,0,0,0.06),0_2px_4px_rgba(0,0,0,0.04)] placeholder:text-[#b5b5ba] focus-visible:ring-[#71717a]/15"
+                  className="min-h-[190px]"
                 />
               </div>
             </section>
@@ -417,9 +410,9 @@ export function MilestoneDialog({
             {milestone && onDelete && (
               <Button
                 type="button"
-                variant="destructive"
+                variant="destructive-subtle"
                 onClick={() => setDeleteConfirmOpen(true)}
-                className="mr-auto h-8 rounded-[12px] border border-[#f0c8c8] bg-[#fbeaea] px-4 text-[14px] font-normal text-[#ff0000] shadow-none hover:bg-[#f7dddd] hover:text-[#ff0000]"
+                className="mr-auto"
               >
                 Delete
               </Button>
@@ -432,7 +425,7 @@ export function MilestoneDialog({
             >
               Cancel
             </Button>
-            <Button
+            <Button variant={milestone ? 'confirm' : 'primary'}
               type="submit"
               size="sm"
               disabled={!title.trim() || projectIds.length === 0 || !endDate}
@@ -487,7 +480,7 @@ function MilestoneDateSelectField({ id, label, value, min, onChange }: Milestone
 
   return (
     <div className="space-y-1">
-      <Label htmlFor={id} className={taskEditLabelClassName}>{label}</Label>
+      <Label htmlFor={id}>{label}</Label>
       <div
         role="button"
         tabIndex={0}
@@ -500,11 +493,11 @@ function MilestoneDateSelectField({ id, label, value, min, onChange }: Milestone
           openDatePicker();
         }}
       >
-        <CalendarDays className="pointer-events-none absolute left-2 top-1/2 size-4 -translate-y-1/2 text-[#71717a]" />
-        <span className="min-w-0 flex-1 truncate text-[#67676f]">
+        <CalendarDays className="pointer-events-none absolute left-2 top-1/2 size-4 -translate-y-1/2 text-[var(--omvra-color-text-secondary)]" />
+        <span className="min-w-0 flex-1 truncate text-[var(--omvra-color-text-secondary)]">
           {value || 'Select date'}
         </span>
-        <ChevronsUpDown className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-[#71717a]" />
+        <ChevronsUpDown className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-[var(--omvra-color-text-secondary)]" />
         <input
           ref={inputRef}
           id={id}

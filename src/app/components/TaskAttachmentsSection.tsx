@@ -1,3 +1,4 @@
+import { Button } from './ui/button';
 import { useEffect, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import type { TaskAttachment } from '../types';
@@ -69,29 +70,28 @@ export function TaskAttachmentsSection({
                 }`}
               >
                 <div className="flex min-w-0 items-center gap-2">
-                  <AttachmentIcon className="size-4 shrink-0 text-[#71717a]" />
+                  <AttachmentIcon className="size-4 shrink-0 text-[var(--omvra-color-text-secondary)]" />
                   <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold leading-5 text-[#71717a]">{attachment.name}</div>
+                    <div className="truncate text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">{attachment.name}</div>
                     {sizeLabel && !isMissing && (
-                      <div className="truncate text-[11px] leading-4 text-[#8a8a92]">{sizeLabel}</div>
+                      <div className="truncate text-[11px] leading-4 text-[var(--omvra-color-text-muted)]">{sizeLabel}</div>
                     )}
                     {isMissing && (
-                      <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-full bg-red-100 px-1.5 py-0.5 text-[11px] font-medium leading-none text-red-700">
+                      <span className="omvra-pill omvra-tone-danger mt-0.5">
                         <AlertTriangle className="size-3" />
                         Missing
                       </span>
                     )}
                   </div>
                 </div>
-                <button
+                <Button variant="link"
                   type="button"
-                  className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-2 text-sm font-semibold leading-5 text-[#1a60cb] hover:bg-[#1a60cb]/10 hover:text-[#004ec5] disabled:cursor-not-allowed disabled:text-[#a5a5ac] disabled:hover:bg-transparent"
                   onClick={() => onRevealAttachment(attachment.path)}
                   disabled={!canReveal || isMissing}
                 >
                   <FolderIcon className="size-4" />
                   Show
-                </button>
+                </Button>
               </div>
             );
           })}

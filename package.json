@@ -132,7 +132,22 @@
       "notarize": true
     },
     "dmg": {
-      "background": "electron/assets/dmg-background.png"
+      "background": "electron/assets/dmg-background.png",
+      "iconSize": 104,
+      "iconTextSize": 13,
+      "contents": [
+        {
+          "x": 185,
+          "y": 225,
+          "type": "file"
+        },
+        {
+          "x": 475,
+          "y": 225,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
     },
     "win": {
       "icon": "electron/assets/app.ico",

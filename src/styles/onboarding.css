@@ -5,7 +5,7 @@
 .omvra-onboarding-close { position: absolute; right: 20px; top: 20px; z-index: 2; border: 0; background: transparent; color: #76879d; padding: 6px; border-radius: 8px; }
 .omvra-onboarding-content { display: flex; min-height: 0; flex: 1; flex-direction: column; justify-content: center; gap: 20px; padding: 20px 0; }
 .omvra-onboarding-visual { position: relative; display: grid; min-height: 0; flex: 1; place-items: center; padding-bottom: 32px; }
-.omvra-onboarding-copy code { border-radius: 4px; background: rgb(0 0 0 / .05); padding: 0 4px; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12.5px; }
+.omvra-onboarding-copy code { border-radius: 4px; background: rgb(0 0 0 / .05); padding: 0 4px; font-family: var(--omvra-font-family-mono); font-size: 12.5px; }
 .omvra-onboarding-copy b { color: #3d3d42; font-weight: 600; }
 .omvra-onboarding-chapters { display: flex; align-items: center; gap: 10px; }
 .omvra-onboarding-welcome-mark { display: grid; place-items: center; gap: 18px; color: #76879d; font-size: 14px; }

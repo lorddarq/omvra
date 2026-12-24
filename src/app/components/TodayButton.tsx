@@ -13,9 +13,8 @@ export function TodayButton({ onClick, label = 'Today', tooltip = 'Scroll to tod
       <TooltipTrigger asChild>
         <Button
           type="button"
-          variant="secondary"
+          variant="ghost"
           onClick={onClick}
-          className="timeline-toolbar-button-secondary"
         >
           {label}
         </Button>

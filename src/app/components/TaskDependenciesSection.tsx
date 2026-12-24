@@ -1,9 +1,10 @@
+import { Input } from './ui/input';
 import { useMemo, useState, type ReactNode } from 'react';
 import { MagnifierIcon } from './icons/MagnifierIcon';
 import type { StatusColumn, Task } from '../types';
 import { getStatusLabel } from '../utils/roadmap';
 import { EmptyStateCard } from './EmptyStateCard';
-import { taskEditIconFieldClassName, taskEditLabelClassName } from './taskFormStyles';
+import { taskEditLabelClassName } from './taskFormStyles';
 import { TaskCheckboxControl } from './TaskCheckboxControl';
 import { FeatheredScrollList } from './FeatheredScrollList';
 
@@ -50,13 +51,12 @@ export function TaskDependenciesSection({
           <div className={taskEditLabelClassName}>Search task:</div>
           <div className="relative">
             <MagnifierIcon className="pointer-events-none absolute left-2 top-1/2 z-10 size-[18px] -translate-y-1/2" />
-            <input
+            <Input className="pl-8"
               type="search"
               value={searchQuery}
               onChange={event => setSearchQuery(event.target.value)}
               placeholder="Task name"
               disabled={!milestoneSelected || dependencyCandidates.length === 0}
-              className={`${taskEditIconFieldClassName} w-full outline-none disabled:cursor-not-allowed disabled:opacity-60`}
             />
           </div>
         </div>
@@ -83,7 +83,7 @@ export function TaskDependenciesSection({
         />
       ) : (
         <FeatheredScrollList
-          className="h-[144px] max-h-[368px] rounded-[18px] bg-white shadow-[0_0_1px_1px_rgba(0,0,0,0.05),0_2px_4px_rgba(0,0,0,0.04),0_1px_2px_rgba(0,0,0,0.06)]"
+          className="omvra-surface h-[144px] max-h-[368px]"
           scrollClassName="h-full"
         >
             {filteredDependencyCandidates.map(candidate => {
@@ -102,10 +102,10 @@ export function TaskDependenciesSection({
                     ariaLabel={`${taskTitle || 'Task'} depends on ${candidate.title}`}
                   />
                   <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
-                    <span className="min-w-0 truncate text-xs font-medium leading-5 text-[#4a4a4f]">
+                    <span className="min-w-0 truncate text-xs font-medium leading-5 text-[var(--omvra-color-text-body)]">
                       {candidate.title}
                     </span>
-                    <span className="shrink-0 rounded-full border border-black/10 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-[#71717a]">
+                    <span className="shrink-0 rounded-full border border-black/10 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-[var(--omvra-color-text-secondary)]">
                       {createsCycle ? 'Cycle' : getStatusLabel(statusColumns, candidate.status)}
                     </span>
                   </span>

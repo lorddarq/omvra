@@ -1,3 +1,4 @@
+import { Input } from './ui/input';
 import type { AutoArchivePolicy } from '../types';
 import { useState } from 'react';
 import { Person, ProjectMilestone, StorageMeter, Task, TaskStatus, StatusColumn, TimelineSwimlane } from '../types';
@@ -334,8 +335,8 @@ export function PreferencesPanel({
       <GeneralSettingsSection>
         <div className="flex items-center justify-between gap-4 border-b border-black/5 pb-4">
           <div>
-            <div className="text-sm font-semibold leading-5 text-[#71717a]">Condensed UI</div>
-            <p className="mt-1 text-xs leading-4 text-[#6a7282]">
+            <div className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">Condensed UI</div>
+            <p className="mt-1 text-xs leading-4 text-[var(--omvra-color-text-secondary)]">
               Use icon-only navigation and shorter filter controls across the workspace.
             </p>
           </div>
@@ -343,8 +344,8 @@ export function PreferencesPanel({
         </div>
         <div className="flex items-center justify-between gap-4 border-b border-black/5 pb-4">
           <div>
-            <div className="text-sm font-semibold leading-5 text-[#71717a]">Custom horizontal scrollbars</div>
-            <p className="mt-1 text-xs leading-4 text-[#6a7282]">
+            <div className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">Custom horizontal scrollbars</div>
+            <p className="mt-1 text-xs leading-4 text-[var(--omvra-color-text-secondary)]">
               Use Omvra&apos;s persistent scrollbar in Timeline and Milestones. Disable to use Chromium&apos;s standard scrollbar.
             </p>
           </div>
@@ -356,8 +357,8 @@ export function PreferencesPanel({
         </div>
         <div className="flex items-center justify-between gap-4 border-b border-black/5 pb-4">
           <div>
-            <div className="text-sm font-semibold leading-5 text-[#71717a]">Performance logging</div>
-            <p className="mt-1 text-xs leading-4 text-[#6a7282]">
+            <div className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">Performance logging</div>
+            <p className="mt-1 text-xs leading-4 text-[var(--omvra-color-text-secondary)]">
               Write private timing-only diagnostics to a local file for this and future app runs.
             </p>
             <div className="mt-2 flex gap-2">
@@ -544,8 +545,8 @@ function MarkdownAppearanceSettings({
   return (
     <div className="min-w-0 space-y-8">
       <div className="space-y-1">
-        <div className="text-sm font-semibold leading-5 text-[#71717a]">Markdown appearance</div>
-        <p className="break-words text-xs leading-4 text-[#6a7282] [overflow-wrap:anywhere]">
+        <div className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">Markdown appearance</div>
+        <p className="break-words text-xs leading-4 text-[var(--omvra-color-text-secondary)] [overflow-wrap:anywhere]">
           Control how markdown content renders in task descriptions. These settings persist with your workspace backup.
         </p>
       </div>
@@ -590,14 +591,13 @@ function PreferenceTextField({
 }) {
   return (
     <label className="space-y-1">
-      <div className="text-sm font-semibold leading-5 text-[#71717a]">{label}</div>
-      <input
+      <div className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">{label}</div>
+      <Input
         type="text"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-9 w-full rounded-xl border border-black/10 bg-white px-3 text-sm text-[#4a4a4f] outline-none focus-visible:ring-2 focus-visible:ring-gray-300"
       />
-      <p className="break-words text-xs leading-4 text-[#6a7282] [overflow-wrap:anywhere]">{description}</p>
+      <p className="break-words text-xs leading-4 text-[var(--omvra-color-text-secondary)] [overflow-wrap:anywhere]">{description}</p>
     </label>
   );
 }
@@ -617,7 +617,7 @@ function PreferenceColorField({
 
   return (
     <label className="space-y-1">
-      <div className="text-sm font-semibold leading-5 text-[#71717a]">{label}</div>
+      <div className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">{label}</div>
       <div className="flex items-center gap-3">
         <input
           type="color"
@@ -625,14 +625,13 @@ function PreferenceColorField({
           onChange={(event) => onChange(event.target.value)}
           className="h-9 w-12 rounded-xl border border-black/10 bg-white p-1"
         />
-        <input
+        <Input className="min-w-0 flex-1"
           type="text"
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          className="h-9 min-w-0 flex-1 rounded-xl border border-black/10 bg-white px-3 text-sm text-[#4a4a4f] outline-none focus-visible:ring-2 focus-visible:ring-gray-300"
         />
       </div>
-      <p className="break-words text-xs leading-4 text-[#6a7282] [overflow-wrap:anywhere]">{description}</p>
+      <p className="break-words text-xs leading-4 text-[var(--omvra-color-text-secondary)] [overflow-wrap:anywhere]">{description}</p>
     </label>
   );
 }

@@ -407,7 +407,7 @@ export function RoadmapView({
                   {monthGroups.map(month => (
                     <div
                       key={month.key}
-                      className="absolute top-0 flex h-10 items-center border-r border-gray-100 px-3 text-sm font-semibold text-gray-900"
+                      className="absolute top-0 flex h-10 items-center border-r border-gray-100 px-3 text-sm font-semibold text-[var(--omvra-color-text-heading)]"
                       style={{
                         left: month.startIndex * DAY_WIDTH,
                         width: month.days * DAY_WIDTH,
@@ -421,7 +421,7 @@ export function RoadmapView({
                     return (
                       <div
                         key={date.toISOString()}
-                        className="absolute top-10 flex h-10 items-center justify-center border-r border-gray-100 text-xs text-gray-500"
+                        className="absolute top-10 flex h-10 items-center justify-center border-r border-gray-100 text-xs text-[var(--omvra-color-text-secondary)]"
                         style={{ left: index * DAY_WIDTH, width: DAY_WIDTH }}
                       >
                         <span className={isToday ? 'rounded-md bg-gray-900 px-2 py-1 font-medium text-white' : ''}>
@@ -520,7 +520,7 @@ export function RoadmapView({
                         <button
                           type="button"
                           onClick={() => onMilestoneClick(row.milestone)}
-                          className="absolute top-4 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-900 shadow-sm hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900/20"
+                          className="absolute top-4 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-[var(--omvra-color-text-heading)] shadow-sm hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--omvra-color-focus)]"
                           style={{ left: milestoneLeft }}
                         >
                           <span className="size-2 rotate-45" style={milestoneProjectVisual.markerStyle} />
@@ -555,7 +555,7 @@ export function RoadmapView({
                                   key={task.id}
                                   type="button"
                                   onClick={() => onTaskClick(task)}
-                                  className={`absolute z-20 flex h-8 items-center overflow-hidden rounded-md border bg-white text-left text-sm shadow-sm hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900/20 ${
+                                  className={`absolute z-20 flex h-8 items-center overflow-hidden rounded-md border bg-white text-left text-sm shadow-sm hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--omvra-color-focus)] ${
                                 isLate ? 'border-red-300' : 'border-gray-300'
                                   }`}
                                   style={{
@@ -574,7 +574,7 @@ export function RoadmapView({
                                 }}
                                 aria-hidden="true"
                               />
-                              <span className="relative z-10 truncate px-3 text-gray-900">{task.title}</span>
+                              <span className="relative z-10 truncate px-3 text-[var(--omvra-color-text-heading)]">{task.title}</span>
                               {attention && (
                                 <span className={`relative z-10 ml-auto mr-2 shrink-0 rounded border bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold ${attention.tone === 'danger' ? 'border-red-200 text-red-700' : attention.tone === 'warning' ? 'border-amber-200 text-amber-800' : 'border-blue-200 text-blue-700'}`}>
                                   <span aria-hidden="true" className="mr-1">{attention.symbol}</span>{attention.label}

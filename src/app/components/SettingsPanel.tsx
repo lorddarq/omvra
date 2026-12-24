@@ -4,7 +4,6 @@ import type { AutoArchivePolicy } from '../types';
 import { FeatheredScrollList } from './FeatheredScrollList';
 import { TaskCheckboxControl } from './TaskCheckboxControl';
 import { MagnifierIcon } from './icons/MagnifierIcon';
-import { taskEditIconFieldClassName } from './taskFormStyles';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Check, Download, Upload } from 'lucide-react';
 import { Person, ProjectMilestone, RoadmapStage, StatusColumn, StorageMeter, Task } from '../types';
@@ -235,8 +234,8 @@ export function WorkflowSettingsSection({
     >
       <div className="flex items-center justify-between gap-4">
         <div>
-          <div className="text-sm font-semibold leading-5 text-[#71717a]">Cleanup goal artefacts</div>
-          <p className="mt-1 max-w-[32rem] text-xs leading-4 text-[#6a7282]">
+          <div className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">Cleanup goal artefacts</div>
+          <p className="mt-1 max-w-[32rem] text-xs leading-4 text-[var(--omvra-color-text-secondary)]">
             When enabled, remove completed goals’ project.md and roster.md after durable evidence is verified. Off retains them for inspection.
           </p>
         </div>
@@ -247,8 +246,8 @@ export function WorkflowSettingsSection({
         />
       </div>
       <div className="mt-5 border-t border-[#ececf0] pt-5">
-        <div className="text-sm font-semibold leading-5 text-[#71717a]">Audit history location</div>
-        <p className="mt-1 max-w-[40rem] text-xs leading-4 text-[#6a7282]">
+        <div className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">Audit history location</div>
+        <p className="mt-1 max-w-[40rem] text-xs leading-4 text-[var(--omvra-color-text-secondary)]">
           Retain Goal cleanup audit history indefinitely in an external folder.
         </p>
         <div className="mt-3 flex items-center gap-2">
@@ -257,13 +256,13 @@ export function WorkflowSettingsSection({
             readOnly
             placeholder="Not configured"
             aria-label="Goal cleanup audit history location"
-            className="h-9 min-w-0 flex-1 rounded-xl border-[#e5e7eb] bg-white px-3 text-sm text-[#71717a]"
+            className="min-w-0 flex-1"
           />
           <Button
             type="button"
             variant="outline"
             size="sm"
-            className="h-9 shrink-0 text-xs"
+            className="shrink-0"
             onClick={async () => {
               const directory = await window.electron?.goalAudit?.pickDirectory?.();
               if (directory) onGoalAuditArchiveDirectoryChange(directory);
@@ -275,8 +274,8 @@ export function WorkflowSettingsSection({
         </div>
       </div>
       <div className="mt-5 border-t border-[#ececf0] pt-5">
-        <div className="text-sm font-semibold leading-5 text-[#71717a]">External skills location</div>
-        <p className="mt-1 max-w-[40rem] text-xs leading-4 text-[#6a7282]">
+        <div className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">External skills location</div>
+        <p className="mt-1 max-w-[40rem] text-xs leading-4 text-[var(--omvra-color-text-secondary)]">
           Use a local folder for skills that are not bundled with Omvra. Folder/SKILL.md skills work without a manifest and resolve before bundled fallbacks.
         </p>
         <div className="mt-3 flex items-center gap-2">
@@ -285,13 +284,13 @@ export function WorkflowSettingsSection({
             readOnly
             placeholder="Not configured"
             aria-label="External skills location"
-            className="h-9 min-w-0 flex-1 rounded-xl border-[#e5e7eb] bg-white px-3 text-sm text-[#71717a]"
+            className="min-w-0 flex-1"
           />
           <Button
             type="button"
             variant="outline"
             size="sm"
-            className="h-9 shrink-0 text-xs"
+            className="shrink-0"
             onClick={async () => {
               const directory = await window.electron?.skills?.pickDirectory?.();
               if (directory) onExternalSkillsDirectoryChange(directory);
@@ -304,18 +303,18 @@ export function WorkflowSettingsSection({
       </div>
       <div className="mt-6 border-t border-[#ececf0] pt-5">
         <div className="text-sm font-semibold leading-5 text-[#3f3f46]">Goals / Loops policy</div>
-        <p className="mt-1 max-w-[40rem] text-xs leading-4 text-[#6a7282]">
+        <p className="mt-1 max-w-[40rem] text-xs leading-4 text-[var(--omvra-color-text-secondary)]">
           Configure bounded execution defaults. Goal and subgoal overrides may narrow these limits, but cannot weaken safety or required human review.
         </p>
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <label className="grid gap-1 text-xs font-medium text-[#52525b]">
+          <label className="grid gap-1 text-xs font-medium text-[var(--omvra-color-text-body)]">
             Currency
             <Select
               value={goalPolicy.currency}
               onValueChange={currency => onGoalPolicyChange({ currency })}
             >
-              <SelectTrigger className="h-9 w-full rounded-xl border-[#e5e7eb] bg-white px-3 text-sm font-medium text-[#71717a] shadow-[0_1px_2px_rgba(0,0,0,0.04)] focus-visible:ring-gray-200">
+              <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -326,13 +325,13 @@ export function WorkflowSettingsSection({
               </SelectContent>
             </Select>
           </label>
-          <label className="grid gap-1 text-xs font-medium text-[#52525b]">
+          <label className="grid gap-1 text-xs font-medium text-[var(--omvra-color-text-body)]">
             Default acceptance
             <Select
               value={goalPolicy.acceptance.actor}
               onValueChange={actor => onGoalPolicyChange({ acceptance: { actor: actor as GoalPolicyV1['acceptance']['actor'] } })}
             >
-              <SelectTrigger className="h-9 w-full rounded-xl border-[#e5e7eb] bg-white px-3 text-sm font-medium text-[#71717a] shadow-[0_1px_2px_rgba(0,0,0,0.04)] focus-visible:ring-gray-200">
+              <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -351,25 +350,23 @@ export function WorkflowSettingsSection({
             return (
               <div key={dimension} className="rounded-2xl bg-[#f7f7f8] px-3 py-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="text-sm font-semibold leading-5 text-[#71717a]">{dimensionLabels[dimension]}</div>
-                  <label className="flex items-center gap-2 text-sm text-[#71717a]">
+                  <div className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">{dimensionLabels[dimension]}</div>
+                  <label className="flex items-center gap-2 text-sm text-[var(--omvra-color-text-secondary)]">
                     <button
                       type="button"
                       role="checkbox"
                       aria-checked={constrained}
                       aria-label={`${dimensionLabels[dimension]} bounded`}
-                      className={`flex size-4 shrink-0 items-center justify-center rounded-sm border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-300 ${constrained ? 'border-[#2563eb] bg-[#2563eb] text-white' : 'border-[#d4d4d8] bg-white text-transparent'}`}
+                      data-state={constrained ? 'checked' : 'unchecked'}
+                      className="omvra-checkbox"
                       onClick={() => setDimensionConstrained(dimension, !constrained)}
-                    >
-                      <Check className="size-3" strokeWidth={3} />
-                    </button>
+                    />
                     Bounded
                   </label>
                 </div>
                 {constrained ? (
                   <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_1fr_1fr]">
                     <Input
-                      className="h-9 rounded-xl border-[#e5e7eb] bg-white px-3 text-sm font-medium text-[#71717a] shadow-[0_1px_2px_rgba(0,0,0,0.04)] focus-visible:ring-gray-200"
                       type="number"
                       min="0.01"
                       step={dimension === 'financial' ? '0.01' : '1'}
@@ -395,7 +392,7 @@ export function WorkflowSettingsSection({
                       value={current.mode}
                       onValueChange={mode => updateDimension(dimension, { mode: mode as GoalPolicyBudgetMode })}
                     >
-                      <SelectTrigger className="h-9 w-full rounded-xl border-[#e5e7eb] bg-white px-3 text-sm font-medium text-[#71717a] shadow-[0_1px_2px_rgba(0,0,0,0.04)] focus-visible:ring-gray-200" aria-label={`${dimensionLabels[dimension]} allocation mode`}>
+                      <SelectTrigger aria-label={`${dimensionLabels[dimension]} allocation mode`}>
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -404,12 +401,12 @@ export function WorkflowSettingsSection({
                         <SelectItem value="approval-required">Approval required</SelectItem>
                       </SelectContent>
                     </Select>
-                    <div className="flex h-9 items-center rounded-xl border border-[#e5e7eb] bg-[#f4f4f5] px-3 text-sm font-medium text-[#71717a] shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+                    <div className="flex h-9 items-center rounded-xl border border-[#e5e7eb] bg-[#f4f4f5] px-3 text-sm font-medium text-[var(--omvra-color-text-secondary)] shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
                       {dimension === 'financial' ? goalPolicy.currency : current.unit}
                     </div>
                   </div>
                 ) : (
-                  <p className="mt-1 text-xs leading-5 text-[#7f8796]">Unbounded dimensions do not carry a value or allocation mode.</p>
+                  <p className="mt-1 text-xs leading-5 text-[var(--omvra-color-text-muted)]">Unbounded dimensions do not carry a value or allocation mode.</p>
                 )}
                 {validationWarnings[dimension] ? <p className="mt-2 text-xs text-red-600" role="alert">{validationWarnings[dimension]}</p> : null}
               </div>
@@ -419,8 +416,8 @@ export function WorkflowSettingsSection({
 
         <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div className="text-sm font-semibold leading-5 text-[#71717a]">Agent graph mutation</div>
-            <p className="text-xs leading-5 text-[#7f8796]">Require confirmation before an agent changes the Goal graph.</p>
+            <div className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">Agent graph mutation</div>
+            <p className="text-xs leading-5 text-[var(--omvra-color-text-muted)]">Require confirmation before an agent changes the Goal graph.</p>
           </div>
           <Switch
             className="mt-0.5"
@@ -431,7 +428,7 @@ export function WorkflowSettingsSection({
         </div>
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-[#71717a]">Dynamic rollover returns unused cycle budget to the parent Goal pool.</p>
+          <p className="text-xs text-[var(--omvra-color-text-secondary)]">Dynamic rollover returns unused cycle budget to the parent Goal pool.</p>
           <Button
             type="button"
             variant="outline"
@@ -451,7 +448,7 @@ export function WorkflowSettingsSection({
             <Download className="size-3.5" />
             Back up Policies
           </Button>
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-[#d9d9df] px-3 py-2 text-xs font-medium text-[#52525b] hover:bg-[#f4f4f5]">
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-[#d9d9df] px-3 py-2 text-xs font-medium text-[var(--omvra-color-text-body)] hover:bg-[#f4f4f5]">
             <Upload className="size-3.5" />
             Restore Policies
             <input
@@ -540,8 +537,8 @@ export function TasksSettingsSection({
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-4">
             <div>
-              <div className="text-sm font-semibold leading-5 text-[#71717a]">Completed work on Timeline and Roadmap</div>
-              <p className="mt-1 break-words text-xs leading-4 text-[#6a7282] [overflow-wrap:anywhere]">
+              <div className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">Completed work on Timeline and Roadmap</div>
+              <p className="mt-1 break-words text-xs leading-4 text-[var(--omvra-color-text-secondary)] [overflow-wrap:anywhere]">
                 Show tasks and milestones classified as complete.
               </p>
             </div>
@@ -552,18 +549,18 @@ export function TasksSettingsSection({
             />
           </div>
           <div className="space-y-2 border-t border-black/5 pt-4">
-            <div className="text-sm font-semibold leading-5 text-[#71717a]">Kanban workflow categories</div>
-            <p className="break-words text-xs leading-4 text-[#6a7282] [overflow-wrap:anywhere]">
+            <div className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">Kanban workflow categories</div>
+            <p className="break-words text-xs leading-4 text-[var(--omvra-color-text-secondary)] [overflow-wrap:anywhere]">
               Define what each column means. Names can stay completely custom.
             </p>
             {statusColumns.map(column => (
               <label key={column.id} className="flex items-center justify-between gap-4 rounded-xl bg-[#f7f7f8] px-3 py-2">
-                <span className="min-w-0 truncate text-sm text-[#52525b]">{column.title}</span>
+                <span className="min-w-0 truncate text-sm text-[var(--omvra-color-text-body)]">{column.title}</span>
                 <Select
                   value={column.roadmapStage ?? getDefaultColumnSemantics(column.id).roadmapStage}
                   onValueChange={value => onUpdateStatusColumn(column.id, { roadmapStage: value as RoadmapStage })}
                 >
-                  <SelectTrigger className="h-9 w-40 max-w-full shrink-0 rounded-xl border-0 bg-white px-3 text-sm font-medium text-[#71717a] shadow-[0_1px_2px_rgba(0,0,0,0.04)] focus-visible:ring-gray-200" aria-label={`${column.title} workflow category`}>
+                  <SelectTrigger className="w-40 max-w-full shrink-0" aria-label={`${column.title} workflow category`}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -633,10 +630,10 @@ export function DataSettingsSection({
       <div className="min-w-0 space-y-8">
         <DataPoliciesSettings />
         <div className="space-y-3">
-          <div className="text-sm font-semibold leading-5 text-[#71717a]">Archiving</div>
-          <p className="text-xs leading-4 text-[#6a7282]">Restore archived tasks and milestones without deleting their history or relationships.</p>
-          <div className="space-y-2 rounded-xl border border-black/[0.06] p-3">
-            <label htmlFor="auto-archive-mode" className="text-xs font-medium text-[#71717a]">Auto-archive tasks</label>
+          <div className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">Archiving</div>
+          <p className="text-xs leading-4 text-[var(--omvra-color-text-secondary)]">Restore archived tasks and milestones without deleting their history or relationships.</p>
+          <div className="omvra-surface space-y-2 p-3">
+            <label htmlFor="auto-archive-mode" className="text-xs font-medium text-[var(--omvra-color-text-secondary)]">Auto-archive tasks</label>
             <Select value={policy.mode} onValueChange={(mode: AutoArchivePolicy['mode']) => onAutoArchivePolicyChange({ ...policy, mode, enabledAt: new Date().toISOString() })}>
               <SelectTrigger id="auto-archive-mode" aria-label="Auto-archive tasks"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -645,7 +642,7 @@ export function DataSettingsSection({
                 <SelectItem value="on-completion">On status change to Completed</SelectItem>
               </SelectContent>
             </Select>
-            {policy.mode === 'after-completion' && <label className="flex items-center gap-2 text-xs text-[#71717a]">
+            {policy.mode === 'after-completion' && <label className="flex items-center gap-2 text-xs text-[var(--omvra-color-text-secondary)]">
               Auto-archive after
               <Input aria-label="Days after completion" type="number" min={1} max={36500} step={1} value={policy.days} className="w-24" onChange={event => {
                 const days = event.target.valueAsNumber;
@@ -653,14 +650,14 @@ export function DataSettingsSection({
               }} />
               days Completed
             </label>}
-            <p className="text-xs leading-4 text-[#6a7282]">Completed means a status in the Done workflow category. Checks run on changes, at startup, and every minute while Omvra is running. Active dependencies and running work prevent archiving.</p>
-            <p className="text-xs leading-4 text-[#6a7282]">On status change to Completed also archives already-completed tasks when enabled. Time-based archiving skips tasks without a recorded completion date. Unarchived tasks stay visible until reopened and completed again.</p>
+            <p className="text-xs leading-4 text-[var(--omvra-color-text-secondary)]">Completed means a status in the Done workflow category. Checks run on changes, at startup, and every minute while Omvra is running. Active dependencies and running work prevent archiving.</p>
+            <p className="text-xs leading-4 text-[var(--omvra-color-text-secondary)]">On status change to Completed also archives already-completed tasks when enabled. Time-based archiving skips tasks without a recorded completion date. Unarchived tasks stay visible until reopened and completed again.</p>
           </div>
           <div className="relative">
             <MagnifierIcon className="pointer-events-none absolute left-2 top-1/2 z-10 size-[18px] -translate-y-1/2" />
-            <Input type="search" aria-label="Search archived work" placeholder="Search archived work..." value={archiveSearch} onChange={event => setArchiveSearch(event.target.value)} className={taskEditIconFieldClassName} />
+            <Input type="search" aria-label="Search archived work" placeholder="Search archived work..." value={archiveSearch} onChange={event => setArchiveSearch(event.target.value)} className="pl-8" />
           </div>
-          <FeatheredScrollList className="max-h-60 rounded-[18px] border border-black/[0.06] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.06)]" scrollClassName="max-h-60">
+          <FeatheredScrollList className="omvra-surface max-h-60" scrollClassName="max-h-60">
             {[
               ...visibleTasks.map(task => ({ record: task, kind: 'Task', selected: selectedTaskIds, select: setSelectedTaskIds })),
               ...visibleMilestones.map(milestone => ({ record: milestone, kind: 'Milestone', selected: selectedMilestoneIds, select: setSelectedMilestoneIds })),
@@ -668,12 +665,12 @@ export function DataSettingsSection({
               <div key={`${kind}-${record.id}`} className="flex min-h-10 items-center gap-2 border-b border-black/[0.06] px-3 last:border-b-0 hover:bg-[#71717a]/5">
                 <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 self-stretch">
                   <TaskCheckboxControl ariaLabel={`Select ${kind.toLowerCase()}: ${record.title}`} checked={selected.includes(record.id)} onCheckedChange={checked => select(current => checked ? [...current, record.id] : current.filter(id => id !== record.id))} />
-                  <span className="shrink-0 text-xs text-[#71717a]">{kind}</span>
+                  <span className="shrink-0 text-xs text-[var(--omvra-color-text-secondary)]">{kind}</span>
                   <span className="min-w-0 flex-1 truncate text-sm text-[#3f3f46]" title={record.title}>{record.title}</span>
                 </label>
               </div>
             ))}
-            {!visibleTasks.length && !visibleMilestones.length && <p className="px-3 py-4 text-xs text-[#6a7282]">{query ? 'No archived work matches your search.' : 'No archived work.'}</p>}
+            {!visibleTasks.length && !visibleMilestones.length && <p className="px-3 py-4 text-xs text-[var(--omvra-color-text-secondary)]">{query ? 'No archived work matches your search.' : 'No archived work.'}</p>}
           </FeatheredScrollList>
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" size="sm" disabled={!visibleTasks.length && !visibleMilestones.length} onClick={() => { setSelectedTaskIds(visibleTasks.map(task => task.id)); setSelectedMilestoneIds(visibleMilestones.map(milestone => milestone.id)); }}>Select all matching</Button>
@@ -682,10 +679,10 @@ export function DataSettingsSection({
             <Button type="button" variant="outline" size="sm" onClick={() => archiveInputRef.current?.click()}><Upload className="size-4" />Import archive JSON</Button>
             <input ref={archiveInputRef} type="file" accept=".json,application/json" className="hidden" aria-label="Import archive JSON" onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void onImportArchive(file); }} />
           </div>
-          <p className="text-xs text-[#6a7282]">Imported records stay archived. Existing records are kept when IDs match.</p>
+          <p className="text-xs text-[var(--omvra-color-text-secondary)]">Imported records stay archived. Existing records are kept when IDs match.</p>
         </div>
         <div className="space-y-3">
-          <div className="text-sm font-semibold leading-5 text-[#71717a]">Storage Usage</div>
+          <div className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">Storage Usage</div>
           <div className="space-y-2">
             <div className="h-2 w-full overflow-hidden rounded-full bg-[#71717a]/15">
               <div
@@ -693,7 +690,7 @@ export function DataSettingsSection({
                 style={{ width: `${usagePercent}%` }}
               />
             </div>
-            <div className="break-words text-xs leading-4 text-[#6a7282] [overflow-wrap:anywhere]">
+            <div className="break-words text-xs leading-4 text-[var(--omvra-color-text-secondary)] [overflow-wrap:anywhere]">
               <span className="font-bold">{formatBytes(storageMeter.usedBytes)}</span>
               {' used'}
               {storageMeter.totalBytes !== null && (
@@ -704,15 +701,15 @@ export function DataSettingsSection({
                 </>
               )}
             </div>
-            <div className="break-words text-[11px] leading-4 text-[#71717a] [overflow-wrap:anywhere]">
+            <div className="break-words text-[11px] leading-4 text-[var(--omvra-color-text-secondary)] [overflow-wrap:anywhere]">
               Source: {storageMeter.sourceLabel}
             </div>
           </div>
         </div>
 
         <div className="space-y-3">
-          <div className="text-sm font-semibold leading-5 text-[#71717a]">Backup and restore</div>
-          <p className="break-words text-xs leading-4 text-[#6a7282] [overflow-wrap:anywhere]">
+          <div className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">Backup and restore</div>
+          <p className="break-words text-xs leading-4 text-[var(--omvra-color-text-secondary)] [overflow-wrap:anywhere]">
             Export the full workspace backup, including UI preferences, people, projects, task allocation, and board metadata.
           </p>
           <div className="flex flex-wrap gap-3">
@@ -755,7 +752,7 @@ export function DataSettingsSection({
         <div className="space-y-6">
           <div className="space-y-3">
             <div className="text-sm font-semibold leading-5 text-[#c40000]">Danger Zone</div>
-            <div className="text-xs leading-4 text-[#6a7282]">
+            <div className="text-xs leading-4 text-[var(--omvra-color-text-secondary)]">
               <p>Purge the local storage used by the app.</p>
               <p>This is irreversible</p>
             </div>

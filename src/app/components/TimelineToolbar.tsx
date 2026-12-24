@@ -55,10 +55,10 @@ export function TimelineToolbar({
       <h3 className="timeline-toolbar-title">{mode === 'people' ? 'People' : 'Projects'}</h3>
 
       <div className="timeline-toolbar-actions">
-        <div className="timeline-toolbar-controls" aria-label="Timeline navigation">
+        <div className="omvra-date-nav" aria-label="Timeline navigation">
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button type="button" variant="ghost" size="icon" onClick={onScrollLeft} className="timeline-icon-button timeline-icon-button-left" aria-label="Scroll timeline left">
+              <Button type="button" variant="ghost" size="icon" onClick={onScrollLeft} aria-label="Scroll timeline left">
                 <ChevronLeft className="h-4 w-4" />
               </Button>
             </TooltipTrigger>
@@ -67,7 +67,7 @@ export function TimelineToolbar({
           <TodayButton onClick={onScrollToToday} />
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button type="button" variant="ghost" size="icon" onClick={onScrollRight} className="timeline-icon-button timeline-icon-button-right" aria-label="Scroll timeline right">
+              <Button type="button" variant="ghost" size="icon" onClick={onScrollRight} aria-label="Scroll timeline right">
                 <ChevronRight className="h-4 w-4" />
               </Button>
             </TooltipTrigger>

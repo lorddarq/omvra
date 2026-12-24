@@ -75,14 +75,14 @@ function DisplayCard({
             {icon}
           </div>
           <div className="min-w-0">
-            <div className="truncate text-sm font-semibold leading-5 text-[#71717a]">{person.name}</div>
+            <div className="truncate text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">{person.name}</div>
             {variant === 'agent' ? (
-              <div className="flex flex-wrap items-center gap-1 text-[10px] leading-4 text-[#6a7282]">
+              <div className="flex flex-wrap items-center gap-1 text-[10px] leading-4 text-[var(--omvra-color-text-secondary)]">
                 <span>{typeLabel}</span>
                 {person.role ? <span className="rounded-full bg-zinc-500/10 px-1.5 py-0.5">{person.role}</span> : null}
               </div>
             ) : (
-              <div className="truncate text-[10px] leading-4 text-[#6a7282]">{person.role || typeLabel}</div>
+              <div className="truncate text-[10px] leading-4 text-[var(--omvra-color-text-secondary)]">{person.role || typeLabel}</div>
             )}
           </div>
         </div>
@@ -116,7 +116,7 @@ function DisplayCard({
 
 function StatusPill({ label, count }: { label: string; count: number }) {
   return (
-    <div className="flex h-5 items-center gap-1 rounded-full border border-black/5 px-1.5 text-[11px] leading-none text-[#71717a]">
+    <div className="flex h-5 items-center gap-1 rounded-full border border-black/5 px-1.5 text-[11px] leading-none text-[var(--omvra-color-text-secondary)]">
       <span>{label}:</span>
       <span className="font-semibold">{count}</span>
     </div>
@@ -128,7 +128,7 @@ function LoadPill({ label, percentage, neutral }: { label: string; percentage: n
 
   return (
     <div className="flex min-w-0 items-center gap-1">
-      <span className="shrink-0 text-xs font-medium leading-5 text-[#71717a]">{label}:</span>
+      <span className="shrink-0 text-xs font-medium leading-5 text-[var(--omvra-color-text-secondary)]">{label}:</span>
       <span
         className="flex h-5 min-w-0 items-center rounded-full border border-black/5 px-1.5 text-[11px] font-semibold leading-none"
         style={{ backgroundColor: tone.backgroundColor, color: tone.color }}

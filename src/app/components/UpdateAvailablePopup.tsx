@@ -1,3 +1,4 @@
+import { Button } from './ui/button';
 import { CheckCircle2, Download, Rocket, X } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
 import { useAppUpdateState } from '../hooks/useAppUpdateState.ts';
@@ -68,29 +69,28 @@ export function UpdateAvailablePopup({
             className="pointer-events-none absolute left-[115px] top-6 h-[329px] w-[344px] -rotate-[105deg] rounded-full bg-[radial-gradient(circle_at_center,rgba(164,180,255,0.32)_0%,rgba(164,180,255,0.16)_38%,rgba(164,180,255,0.06)_58%,rgba(255,255,255,0)_76%)]"
           />
 
-          <button
+          <Button variant="ghost" size="icon-sm" className="absolute right-3 top-3"
             type="button"
             onClick={() => {
               void handleCloseUpdate();
             }}
             aria-label="Dismiss update"
-            className="absolute right-3 top-3 flex size-6 items-center justify-center rounded-[12px] text-[#71717a] transition-colors hover:bg-black/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-300"
           >
             <X className="size-4" strokeWidth={1.8} />
-          </button>
+          </Button>
 
           <div className="relative flex flex-col gap-3 p-4">
             <div className="flex flex-col gap-3">
               <div className="flex min-h-4 items-center gap-1">
                 {getPopupIcon(updateState, installBlocked)}
-                <p className="text-[14px] font-semibold leading-6 text-[#71717a]">
+                <p className="text-[14px] font-semibold leading-6 text-[var(--omvra-color-text-secondary)]">
                   {title}
                 </p>
               </div>
 
               {isAvailableDialog ? (
                 <div className="rounded-[12px] bg-[linear-gradient(135deg,rgba(100,108,169,0.10)_0%,rgba(185,197,255,0.16)_100%)] p-3 text-[12px] leading-4 text-[#525965]">
-                  <p className="font-bold text-[#6a7282]">Changes:</p>
+                  <p className="font-bold text-[var(--omvra-color-text-secondary)]">Changes:</p>
                   <div className="mt-3 space-y-3">
                     {highlights.items.length > 0 ? (
                       <ul className="ml-[18px] list-disc space-y-0.5">
@@ -125,7 +125,7 @@ export function UpdateAvailablePopup({
                   className="relative h-9 overflow-hidden rounded-[12px] bg-[#aeadb7]"
                 >
                   <div
-                    className="absolute inset-y-0 left-0 rounded-[12px] bg-[#1a60cb]"
+                    className="absolute inset-y-0 left-0 rounded-[12px] bg-[var(--omvra-color-action-primary)]"
                     style={{ width: `${progressPercent}%` }}
                   />
                   <div className="relative flex h-full items-center justify-center">
@@ -140,28 +140,26 @@ export function UpdateAvailablePopup({
             ) : null}
 
             {showPrimaryButton ? (
-              <button
+              <Button variant="primary" className="self-center"
                 type="button"
                 disabled={isBusy}
                 onClick={() => {
                   void handlePrimaryAction();
                 }}
-                className="flex h-9 items-center justify-center rounded-[12px] bg-[#1a60cb] px-4 text-center text-[14px] font-bold leading-5 text-white transition-colors hover:bg-[#1758b9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 disabled:cursor-wait disabled:bg-[#90aee6]"
               >
                 {buttonLabel}
-              </button>
+              </Button>
             ) : null}
 
             {isAvailableDialog ? (
-              <button
+              <Button variant="ghost" className="self-center"
                 type="button"
                 onClick={() => {
                   void handleRemindLater();
                 }}
-                className="-mt-1 text-center text-[14px] font-bold leading-5 text-[#2d66c7] transition-colors hover:text-[#2456aa] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
               >
                 Remind me later
-              </button>
+              </Button>
             ) : null}
           </div>
         </section>
@@ -212,12 +210,12 @@ function getPrimaryButtonLabel(updateState: AppUpdateState, installBlocked: bool
 function getPopupIcon(updateState: AppUpdateState, installBlocked: boolean) {
   if (installBlocked) return null;
   if (updateState.status === 'downloaded') {
-    return <CheckCircle2 className="size-4 text-[#9ca3af]" strokeWidth={1.8} />;
+    return <CheckCircle2 className="size-4 text-[var(--omvra-color-text-muted)]" strokeWidth={1.8} />;
   }
   if (updateState.status === 'downloading') {
-    return <Download className="size-4 text-[#9ca3af]" strokeWidth={1.8} />;
+    return <Download className="size-4 text-[var(--omvra-color-text-muted)]" strokeWidth={1.8} />;
   }
-  return <Rocket className="size-4 text-[#9ca3af]" strokeWidth={1.8} />;
+  return <Rocket className="size-4 text-[var(--omvra-color-text-muted)]" strokeWidth={1.8} />;
 }
 
 function getChannelLabel(channel: 'stable' | 'rc') {

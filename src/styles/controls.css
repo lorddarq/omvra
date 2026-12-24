@@ -1,0 +1,271 @@
+/* Shared controls, matched state by state to the Figma components (section 1502:4719).
+   They sit in the components layer, so a utility class can still set width or spacing.
+   The React side is in src/app/components/ui. */
+@layer components {
+  /* Buttons: defaultButton, confirmButton, deleteButton, secondaryButton, tertiaryButton, ghostButton, addTaskButton. */
+  .omvra-button {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    width: fit-content;
+    height: 2rem;
+    padding: 0.25rem 0.75rem;
+    border-radius: var(--omvra-radius-control);
+    color: var(--omvra-color-text-primary);
+    font: var(--omvra-font-weight-medium) var(--omvra-text-body) var(--omvra-font-family);
+    white-space: nowrap;
+    outline: none;
+    transition: background-color 150ms ease, box-shadow 150ms ease, color 150ms ease;
+  }
+  .omvra-button:disabled, .omvra-button[aria-disabled='true'] { pointer-events: none; }
+  .omvra-button svg { flex-shrink: 0; pointer-events: none; }
+  .omvra-button svg:not([class*='size-'], [class*='h-']) { width: 1rem; height: 1rem; }
+  .omvra-button:focus-visible { box-shadow: var(--omvra-focus-ring-strong); }
+  .omvra-button--sm { height: 1.75rem; padding: 0.125rem 0.625rem; font: var(--omvra-font-weight-medium) var(--omvra-text-body-small) var(--omvra-font-family); }
+  .omvra-button--lg { height: 2.5rem; padding-inline: 1.25rem; }
+  .omvra-button--icon { width: 2rem; padding: 0; }
+  .omvra-button--icon-sm { width: 1.5rem; height: 1.5rem; padding: 0; border-radius: 0.375rem; }
+
+  .omvra-button--solid {
+    background: var(--omvra-sheen) var(--omvra-button-fill);
+    box-shadow: 0 0 0 1px var(--omvra-button-edge), var(--omvra-elevation-solid);
+    color: var(--omvra-color-text-inverse);
+    font-weight: var(--omvra-font-weight-semibold);
+  }
+  .omvra-button--primary { --omvra-button-fill: var(--omvra-color-action-primary); --omvra-button-edge: rgba(169, 54, 22, 0.7); }
+  .omvra-button--confirm { --omvra-button-fill: var(--omvra-color-action-confirm); --omvra-button-edge: rgba(35, 64, 5, 0.7); }
+  .omvra-button--destructive { --omvra-button-fill: var(--omvra-color-action-danger); --omvra-button-edge: rgba(124, 0, 0, 0.7); }
+  .omvra-button--solid:hover { background-image: var(--omvra-sheen-hover); }
+  .omvra-button--solid:active { background-image: var(--omvra-sheen-pressed); }
+  .omvra-button--solid:focus-visible { box-shadow: 0 0 0 1px var(--omvra-button-edge), var(--omvra-elevation-solid), var(--omvra-focus-ring-strong); }
+  .omvra-button--solid:disabled { opacity: 0.45; }
+
+  .omvra-button--secondary { background: var(--omvra-color-surface-control); }
+  .omvra-button--secondary:hover { background: var(--omvra-color-surface-control-hover); }
+  .omvra-button--secondary:active { background: var(--omvra-color-surface-control-pressed); }
+  .omvra-button--secondary:disabled { background: var(--omvra-color-surface-control-hover); color: var(--omvra-color-text-disabled); }
+
+  .omvra-button--tertiary { gap: 0.5rem; background: var(--omvra-color-surface-default); box-shadow: var(--omvra-elevation-surface); color: var(--omvra-color-text-secondary); }
+  .omvra-button--tertiary:hover { background: var(--omvra-color-surface-subtle); }
+  .omvra-button--tertiary:active { background: var(--omvra-color-surface-muted); }
+  .omvra-button--tertiary:focus-visible { box-shadow: var(--omvra-elevation-surface), var(--omvra-focus-ring); }
+  .omvra-button--tertiary:disabled { opacity: 0.45; }
+
+  .omvra-button--ghost:hover, .omvra-button--ghost:active { background: var(--omvra-color-surface-control-hover); }
+  .omvra-button--ghost:disabled { background: transparent; color: var(--omvra-color-text-disabled); }
+
+  .omvra-button--danger-subtle { background: var(--omvra-color-feedback-danger-surface); color: var(--omvra-color-feedback-danger); }
+  .omvra-button--danger-subtle:hover { background: color-mix(in srgb, var(--omvra-color-feedback-danger-surface), var(--omvra-color-action-danger) 8%); }
+  .omvra-button--danger-subtle:active { background: color-mix(in srgb, var(--omvra-color-feedback-danger-surface), var(--omvra-color-action-danger) 14%); }
+  .omvra-button--danger-subtle:disabled { opacity: 0.45; }
+
+  .omvra-button--link { height: 1.5rem; padding: 0.25rem 0.375rem; border-radius: 0.375rem; color: var(--omvra-color-text-accent); font: var(--omvra-font-weight-medium) var(--omvra-text-description-compact) var(--omvra-font-family); }
+  .omvra-button--link:hover { background: var(--omvra-color-surface-hover); }
+  .omvra-button--link:active { background: var(--omvra-color-surface-control); }
+  .omvra-button--link:focus-visible { box-shadow: var(--omvra-focus-ring); }
+  .omvra-button--link:disabled { background: transparent; color: var(--omvra-color-text-disabled); }
+
+  .omvra-button--create { gap: 0.375rem; height: 2.125rem; padding: 0.5rem 0.625rem; border: 1px solid var(--omvra-color-border-create); background: var(--omvra-color-surface-create); color: var(--omvra-color-text-create); }
+  .omvra-button--create:hover { background: var(--omvra-color-surface-create-hover); }
+  .omvra-button--create:active { background: var(--omvra-color-surface-create-pressed); }
+  .omvra-button--create:focus-visible { box-shadow: var(--omvra-focus-ring); }
+  .omvra-button--create:disabled { opacity: 0.45; }
+
+  /* Fields: defaultInput, inputSearch, textArea, select (toolbar) and the select used in forms. */
+  .omvra-field {
+    width: 100%;
+    min-width: 0;
+    height: 2.5rem;
+    padding: 0 0.75rem;
+    border: 0;
+    border-radius: var(--omvra-radius-control);
+    background-color: var(--omvra-color-surface-default);
+    box-shadow: var(--omvra-elevation-surface);
+    color: var(--omvra-color-text-heading);
+    font: var(--omvra-font-weight-medium) var(--omvra-text-body) var(--omvra-font-family);
+    outline: none;
+    transition: background-color 150ms ease, box-shadow 150ms ease;
+  }
+  .omvra-field--sm { height: 2rem; padding-inline: 0.5rem; }
+  .omvra-field::placeholder, .omvra-field[data-placeholder] { color: var(--omvra-color-text-muted); opacity: 1; }
+  .omvra-field:hover:not(:disabled, :focus-visible, [readonly]) { background-color: var(--omvra-color-surface-subtle); }
+  .omvra-field:focus-visible, .omvra-field[data-state='open'] { box-shadow: var(--omvra-elevation-surface), var(--omvra-focus-ring); }
+  .omvra-field[aria-invalid='true'], .omvra-field:focus-visible[aria-invalid='true'] { box-shadow: var(--omvra-elevation-surface), 0 0 0 2px var(--omvra-color-border-danger); }
+  .omvra-field:disabled { cursor: not-allowed; opacity: 0.45; }
+  .omvra-field:read-only:is(input, textarea) { background-color: var(--omvra-color-surface-canvas); }
+
+  .omvra-field--search { height: 2rem; padding: 0.25rem 0.75rem 0.25rem 1.75rem; color: var(--omvra-color-text-body); }
+
+  .omvra-field--textarea { height: auto; min-height: 6rem; padding: 0.5rem 0.75rem; border: 1px solid var(--omvra-color-border-strong); border-radius: var(--omvra-radius-textarea); box-shadow: none; resize: none; }
+  .omvra-field--textarea:hover:not(:disabled, :focus-visible, [readonly]) { border-color: var(--omvra-color-border-control); background-color: var(--omvra-color-surface-default); }
+  .omvra-field--textarea:focus-visible { box-shadow: var(--omvra-focus-ring); }
+  .omvra-field--textarea[aria-invalid='true'], .omvra-field--textarea:focus-visible[aria-invalid='true'] { box-shadow: 0 0 0 2px var(--omvra-color-border-danger); }
+
+  .omvra-field--select { display: flex; align-items: center; gap: 0.5rem; padding-right: 2rem; text-align: left; white-space: nowrap; }
+  select.omvra-field--select {
+    display: block;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 16 16' stroke='%2371717a' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5.5 6 2.5-2.5L10.5 6m-5 4L8 12.5l2.5-2.5'/%3E%3C/svg%3E");
+    background-position: right 0.5rem center;
+    background-repeat: no-repeat;
+    background-size: 1rem;
+    text-overflow: ellipsis;
+  }
+
+  .omvra-field--filter {
+    width: max-content;
+    height: 2rem;
+    padding: 0.25rem 1.75rem 0.25rem 0.5rem;
+    background: var(--omvra-sheen) var(--omvra-color-surface-subtle);
+    box-shadow: 0 0 1px 1px rgba(218, 218, 218, 0.7), 0 2px 2px rgba(0, 0, 0, 0.05);
+    color: var(--omvra-color-text-primary);
+  }
+  .omvra-field--filter:hover:not(:disabled, :focus-visible), .omvra-field--filter:active, .omvra-field--filter[data-state='open'] { background-color: var(--omvra-color-feedback-neutral-surface); }
+  .omvra-field--filter:focus-visible, .omvra-field--filter[data-state='open'] { box-shadow: 0 0 1px 1px rgba(218, 218, 218, 0.7), var(--omvra-focus-ring); }
+
+  /* toggle */
+  .omvra-toggle { display: inline-flex; flex-shrink: 0; align-items: center; width: 2rem; height: 1rem; padding: 0.125rem; border-radius: var(--omvra-radius-pill); background: #d4d4d8; outline: none; transition: background-color 150ms ease; }
+  .omvra-toggle:hover { background: color-mix(in srgb, #d4d4d8, #000 6%); }
+  .omvra-toggle[data-state='checked'] { background: var(--omvra-color-action-primary); }
+  .omvra-toggle[data-state='checked']:hover { background: color-mix(in srgb, var(--omvra-color-action-primary), #fff 12%); }
+  .omvra-toggle:focus-visible { box-shadow: var(--omvra-focus-ring-strong); }
+  .omvra-toggle:disabled { cursor: not-allowed; opacity: 0.5; }
+  .omvra-toggle-thumb { width: 0.75rem; height: 0.75rem; border-radius: var(--omvra-radius-pill); background: #fff; transition: transform 150ms ease; }
+  .omvra-toggle[data-state='checked'] .omvra-toggle-thumb { transform: translateX(1rem); }
+
+  /* checkbox and radioControl. One class serves the Radix control, a native input and the drawn indicator. */
+  .omvra-checkbox, .omvra-radio {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 1rem;
+    height: 1rem;
+    margin: 0;
+    appearance: none;
+    border: 1px solid var(--omvra-color-border-control);
+    border-radius: 0.375rem;
+    background: var(--omvra-color-surface-default) center / 0.75rem no-repeat;
+    outline: none;
+    transition: background-color 150ms ease, box-shadow 150ms ease;
+  }
+  .omvra-checkbox:hover, .omvra-radio:hover { background-color: var(--omvra-color-feedback-neutral-surface); }
+  .omvra-checkbox:is(:checked, [data-state='checked']) {
+    border-color: transparent;
+    background-color: var(--omvra-color-indicator-positive);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 12 12' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.75 3.5 5.25 8 2.25 5'/%3E%3C/svg%3E");
+  }
+  .omvra-checkbox:is(:indeterminate, [data-state='indeterminate']):not([data-state='unchecked']) {
+    border-color: transparent;
+    background-color: var(--omvra-color-border-control);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' stroke='%23fff' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M3 6h6'/%3E%3C/svg%3E");
+  }
+  .omvra-checkbox:is(:focus-visible), .omvra-radio:focus-visible, .peer:focus-visible ~ * .omvra-checkbox { box-shadow: var(--omvra-focus-ring); }
+  .omvra-checkbox:disabled, .omvra-radio:disabled, .omvra-checkbox[data-disabled] { cursor: not-allowed; opacity: 0.45; }
+  .omvra-radio { border-radius: var(--omvra-radius-pill); }
+  .omvra-radio:is(:checked, [data-state='checked']) { border: 2px solid var(--omvra-color-border-accent); background: radial-gradient(circle, var(--omvra-color-action-primary) 0 0.25rem, transparent 0.28rem); }
+
+  /* dropdown and dropdownItem */
+  .omvra-menu { border: 0; border-radius: var(--omvra-radius-surface); background: var(--omvra-color-surface-default); box-shadow: var(--omvra-elevation-floating); color: var(--omvra-color-text-primary); }
+  .omvra-menu-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: 2rem;
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.5rem;
+    color: #67676f;
+    font: var(--omvra-font-weight-medium) var(--omvra-text-body-relaxed) var(--omvra-font-family);
+    text-align: left;
+    outline: none;
+    cursor: default;
+    user-select: none;
+  }
+  .dark .omvra-menu-item { color: var(--omvra-color-text-secondary); }
+  .omvra-menu-item svg { flex-shrink: 0; pointer-events: none; }
+  .omvra-menu-item svg:not([class*='size-'], [class*='h-']) { width: 1rem; height: 1rem; }
+  .omvra-menu-item:is(:hover, :focus, [data-highlighted], [data-state='open']) { background: var(--omvra-color-feedback-neutral-surface); }
+  .omvra-menu-item:focus-visible:not([data-highlighted]) { box-shadow: inset 0 0 0 1px var(--omvra-color-focus); }
+  .omvra-menu-item[data-variant='destructive'] { color: var(--omvra-color-indicator-danger); }
+  .dark .omvra-menu-item[data-variant='destructive'] { color: var(--omvra-color-feedback-danger); }
+  .omvra-menu-item[data-variant='destructive']:is(:hover, :focus, [data-highlighted]) { background: var(--omvra-color-feedback-danger-surface); }
+  .omvra-menu-item:is(:disabled, [data-disabled]) { background: transparent; color: var(--omvra-color-text-disabled); pointer-events: none; }
+
+  /* statusPill */
+  .omvra-pill { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; gap: 0.25rem; width: fit-content; padding: 0.1875rem 0.5rem; overflow: hidden; border: 0; border-radius: var(--omvra-radius-pill); font: var(--omvra-font-weight-medium) var(--omvra-text-description-small) var(--omvra-font-family); white-space: nowrap; }
+  .omvra-pill svg { width: 0.75rem; height: 0.75rem; pointer-events: none; }
+
+  .omvra-tone-neutral { background: var(--omvra-color-feedback-neutral-surface); color: var(--omvra-color-text-secondary); }
+  .omvra-tone-info { background: var(--omvra-color-feedback-info-surface); color: var(--omvra-color-feedback-info); }
+  .omvra-tone-positive { background: var(--omvra-color-feedback-positive-surface); color: var(--omvra-color-feedback-positive); }
+  .omvra-tone-warning { background: var(--omvra-color-feedback-warning-surface); color: var(--omvra-color-feedback-warning); }
+  .omvra-tone-danger { background: var(--omvra-color-feedback-danger-surface); color: var(--omvra-color-feedback-danger); }
+
+  /* Notices that stay on screen. */
+  .omvra-notice { width: 100%; padding: 0.75rem 1rem; border-radius: var(--omvra-radius-toast); font: var(--omvra-font-weight-medium) var(--omvra-text-body-small) var(--omvra-font-family); }
+  .omvra-notice--sm { padding: 0.5rem 0.75rem; border-radius: var(--omvra-radius-control); font: var(--omvra-font-weight-medium) var(--omvra-text-description-compact) var(--omvra-font-family); }
+
+  /* fieldHeader, fieldHint */
+  .omvra-label { display: flex; align-items: center; gap: 0.5rem; color: var(--omvra-color-text-body); font: var(--omvra-font-weight-medium) var(--omvra-text-body-small) var(--omvra-font-family); user-select: none; }
+  .omvra-hint { color: var(--omvra-color-text-muted); font: var(--omvra-font-weight-medium) var(--omvra-text-description-compact) var(--omvra-font-family); }
+
+  /* tableHeader, tableCell */
+  .omvra-table { width: 100%; border-collapse: separate; border-spacing: 0; color: var(--omvra-color-text-body); font: var(--omvra-font-weight-medium) var(--omvra-text-body-small) var(--omvra-font-family); }
+  .omvra-table th { padding: 0.5rem 0.375rem; border-bottom: 1px solid var(--omvra-color-border-default); color: var(--omvra-color-text-muted); font-weight: var(--omvra-font-weight-medium); text-align: left; }
+  .omvra-table td { padding: 0.75rem 0.375rem; }
+  .omvra-table tbody tr:hover td { background: var(--omvra-color-surface-hover); }
+  .omvra-table td:first-child { border-radius: 0.5rem 0 0 0.5rem; }
+  .omvra-table td:last-child { border-radius: 0 0.5rem 0.5rem 0; }
+
+  /* tab */
+  .omvra-tab { display: inline-flex; align-items: center; gap: 0.375rem; padding: 0.375rem 0 0.5rem; border-bottom: 2px solid transparent; color: var(--omvra-color-text-secondary); font: var(--omvra-font-weight-medium) var(--omvra-text-body-small) var(--omvra-font-family); outline: none; }
+  .omvra-tab[data-state='active'] { border-color: var(--omvra-color-border-selected); color: var(--omvra-color-text-body); }
+  .omvra-tab:focus-visible { border-radius: 0.25rem; box-shadow: var(--omvra-focus-ring); }
+  .omvra-tab:disabled { opacity: 0.45; }
+
+  /* White panels and grouped sections. */
+  .omvra-surface, .omvra-panel-section { border-radius: var(--omvra-radius-surface); background: var(--omvra-color-surface-default); box-shadow: var(--omvra-elevation-surface); }
+  .omvra-panel-section { padding: var(--omvra-space-4); }
+
+  .omvra-action-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--omvra-space-2); }
+
+  /* stepperTimeline and monthNavigationButton */
+  .omvra-date-nav { display: inline-flex; align-items: center; gap: 0.25rem; height: 2.25rem; padding: 0.25rem; border-radius: 0.75rem; background: var(--omvra-color-surface-hover); }
+  .omvra-date-nav > * { display: inline-flex; }
+  .omvra-date-nav .omvra-button { height: 1.75rem; border-radius: 0.375rem; background: transparent; box-shadow: none; color: var(--omvra-color-text-primary); }
+  .omvra-date-nav .omvra-button--icon { width: 1.375rem; color: var(--omvra-color-icon-default); }
+  .omvra-date-nav .omvra-button:hover { background: var(--omvra-color-surface-hover); }
+  .omvra-date-nav .omvra-button:active { background: var(--omvra-color-surface-control); }
+  .omvra-date-nav .omvra-button:focus-visible { box-shadow: var(--omvra-focus-ring); }
+  .omvra-date-nav .omvra-button:disabled { opacity: 0.35; }
+}
+
+[data-slot='card'], [data-slot='dialog-content'], [data-slot='sheet-content'] {
+  border-color: var(--omvra-color-border-subtle);
+  background-color: var(--omvra-color-surface-default);
+  color: var(--omvra-color-text-primary);
+}
+
+/* toast. Sonner sets its own styles outside any layer, so these need !important. */
+[data-sonner-toast] {
+  gap: 0.625rem !important;
+  padding: 0.75rem 1rem !important;
+  border: 0 !important;
+  border-radius: var(--omvra-radius-toast) !important;
+  background: var(--omvra-color-surface-default) !important;
+  box-shadow: var(--omvra-elevation-floating) !important;
+  font-family: var(--omvra-font-family) !important;
+}
+[data-sonner-toast] [data-title] { color: #525965 !important; font: var(--omvra-font-weight-medium) var(--omvra-text-description-compact) var(--omvra-font-family) !important; }
+.dark [data-sonner-toast] [data-title] { color: var(--omvra-color-text-primary) !important; }
+[data-sonner-toast] [data-description] { color: var(--omvra-color-text-secondary) !important; font: var(--omvra-font-weight-medium) var(--omvra-text-description) var(--omvra-font-family) !important; }
+[data-sonner-toast] [data-icon] { align-self: flex-start; width: 0.75rem !important; height: 1rem !important; margin: 0 !important; }
+[data-sonner-toast] [data-button] { height: 1.5rem !important; padding: 0 0.5rem !important; border-radius: 0.375rem !important; background: var(--omvra-color-surface-control) !important; color: var(--omvra-color-text-primary) !important; font: var(--omvra-font-weight-medium) var(--omvra-text-description-compact) var(--omvra-font-family) !important; }
+.omvra-toast-dot { width: 0.5rem; height: 0.5rem; border-radius: var(--omvra-radius-pill); background: currentColor; box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 20%, transparent); }
+[data-sonner-toast] [data-icon] { color: var(--omvra-color-indicator-neutral); }
+[data-sonner-toast][data-type='success'] [data-icon] { color: var(--omvra-color-indicator-positive); }
+[data-sonner-toast][data-type='error'] [data-icon] { color: var(--omvra-color-indicator-danger); }
+[data-sonner-toast][data-type='warning'] [data-icon] { color: var(--omvra-color-indicator-warning); }
+[data-sonner-toast][data-type='info'] [data-icon] { color: var(--omvra-color-indicator-info); }

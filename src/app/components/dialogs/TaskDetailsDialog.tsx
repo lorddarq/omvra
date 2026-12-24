@@ -1,3 +1,4 @@
+import { Button } from '../ui/button';
 import { Task, TimelineSwimlane, Person, TaskStatus, StatusColumn, ProjectMilestone, TaskAttachment } from '../../types';
 import { useMemo, useState } from 'react';
 import { FileText } from 'lucide-react';
@@ -379,13 +380,12 @@ export function TaskDetailsDialog({
             id="task-description"
             title="Description"
             headerAction={isLongDescription ? (
-              <button
+              <Button variant="tertiary" size="sm"
                 type="button"
-                className="rounded-full border border-black/10 px-3 py-1 text-xs font-medium text-[#71717a] hover:bg-[#71717a]/5"
                 onClick={() => setIsDescriptionExpanded(value => !value)}
               >
                 {isDescriptionExpanded ? 'Collapse' : 'Expand'}
-              </button>
+              </Button>
             ) : undefined}
           >
             <TaskDescriptionSection notes={task?.notes} isExpanded={isDescriptionExpanded} />
@@ -431,14 +431,13 @@ export function TaskDetailsDialog({
             id="task-attachments"
             title="Attachments"
             headerAction={(
-              <button
+              <Button variant="link"
                 type="button"
                 onClick={handleAddAttachments}
                 disabled={!task || !onUpdateAttachments || !window.electron?.attachments?.pick}
-                className="text-sm font-semibold leading-5 text-[#1a60cb] hover:text-[#004ec5] disabled:cursor-not-allowed disabled:text-[#a5a5ac]"
               >
                 Add
-              </button>
+              </Button>
             )}
           >
             <TaskAttachmentsSection

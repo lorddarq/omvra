@@ -51,7 +51,7 @@ export function AppHeader({
       <div className="flex items-center gap-2">
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button variant="ghost" size="icon" onClick={onOpenPeople} aria-label="Open people settings" className="text-[#8B8B93]">
+            <Button variant="ghost" size="icon" onClick={onOpenPeople} aria-label="Open people settings">
               <UsersIcon />
             </Button>
           </TooltipTrigger>
@@ -59,7 +59,7 @@ export function AppHeader({
         </Tooltip>
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button variant="ghost" size="icon" onClick={onOpenAgents} aria-label="Open agents settings" className="text-[#8B8B93]">
+            <Button variant="ghost" size="icon" onClick={onOpenAgents} aria-label="Open agents settings">
               <AgentIcon />
             </Button>
           </TooltipTrigger>
@@ -67,7 +67,7 @@ export function AppHeader({
         </Tooltip>
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button variant="ghost" size="icon" onClick={onOpenPreferences} aria-label="Open preferences" className="text-[#8B8B93]">
+            <Button variant="ghost" size="icon" onClick={onOpenPreferences} aria-label="Open preferences">
               <GearIcon />
             </Button>
           </TooltipTrigger>

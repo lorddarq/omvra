@@ -13,7 +13,7 @@ export function TaskDescriptionSection({ notes, isExpanded = false }: TaskDescri
   return (
     <div className="min-w-0 space-y-4">
       <div
-        className={`relative min-w-0 max-w-full overflow-hidden rounded-xl border border-[#71717a]/10 bg-white p-4 text-xs leading-4 text-[#6a7282] ${
+        className={`relative min-w-0 max-w-full overflow-hidden rounded-xl border border-[#71717a]/10 bg-white p-4 text-xs leading-4 text-[var(--omvra-color-text-secondary)] ${
           isLongDescription && !isExpanded ? 'max-h-[300px]' : ''
         }`}
       >

@@ -1,3 +1,4 @@
+import { Button } from '../ui/button';
 import { FilesCopyIcon } from '../icons/FilesCopyIcon';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
@@ -15,11 +16,7 @@ interface McpCommandSettingsSectionProps {
   onCopyTunnelCommand: () => void;
 }
 
-const LABEL_CLASS = 'text-sm font-semibold leading-5 text-[#71717a]';
-const DESCRIPTION_CLASS = 'text-xs leading-4 text-[#6a7282] text-pretty';
-const FIELD_CLASS =
-  'h-8 rounded-xl border-[#e5e7eb] bg-white px-2 text-sm font-medium text-[#71717a] shadow-[0_1px_2px_rgba(0,0,0,0.04)] placeholder:text-[#b5b5ba] focus-visible:ring-gray-200';
-
+const DESCRIPTION_CLASS = 'text-xs leading-4 text-[var(--omvra-color-text-secondary)] text-pretty';
 export function McpCommandSettingsSection({
   testCommand,
   writeCommand,
@@ -85,21 +82,20 @@ function CommandField({
 }) {
   return (
     <div className="space-y-3">
-      <Label htmlFor={id} className={LABEL_CLASS}>
+      <Label htmlFor={id}>
         {title}
       </Label>
       <p className={DESCRIPTION_CLASS}>{description}</p>
       <div className="relative">
-        <Input id={id} value={command.replace(/\s+/g, ' ')} readOnly className={`${FIELD_CLASS} pr-10`} />
-        <button
+        <Input id={id} value={command.replace(/\s+/g, ' ')} readOnly className="pr-10" />
+        <Button variant="ghost" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2"
           type="button"
           onClick={onCopy}
           aria-label={copied ? 'Copied' : `Copy ${title}`}
           title={copied ? 'Copied' : `Copy ${title}`}
-          className="absolute right-2 top-1/2 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-lg text-[#71717a] outline-none transition-[background-color,color] hover:bg-zinc-500/10 hover:text-[#4b4b54] focus-visible:ring-2 focus-visible:ring-gray-300"
         >
           <FilesCopyIcon className="size-4" />
-        </button>
+        </Button>
       </div>
       {footer && <p className={DESCRIPTION_CLASS}>{footer}</p>}
     </div>

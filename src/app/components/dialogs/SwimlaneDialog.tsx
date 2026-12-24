@@ -94,25 +94,24 @@ export function SwimlaneDialog({
         showClose={false}
         aria-describedby={undefined}
         overlayClassName="omvra-settings-overlay"
-        className="w-[min(429px,calc(100vw-2rem))] gap-0 overflow-hidden rounded-[28px] border border-black/5 bg-white p-0 shadow-[0_24px_70px_rgba(15,23,42,0.24)] sm:max-w-none"
+        className="w-[min(429px,calc(100vw-2rem))] gap-0 overflow-hidden p-0 sm:max-w-none"
       >
         <div className="flex items-start justify-between px-8 pb-0 pt-8">
-          <DialogTitle className="text-[15px] font-medium tracking-[-0.02em] text-[#67676f]">
+          <DialogTitle className="text-[15px] font-medium tracking-[-0.02em] text-[var(--omvra-color-text-secondary)]">
             {swimlane ? 'Edit Swimlane' : 'Create Swimlane'}
           </DialogTitle>
-          <button
+          <Button variant="ghost" size="icon"
             type="button"
             onClick={onClose}
-            className="inline-flex size-8 items-center justify-center rounded-full text-[#2f2f35] transition-colors hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/10"
             aria-label="Close dialog"
           >
             <X className="size-5 stroke-[1.75]" />
-          </button>
+          </Button>
         </div>
 
         <div className="space-y-5 px-8 pb-8 pt-7">
           <div className="space-y-2">
-            <Label htmlFor="name" className="text-[15px] font-medium text-[#67676f]">
+            <Label htmlFor="name">
               Swimlane name
             </Label>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_128px]">
@@ -122,9 +121,8 @@ export function SwimlaneDialog({
                 onChange={(event) => setName(event.target.value)}
                 placeholder={swimlane ? '' : 'Swimlane name'}
                 autoFocus
-                className="h-9 rounded-[13px] border-[#d9d9df] bg-white px-3 text-[15px] font-normal text-[#3d3d45] shadow-none placeholder:text-[#b7b7c0] focus-visible:border-[#d0d0d7] focus-visible:ring-2 focus-visible:ring-black/5"
               />
-              <div className="relative flex h-9 items-center rounded-[13px] border border-[#d9d9df] bg-white pl-3 pr-3 focus-within:border-[#d0d0d7] focus-within:ring-2 focus-within:ring-black/5">
+              <div className="omvra-field relative flex items-center focus-within:shadow-[var(--omvra-focus-ring)]">
                 <input
                   id="color"
                   type="color"
@@ -142,42 +140,41 @@ export function SwimlaneDialog({
                   value={color}
                   onChange={(event) => setColor(event.target.value)}
                   placeholder={FALLBACK_SWIMLANE_COLOR}
-                  className="h-full border-0 bg-transparent px-0 py-0 font-mono text-[15px] text-[#3d3d45] shadow-none focus-visible:ring-0"
+                  className="h-full bg-transparent px-0 font-mono shadow-none focus-visible:shadow-none"
                 />
               </div>
             </div>
-            <p className="max-w-[365px] text-[13px] leading-4 text-[#71717a]">
+            <p className="max-w-[365px] text-[13px] leading-4 text-[var(--omvra-color-text-secondary)]">
               Assign a default color for the swimlane to help you identify timeline rows faster.
             </p>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="swimlane-repository-folder" className="text-[15px] font-medium text-[#67676f]">Repository folder</Label>
+            <Label htmlFor="swimlane-repository-folder">Repository folder</Label>
             <Input
               id="swimlane-repository-folder"
               value={repositoryFolder}
               onChange={(event) => setRepositoryFolder(event.target.value)}
               placeholder="/absolute/path/to/project"
-              className="h-9 rounded-[13px] border-[#d9d9df] bg-white px-3 text-[14px] text-[#3d3d45] shadow-none focus-visible:border-[#d0d0d7] focus-visible:ring-2 focus-visible:ring-black/5"
             />
-            <p className="max-w-[365px] text-[13px] leading-4 text-[#71717a]">Default working folder for task execution. A task-level override takes precedence.</p>
+            <p className="max-w-[365px] text-[13px] leading-4 text-[var(--omvra-color-text-secondary)]">Default working folder for task execution. A task-level override takes precedence.</p>
           </div>
 
           <div className="space-y-2">
             <div className="flex items-baseline justify-between gap-3">
-              <Label htmlFor="swimlane-description" className="text-[15px] font-medium text-[#67676f]">
+              <Label htmlFor="swimlane-description">
                 Description
               </Label>
-              <span className="text-xs text-[#8a8a92]">Supports Markdown</span>
+              <span className="text-xs text-[var(--omvra-color-text-muted)]">Supports Markdown</span>
             </div>
             <Textarea
               id="swimlane-description"
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               placeholder="Describe this project in markdown..."
-              className="min-h-[96px] rounded-[16px] border-[#d9d9df] bg-white px-3 py-2 text-[14px] text-[#3d3d45] shadow-none placeholder:text-[#b7b7c0] focus-visible:border-[#d0d0d7] focus-visible:ring-2 focus-visible:ring-black/5"
+              className="min-h-[96px]"
             />
-            <p className="max-w-[365px] text-[13px] leading-4 text-[#71717a]">
+            <p className="max-w-[365px] text-[13px] leading-4 text-[var(--omvra-color-text-secondary)]">
               Add a short note so agents can understand the purpose of this swimlane at a glance.
             </p>
           </div>
@@ -187,9 +184,8 @@ export function SwimlaneDialog({
               {swimlane && onDelete && (
                 <Button
                   type="button"
-                  variant="destructive"
+                  variant="destructive-subtle"
                   onClick={() => setDeleteConfirmOpen(true)}
-                  className="h-8 rounded-[13px] border-[#f0c8c8] bg-[#fbeaea] px-4 text-[15px] font-normal text-[#ff0000] shadow-none hover:bg-[#f7dddd] hover:text-[#ff0000]"
                 >
                   Delete
                 </Button>
@@ -204,7 +200,7 @@ export function SwimlaneDialog({
               >
                 Cancel
               </Button>
-              <Button
+              <Button variant={swimlane ? 'confirm' : 'primary'}
                 type="button"
                 size="sm"
                 onClick={handleSave}

@@ -40,7 +40,7 @@ function AppContent({ performanceLoggingEnabled }: { performanceLoggingEnabled: 
   if (!appShell.isHydrated) {
     return (
       <div
-        className="flex h-dvh items-center justify-center bg-gray-50 text-sm text-gray-500"
+        className="flex h-dvh items-center justify-center bg-gray-50 text-sm text-[var(--omvra-color-text-secondary)]"
         role="status"
         aria-live="polite"
       >

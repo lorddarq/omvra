@@ -6,7 +6,7 @@ import type { ArchiveVisibility } from '../utils/archiving';
 import { MILESTONE_HEALTH_VISUALS } from '../utils/roadmap';
 import { TodayButton } from './TodayButton';
 import { Button } from './ui/button';
-import { Input } from './ui/input';
+import { SearchInput } from './ui/search-input';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import {
   Select,
@@ -15,7 +15,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from './ui/select';
-import { MagnifierIcon } from './icons/MagnifierIcon';
 
 export type RoadmapDateWindow = 'all' | '30' | '90' | 'overdue';
 
@@ -65,31 +64,30 @@ export function RoadmapToolbar({
   return (
     <div className="kanban-toolbar">
       <div className="kanban-toolbar-search">
-        <MagnifierIcon className="kanban-toolbar-search-icon" />
         <Tooltip>
           <TooltipTrigger asChild>
-            <Input type="search" value={searchQuery} onChange={(event) => onSearchQueryChange(event.target.value)} placeholder="Search" className="kanban-toolbar-search-input" />
+            <SearchInput value={searchQuery} onChange={(event) => onSearchQueryChange(event.target.value)} placeholder="Search" />
           </TooltipTrigger>
           <TooltipContent side="bottom">Search milestones, projects, or linked tasks</TooltipContent>
         </Tooltip>
       </div>
       <div className="roadmap-toolbar-center" aria-label="Roadmap date navigation">
         {showTimelineNavigation ? (
-          <div className="timeline-toolbar-controls" aria-label="Roadmap navigation">
+          <div className="omvra-date-nav" aria-label="Roadmap navigation">
             <Tooltip>
               <TooltipTrigger asChild>
-                <button type="button" onClick={onScrollTimelineLeft} className="timeline-icon-button timeline-icon-button-left" aria-label="Scroll roadmap left">
+                <Button variant="ghost" size="icon" type="button" onClick={onScrollTimelineLeft} aria-label="Scroll roadmap left">
                   <ChevronLeft className="h-4 w-4" />
-                </button>
+                </Button>
               </TooltipTrigger>
               <TooltipContent side="bottom">Scroll roadmap left</TooltipContent>
             </Tooltip>
             <TodayButton onClick={onScrollToToday} />
             <Tooltip>
               <TooltipTrigger asChild>
-                <button type="button" onClick={onScrollTimelineRight} className="timeline-icon-button timeline-icon-button-right" aria-label="Scroll roadmap right">
+                <Button variant="ghost" size="icon" type="button" onClick={onScrollTimelineRight} aria-label="Scroll roadmap right">
                   <ChevronRight className="h-4 w-4" />
-                </button>
+                </Button>
               </TooltipTrigger>
               <TooltipContent side="bottom">Scroll roadmap right</TooltipContent>
             </Tooltip>
@@ -171,7 +169,7 @@ export function RoadmapToolbar({
 
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button type="button" variant="primary" onClick={onAddMilestone} className="kanban-toolbar-add-board">
+            <Button type="button" variant="primary" onClick={onAddMilestone}>
               <Plus className="size-4" />
               {condensedUI ? null : <span>Add milestone</span>}
             </Button>
@@ -207,7 +205,7 @@ function RoadmapFilterSelect({
       <Select value={value} onValueChange={onValueChange}>
         <Tooltip>
           <TooltipTrigger asChild>
-            <SelectTrigger size="sm" className={`kanban-filter-trigger ${active ? 'is-active' : ''}`}>
+            <SelectTrigger size="filter">
               <SelectValue placeholder={placeholder} />
             </SelectTrigger>
           </TooltipTrigger>

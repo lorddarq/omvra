@@ -242,19 +242,19 @@ export function AppPanels({
         )}
       </Suspense>
 
-      {shouldRenderMilestoneDetailsDialog && <DeferredSurface load={loadMilestoneDetailsDialog} errorLabel="Milestone details" fallback={<div role="status" className="p-6 text-sm text-gray-500">Loading milestone details...</div>} componentProps={{
+      {shouldRenderMilestoneDetailsDialog && <DeferredSurface load={loadMilestoneDetailsDialog} errorLabel="Milestone details" fallback={<div role="status" className="p-6 text-sm text-[var(--omvra-color-text-secondary)]">Loading milestone details...</div>} componentProps={{
         isOpen: Boolean(dialogs.detailsMilestone), onClose: milestoneActions.onCloseMilestoneDetails, onEdit: milestoneActions.onEditMilestoneFromDetails, onDelete: milestoneActions.onDeleteMilestone, onArchive: milestoneActions.onArchiveMilestone, onRestore: milestoneActions.onRestoreMilestone, onTaskClick: milestoneActions.onMilestoneTaskClick, milestone: workspace.milestones.find(milestone => milestone.id === dialogs.detailsMilestone?.id) ?? dialogs.detailsMilestone, projects: workspace.timelineSwimlanes, tasks: workspace.tasks, statusColumns: workspace.statusColumns, readModel: workspace.readModel,
       }} />}
 
-      {shouldRenderMilestoneDialog && <DeferredSurface load={loadMilestoneDialog} errorLabel="Milestone dialog" fallback={<div role="status" className="p-6 text-sm text-gray-500">Loading milestone dialog...</div>} componentProps={{
+      {shouldRenderMilestoneDialog && <DeferredSurface load={loadMilestoneDialog} errorLabel="Milestone dialog" fallback={<div role="status" className="p-6 text-sm text-[var(--omvra-color-text-secondary)]">Loading milestone dialog...</div>} componentProps={{
         isOpen: dialogs.isMilestoneDialogOpen, onClose: milestoneActions.onCloseMilestoneDialog, onSave: milestoneActions.onSaveMilestone, onDelete: milestoneActions.onDeleteMilestone, onUpdateTaskDependencies: milestoneActions.onUpdateRoadmapTaskDependencies, milestone: dialogs.selectedMilestone, projects: workspace.timelineSwimlanes, statusColumns: workspace.statusColumns, tasks: workspace.tasks, readModel: workspace.readModel,
       }} />}
 
-      {shouldRenderSwimlaneDialog && <DeferredSurface load={loadSwimlaneDialog} errorLabel="Swimlane dialog" fallback={<div role="status" className="p-6 text-sm text-gray-500">Loading swimlane dialog...</div>} componentProps={{
+      {shouldRenderSwimlaneDialog && <DeferredSurface load={loadSwimlaneDialog} errorLabel="Swimlane dialog" fallback={<div role="status" className="p-6 text-sm text-[var(--omvra-color-text-secondary)]">Loading swimlane dialog...</div>} componentProps={{
         isOpen: dialogs.isSwimlaneDialogOpen, onClose: adminActions.onCloseSwimlaneDialog, onSave: adminActions.onSaveSwimlane, onDelete: adminActions.onDeleteSwimlane, swimlane: dialogs.selectedSwimlane,
       }} />}
 
-      {shouldRenderPreferences && <DeferredSurface load={loadPreferencesPanel} errorLabel="Preferences" fallback={<div role="status" className="p-6 text-sm text-gray-500">Loading preferences...</div>} componentProps={{
+      {shouldRenderPreferences && <DeferredSurface load={loadPreferencesPanel} errorLabel="Preferences" fallback={<div role="status" className="p-6 text-sm text-[var(--omvra-color-text-secondary)]">Loading preferences...</div>} componentProps={{
         isOpen: dialogs.isPreferencesOpen, onClose: adminActions.onClosePreferences,
         initialAnchor: dialogs.preferencesInitialAnchor,
         statusColumns: workspace.statusColumns,

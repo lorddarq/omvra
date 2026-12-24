@@ -16,12 +16,12 @@ test('[Shared: EmptyStateCard] both the compact and full variants support a titl
   );
   assert.match(
     source,
-    /\{description \? \(\s*<p className="mt-0\.5 text-xs leading-4 text-\[#6a7282\]">\{description\}<\/p>\s*\) : null\}/,
+    /\{description \? \(\s*<p className="[^"]*">\{description\}<\/p>\s*\) : null\}/,
     'The compact variant must render the description when provided, not silently drop it for space',
   );
   assert.match(
     source,
-    /\{action \? <div className="mt-5 flex justify-center">\{action\}<\/div> : null\}/,
+    /\{action \? <div className="[^"]*">\{action\}<\/div> : null\}/,
     'The full variant must render the provided action beneath the description so the empty state is never a dead end',
   );
 });
@@ -39,12 +39,12 @@ test('[Shared: ExecutionNotice] a notice can always name a concrete next step an
   const source = readComponent('ExecutionNotice.tsx');
   assert.match(
     source,
-    /\{nextStep && <div className="mt-2 border-t border-current\/10 pt-2 text-\[11px\]"><span className="font-semibold">Next step:<\/span> \{nextStep\}<\/div>\}/,
+    /\{nextStep && <div className="[^"]*"><span className="[^"]*">Next step:<\/span> \{nextStep\}<\/div>\}/,
     'When a caller supplies nextStep, ExecutionNotice must render it as a visually distinct next-step line',
   );
   assert.match(
     source,
-    /\{actionLabel && onAction && <button type="button" onClick=\{onAction\}/,
+    /\{actionLabel && onAction && <Button [^>]*onClick=\{onAction\}/,
     'When a caller supplies both actionLabel and onAction, ExecutionNotice must render a working recovery action, not just descriptive text',
   );
 });

@@ -103,7 +103,7 @@ test('the supervisor owns a live session registry and a reopenable active-sessio
   const pendingActionsIndex = execution.indexOf("onRespond={(request, action, optionId) => void respondToRequest(request, action, optionId)}");
   assert.ok(pendingActionsIndex > activityIndex, 'Pending request actions must remain beside the anchored composer area');
   const permissionCard = readComponent('RuntimePermissionCard.tsx');
-  assert.match(permissionCard, />Deny<\/button>/);
+  assert.match(permissionCard, />Deny<\/Button>/);
   assert.match(permissionCard, /onRespond\(request, 'decline'\)/);
   assert.match(execution, /requestFieldIsMissing/);
   assert.match(execution, /Restart task/);

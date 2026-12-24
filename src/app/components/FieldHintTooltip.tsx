@@ -34,7 +34,7 @@ export function FieldHintTooltip({
         onMouseLeave={() => setOpen(false)}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
-        className={triggerClassName || 'inline-flex size-4 items-center justify-center rounded-full text-[#9b9ba1] transition-colors hover:text-[#5d5d66] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-300'}
+        className={triggerClassName || 'inline-flex size-4 items-center justify-center rounded-full text-[var(--omvra-color-text-muted)] transition-colors hover:text-[#5d5d66] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--omvra-color-focus)]'}
       >
         <CircleHelp className="size-3.5" />
       </button>

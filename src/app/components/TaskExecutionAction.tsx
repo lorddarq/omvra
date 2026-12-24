@@ -1,3 +1,4 @@
+import { Button } from './ui/button';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Folder, Play, Server, Minimize2, ShieldCheck, Hourglass } from 'lucide-react';
 import { AtomSpinner } from './ui/AtomSpinner';
@@ -671,13 +672,13 @@ export function TaskExecutionAction({ task, repositoryFolder, trigger, openReque
           showClose={false}
         >
           <SheetHeader className="shrink-0 flex-row items-center justify-between gap-3 px-[18px] pb-2 pt-[18px] text-left">
-            <SheetTitle className="min-w-0 truncate text-sm font-medium tracking-[-0.14px] text-slate-600" title={task.title}>{task.title}</SheetTitle>
+            <SheetTitle className="min-w-0 truncate text-sm font-medium tracking-[-0.14px] text-[var(--omvra-color-text-body)]" title={task.title}>{task.title}</SheetTitle>
             <SheetDescription className="sr-only">{executionDescription}</SheetDescription>
-            <SheetClose aria-label="Minimize supervision" className="flex shrink-0 items-center gap-1 rounded-lg bg-black/5 px-2 py-1.5 text-xs font-semibold text-zinc-500 outline-none hover:bg-black/10 focus-visible:ring-2 focus-visible:ring-blue-500">
+            <SheetClose aria-label="Minimize supervision" className="flex shrink-0 items-center gap-1 rounded-lg bg-black/5 px-2 py-1.5 text-xs font-semibold text-[var(--omvra-color-text-secondary)] outline-none hover:bg-black/10 focus-visible:ring-2 focus-visible:ring-[var(--omvra-color-focus)]">
               <Minimize2 className="size-4" strokeWidth={1.25} aria-hidden="true" />Minimize
             </SheetClose>
           </SheetHeader>
-          <div ref={activityRef} onScroll={event => { const node = event.currentTarget; setAwayFromLatest(node.scrollHeight - node.scrollTop - node.clientHeight > 40); }} className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 pb-3 pt-3 text-xs text-slate-600" aria-label="Agent activity">
+          <div ref={activityRef} onScroll={event => { const node = event.currentTarget; setAwayFromLatest(node.scrollHeight - node.scrollTop - node.clientHeight > 40); }} className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 pb-3 pt-3 text-xs text-[var(--omvra-color-text-body)]" aria-label="Agent activity">
             {!agentOutput && binding?.latestSummary && <p className="rounded-xl bg-muted p-3 text-sm">{binding.latestSummary}</p>}
             {agentOutput && <div className="rounded-xl bg-white p-3 shadow-[0_1px_3px_rgba(0,0,0,0.1),0_0_0.5px_1px_rgba(113,113,113,0.15)]">
               <span className="inline-flex rounded-full bg-[#f9f9f9] px-2 py-1 text-xs shadow-[0_0_1px_1px_rgba(0,0,0,0.15)]">{responseLabel}</span>
@@ -685,27 +686,27 @@ export function TaskExecutionAction({ task, repositoryFolder, trigger, openReque
             </div>}
             {visibleActivity.length ? visibleActivity.map(item => <div key={item.id} className="flex items-start justify-between gap-4" title={item.detail}>
               <span className={`min-w-0 font-semibold ${item.tone === 'danger' ? 'text-red-600' : ''}`}>{item.label === 'Task instructions accepted' ? item.detail : item.label}{item.count > 1 ? ` × ${item.count}` : ''}</span>
-              {'observedAt' in item && item.observedAt && <time className="shrink-0 text-slate-400" dateTime={item.observedAt}>{new Date(item.observedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</time>}
+              {'observedAt' in item && item.observedAt && <time className="shrink-0 text-[var(--omvra-color-text-muted)]" dateTime={item.observedAt}>{new Date(item.observedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</time>}
             </div>) : !agentOutput && !binding?.latestSummary && <p className="px-3">{loading ? 'Preparing your work session…' : inputRequestUnavailable ? 'The session is waiting for a request Omvra can no longer retrieve.' : binding ? 'The agent has not started work yet.' : 'No session is running. Choose Start task to create a fresh work session.'}</p>}
             {mcpReadOnly && <ExecutionNotice tone="warning" title="Task access is read-only">The agent can inspect this task but cannot change its description or status. Select Task Write under Settings → MCP Access, then restart the listener.</ExecutionNotice>}
             {error && <div className="mb-3"><ExecutionNotice tone="danger" title={getAttentionState('failed').label} nextStep={getAttentionState('failed').nextStep}>{error}</ExecutionNotice></div>}
             {!error && !authenticationRequired && blockers.length > 0 && <div className="mb-3"><ExecutionHint tone={taskAlreadyComplete ? 'warning' : 'danger'} title={taskAlreadyComplete ? 'Task already complete' : 'Action needed before work starts'} body={`${blockers.join(' ')} ${taskAlreadyComplete ? 'Reopen or move the task to In progress, then start work.' : getAttentionState('blocked').nextStep}`} /></div>}
             {inputRequestUnavailable && <ExecutionNotice tone="warning" title="Input request unavailable" nextStep={!resolvedRepositoryFolder ? 'Check the repository folder on this task or its project, and confirm that the folder exists.' : !resolution?.profile ? 'Choose an available agent runtime before restarting.' : 'Restart clears this task’s session cache and starts a fresh work session.'} assertive>
               <div>Omvra no longer has an answerable request for this session. The unanswered turn cannot continue.</div>
-              {resolvedRepositoryFolder && resolution?.profile && <button type="button" onClick={() => void startWork(true)} disabled={operationBusy || loading} className="mt-3 min-h-9 rounded-md border border-[var(--omvra-color-border-default)] bg-[var(--omvra-color-surface-default)] px-3 py-1.5 text-xs font-semibold text-[var(--omvra-color-text-primary)] hover:bg-[var(--omvra-color-surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--omvra-color-focus)] disabled:opacity-50">Restart task</button>}
+              {resolvedRepositoryFolder && resolution?.profile && <Button variant="tertiary" size="sm" className="mt-3" type="button" onClick={() => void startWork(true)} disabled={operationBusy || loading}>Restart task</Button>}
             </ExecutionNotice>}
             {/* Retained diagnostics for a future detail view; no underlying task/session data is removed. */}
             <div hidden>
             {!binding && <div className="grid gap-2 sm:grid-cols-2">
               <div className="rounded-md border border-slate-200 p-3">
-                <div className="flex items-center gap-2 text-xs font-semibold text-slate-500"><Server className="size-3.5" />Agent connection</div>
-                <div className="mt-1 font-medium text-slate-900">{loading ? 'Checking…' : resolution?.profile?.name || 'Not configured'}</div>
-                {resolution?.profile && <div className="text-xs text-slate-500">{runtimeLabel(resolution.profile.integrationMode)} · {resolution.source}</div>}
+                <div className="flex items-center gap-2 text-xs font-semibold text-[var(--omvra-color-text-secondary)]"><Server className="size-3.5" />Agent connection</div>
+                <div className="mt-1 font-medium text-[var(--omvra-color-text-heading)]">{loading ? 'Checking…' : resolution?.profile?.name || 'Not configured'}</div>
+                {resolution?.profile && <div className="text-xs text-[var(--omvra-color-text-secondary)]">{runtimeLabel(resolution.profile.integrationMode)} · {resolution.source}</div>}
               </div>
               <div className="rounded-md border border-slate-200 p-3">
-                <div className="flex items-center gap-2 text-xs font-semibold text-slate-500"><Folder className="size-3.5" />Working directory</div>
-                <div className={`mt-1 truncate font-medium ${resolvedRepositoryFolder ? 'text-slate-900' : 'text-amber-700'}`} title={resolvedRepositoryFolder || undefined}>{resolvedRepositoryFolder || (loading ? 'Resolving…' : 'Not configured')}</div>
-                <div className="text-xs text-slate-500">{repositorySource}</div>
+                <div className="flex items-center gap-2 text-xs font-semibold text-[var(--omvra-color-text-secondary)]"><Folder className="size-3.5" />Working directory</div>
+                <div className={`mt-1 truncate font-medium ${resolvedRepositoryFolder ? 'text-[var(--omvra-color-text-heading)]' : 'text-amber-700'}`} title={resolvedRepositoryFolder || undefined}>{resolvedRepositoryFolder || (loading ? 'Resolving…' : 'Not configured')}</div>
+                <div className="text-xs text-[var(--omvra-color-text-secondary)]">{repositorySource}</div>
               </div>
             </div>}
             {!binding && observation && (
@@ -725,11 +726,11 @@ export function TaskExecutionAction({ task, repositoryFolder, trigger, openReque
               </ExecutionNotice>
             )}
               {binding && <div>                <div className="mt-3 rounded-lg bg-slate-50 p-3">
-                  <div className="text-xs font-semibold text-slate-700">Work stages</div>
+                  <div className="text-xs font-semibold text-[var(--omvra-color-text-body)]">Work stages</div>
                   <div className="mt-3 grid gap-2 text-xs">
-                    <div className="flex items-center gap-2"><span className={`size-2 rounded-full ${binding.state === 'starting' ? 'bg-blue-500' : ['closed', 'failed', 'interrupted'].includes(binding.state) ? 'bg-slate-300' : 'bg-emerald-500'}`} /><span className="font-medium text-slate-700">Agent connection</span><span className="ml-auto text-slate-500">{binding.state === 'starting' ? 'Connecting' : ['closed', 'failed'].includes(binding.state) ? 'Closed' : binding.state === 'interrupted' ? 'Interrupted' : 'Connected'}</span></div>
-                    <div className="flex items-center gap-2"><span className={`size-2 rounded-full ${instructionsSent ? 'bg-emerald-500' : 'bg-slate-300'}`} /><span className="font-medium text-slate-700">Task instructions</span><span className="ml-auto text-slate-500">{instructionsSent ? 'Sent and accepted' : 'Not sent yet'}</span></div>
-                    <div className="flex items-center gap-2"><span className={`size-2 rounded-full ${isTurnActive ? 'bg-emerald-500' : latestTurnCompleted ? 'bg-amber-400' : 'bg-slate-300'}`} /><span className="font-medium text-slate-700">Agent work</span><span className="ml-auto text-slate-500">{isTurnActive ? 'In progress' : latestTurnCompleted ? 'Batch finished' : binding.state === 'closed' ? 'Session closed' : 'Not started'}</span></div>
+                    <div className="flex items-center gap-2"><span className={`size-2 rounded-full ${binding.state === 'starting' ? 'bg-blue-500' : ['closed', 'failed', 'interrupted'].includes(binding.state) ? 'bg-slate-300' : 'bg-emerald-500'}`} /><span className="font-medium text-[var(--omvra-color-text-body)]">Agent connection</span><span className="ml-auto text-[var(--omvra-color-text-secondary)]">{binding.state === 'starting' ? 'Connecting' : ['closed', 'failed'].includes(binding.state) ? 'Closed' : binding.state === 'interrupted' ? 'Interrupted' : 'Connected'}</span></div>
+                    <div className="flex items-center gap-2"><span className={`size-2 rounded-full ${instructionsSent ? 'bg-emerald-500' : 'bg-slate-300'}`} /><span className="font-medium text-[var(--omvra-color-text-body)]">Task instructions</span><span className="ml-auto text-[var(--omvra-color-text-secondary)]">{instructionsSent ? 'Sent and accepted' : 'Not sent yet'}</span></div>
+                    <div className="flex items-center gap-2"><span className={`size-2 rounded-full ${isTurnActive ? 'bg-emerald-500' : latestTurnCompleted ? 'bg-amber-400' : 'bg-slate-300'}`} /><span className="font-medium text-[var(--omvra-color-text-body)]">Agent work</span><span className="ml-auto text-[var(--omvra-color-text-secondary)]">{isTurnActive ? 'In progress' : latestTurnCompleted ? 'Batch finished' : binding.state === 'closed' ? 'Session closed' : 'Not started'}</span></div>
                   </div>
                 </div>
 </div>}
@@ -739,13 +740,13 @@ export function TaskExecutionAction({ task, repositoryFolder, trigger, openReque
             </div>
           </div>
           <div className="shrink-0 space-y-3 px-[18px] pb-[18px]">
-            {authenticationRequired && <div className="max-h-[35vh] overflow-y-auto rounded-xl bg-white p-3.5 text-slate-600 shadow-[0_0_1px_1px_rgba(0,0,0,0.1),0_6px_14px_rgba(0,0,0,0.05)]">
+            {authenticationRequired && <div className="max-h-[35vh] overflow-y-auto rounded-xl bg-white p-3.5 text-[var(--omvra-color-text-body)] shadow-[0_0_1px_1px_rgba(0,0,0,0.1),0_6px_14px_rgba(0,0,0,0.05)]">
               <div className="flex items-center gap-1 text-sm font-medium"><ShieldCheck className="size-[18px]" strokeWidth={1.25} />Model provider authentication</div>
               <p className="mt-3 text-xs leading-4">Sign in to {resolution?.profile?.name || 'your model provider'} to connect the agent and continue this task.</p>
               {showSignInHelp && <p className="mt-3 text-xs leading-4">Sign in using your provider’s CLI or app on this computer, then select Check connection. Omvra will use that existing sign-in.</p>}
-              <div className="mt-4 flex justify-end gap-2">
-                <button type="button" onClick={() => setOpen(false)} className="rounded-lg bg-black/5 px-2.5 py-1.5 text-xs font-semibold text-zinc-500">Later</button>
-                <button type="button" onClick={() => showSignInHelp ? void checkAuthentication() : setShowSignInHelp(true)} disabled={checkingAuthentication} className="rounded-lg bg-black/5 px-2.5 py-1.5 text-xs font-semibold text-zinc-500 disabled:opacity-40">{checkingAuthentication ? 'Checking…' : showSignInHelp ? 'Check connection' : 'Sign In'}</button>
+              <div className="omvra-action-bar mt-4">
+                <Button variant="tertiary" size="sm" type="button" onClick={() => setOpen(false)}>Later</Button>
+                <Button variant="tertiary" size="sm" type="button" onClick={() => showSignInHelp ? void checkAuthentication() : setShowSignInHelp(true)} disabled={checkingAuthentication}>{checkingAuthentication ? 'Checking…' : showSignInHelp ? 'Check connection' : 'Sign In'}</Button>
               </div>
             </div>}
             {!terminalBinding && pendingRequests.length > 0 && <div className="max-h-[35vh] overflow-y-auto"><RuntimePermissionCard
@@ -757,21 +758,21 @@ export function TaskExecutionAction({ task, repositoryFolder, trigger, openReque
               onRespond={(request, action, optionId) => void respondToRequest(request, action, optionId)}
             /></div>}
             <div>
-              <div className="mx-0.5 -mb-2 flex min-h-[39px] flex-wrap items-center justify-between gap-x-2 rounded-t-xl bg-[#eaebec] px-2.5 pb-3 pt-1 text-xs font-medium text-zinc-500">
+              <div className="mx-0.5 -mb-2 flex min-h-[39px] flex-wrap items-center justify-between gap-x-2 rounded-t-xl bg-[#eaebec] px-2.5 pb-3 pt-1 text-xs font-medium text-[var(--omvra-color-text-secondary)]">
                 <div className="flex min-w-0 flex-wrap items-center gap-3" role="status">
                   <span className="inline-flex items-center gap-1.5" title={sessionSummary?.detail || observation?.error}>
-                    <span className={`flex size-4 items-center justify-center rounded-full ${presentation.connection === 'Connected' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-slate-400/10 text-slate-400'}`}><span className="size-2 rounded-full bg-current" /></span>{presentation.connection}
+                    <span className={`flex size-4 items-center justify-center rounded-full ${presentation.connection === 'Connected' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-slate-400/10 text-[var(--omvra-color-text-muted)]'}`}><span className="size-2 rounded-full bg-current" /></span>{presentation.connection}
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     {presentation.status === 'Working' ? <AtomSpinner size={16} /> : presentation.status === 'Waiting for approval' || presentation.status === 'Waiting for input' ? <Hourglass className="size-4" strokeWidth={1.25} aria-hidden="true" /> : null}{presentation.status}
                   </span>
                 </div>
                 <div className="ml-auto flex items-center gap-1">
-                  {awayFromLatest && <button type="button" onClick={() => activityRef.current?.scrollTo({ top: activityRef.current.scrollHeight, behavior: 'instant' })} className="rounded px-1.5 py-1 hover:bg-black/5">Jump to latest</button>}
-              {resolution?.profile?.integrationMode === 'external-handoff' && <button type="button" onClick={() => void openExternal()} disabled={operationBusy || !resolvedRepositoryFolder} className="rounded-md px-1.5 py-1 text-xs font-medium text-zinc-500 outline-none hover:bg-black/5 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-blue-500">Open externally</button>}
-              {!awayFromLatest && !inputRequestUnavailable && task.status !== 'done' && binding && <button type="button" onClick={() => void startWork(true)} disabled={operationBusy || loading || blockers.length > 0 || !resolvedRepositoryFolder || isAgentRuntimeTurnInFlight(binding)} className="rounded-md px-1.5 py-1 text-xs font-medium text-zinc-500 outline-none hover:bg-black/5 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-blue-500" title="Clear this task’s session cache and start a fresh work attempt">Restart</button>}
-              {!awayFromLatest && task.status !== 'done' && binding?.state === 'ready' && <button type="button" onClick={() => void continueTaskSession()} disabled={operationBusy || isAgentRuntimeTurnInFlight(binding)} className="rounded-md px-1.5 py-1 text-xs font-medium text-zinc-500 outline-none hover:bg-black/5 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-blue-500">{operationBusy ? 'Continuing…' : 'Continue'}</button>}
-              {task.status !== 'done' && !authenticationRequired && (binding?.state === 'interrupted' || binding?.state === 'failed' || binding?.state === 'closed' || !binding) && <button type="button" onClick={() => void (binding?.state === 'interrupted' && hasCapability('resume') ? resumeSession() : startWork(Boolean(binding && !terminalBinding)))} disabled={operationBusy || (binding?.state === 'interrupted' ? !resolvedRepositoryFolder : loading || blockers.length > 0 || activeAttempt)} className="rounded-md px-1.5 py-1 text-xs font-medium text-zinc-500 outline-none hover:bg-black/5 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-blue-500">{binding?.state === 'interrupted' && hasCapability('resume') ? 'Resume' : binding?.state === 'closed' ? 'Restart' : binding?.state === 'failed' ? 'Restart' : activeAttempt ? 'Work in progress' : operationBusy ? 'Starting…' : 'Start task'}</button>}
+                  {awayFromLatest && <Button variant="ghost" size="sm" type="button" onClick={() => activityRef.current?.scrollTo({ top: activityRef.current.scrollHeight, behavior: 'instant' })}>Jump to latest</Button>}
+              {resolution?.profile?.integrationMode === 'external-handoff' && <Button variant="ghost" size="sm" type="button" onClick={() => void openExternal()} disabled={operationBusy || !resolvedRepositoryFolder}>Open externally</Button>}
+              {!awayFromLatest && !inputRequestUnavailable && task.status !== 'done' && binding && <Button variant="ghost" size="sm" type="button" onClick={() => void startWork(true)} disabled={operationBusy || loading || blockers.length > 0 || !resolvedRepositoryFolder || isAgentRuntimeTurnInFlight(binding)} title="Clear this task’s session cache and start a fresh work attempt">Restart</Button>}
+              {!awayFromLatest && task.status !== 'done' && binding?.state === 'ready' && <Button variant="ghost" size="sm" type="button" onClick={() => void continueTaskSession()} disabled={operationBusy || isAgentRuntimeTurnInFlight(binding)}>{operationBusy ? 'Continuing…' : 'Continue'}</Button>}
+              {task.status !== 'done' && !authenticationRequired && (binding?.state === 'interrupted' || binding?.state === 'failed' || binding?.state === 'closed' || !binding) && <Button variant="ghost" size="sm" type="button" onClick={() => void (binding?.state === 'interrupted' && hasCapability('resume') ? resumeSession() : startWork(Boolean(binding && !terminalBinding)))} disabled={operationBusy || (binding?.state === 'interrupted' ? !resolvedRepositoryFolder : loading || blockers.length > 0 || activeAttempt)}>{binding?.state === 'interrupted' && hasCapability('resume') ? 'Resume' : binding?.state === 'closed' ? 'Restart' : binding?.state === 'failed' ? 'Restart' : activeAttempt ? 'Work in progress' : operationBusy ? 'Starting…' : 'Start task'}</Button>}
 
                 </div>
               </div>

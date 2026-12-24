@@ -54,7 +54,7 @@ export function AgentInstructionFields({
   fieldClassName = 'min-h-[120px] resize-y',
   sectionClassName = 'space-y-2',
   labelClassName,
-  descriptionClassName = 'text-xs text-gray-500',
+  descriptionClassName = 'text-xs text-[var(--omvra-color-text-secondary)]',
 }: AgentInstructionFieldsProps) {
   return (
     <div className="space-y-4">

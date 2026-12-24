@@ -16,7 +16,7 @@ export function isExecutionLocked(element: GoalElement | undefined): boolean {
 }
 
 export function nodeClass(type: GoalElementType, connected = true): string {
-  if (!connected && type === 'instructions') return 'border-zinc-200 bg-zinc-50 text-zinc-500';
+  if (!connected && type === 'instructions') return 'border-zinc-200 bg-zinc-50 text-[var(--omvra-color-text-secondary)]';
   if (type === 'goal') return 'border-zinc-700 bg-zinc-800 text-white';
   return 'border-[var(--omvra-color-border-default)] bg-[var(--omvra-color-surface-default)] text-[var(--omvra-color-text-primary)]';
 }
@@ -53,7 +53,7 @@ export function statusChipClass(status: GoalElement['status']): string {
   if (status === 'approval-required') return 'border-amber-200 bg-amber-50 text-amber-800';
   if (status === 'permission-denied') return 'border-red-200 bg-red-50 text-red-700';
   if (status === 'human-review') return 'border-amber-200 bg-amber-50 text-amber-800';
-  return 'border-slate-200 bg-slate-100 text-slate-600';
+  return 'border-slate-200 bg-slate-100 text-[var(--omvra-color-text-body)]';
 }
 
 export function statusLabel(status: GoalElement['status']): string {
@@ -105,7 +105,7 @@ export function readinessLabel(readiness: GoalElementReadiness): string {
 }
 
 export function readinessChipClass(readiness: GoalElementReadiness): string {
-  const colorClass = readiness === 'ready' ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : readiness === 'unavailable' ? 'border-red-200 bg-red-50 text-red-700' : readiness === 'needs-review' ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-slate-200 bg-slate-100 text-slate-600';
+  const colorClass = readiness === 'ready' ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : readiness === 'unavailable' ? 'border-red-200 bg-red-50 text-red-700' : readiness === 'needs-review' ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-slate-200 bg-slate-100 text-[var(--omvra-color-text-body)]';
   return compactChipClass(colorClass);
 }
 

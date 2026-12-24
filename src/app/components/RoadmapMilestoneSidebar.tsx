@@ -52,7 +52,7 @@ export function RoadmapMilestoneSidebar({
         style={{ width: leftWidth, height: headerHeight }}
       >
         <div className="flex h-full items-end justify-between px-3 pb-3 pt-2">
-          <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#a5a5ac]">
+          <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--omvra-color-text-muted)]">
             Milestones
           </div>
           <Tooltip>
@@ -105,13 +105,13 @@ export function RoadmapMilestoneSidebar({
                   <button
                     type="button"
                     onClick={() => onMilestoneClick(row.milestone)}
-                    className="absolute left-0 flex w-full flex-col gap-3 border-t border-black/5 bg-white px-3 py-3 text-left hover:bg-[#fcfcfd] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900/20"
+                    className="absolute left-0 flex w-full flex-col gap-3 border-t border-black/5 bg-white px-3 py-3 text-left hover:bg-[#fcfcfd] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--omvra-color-focus)]"
                     style={{ height: row.height }}
                   >
                 <div className="flex min-w-0 items-center gap-2">
                   <span className="size-3 shrink-0 rounded-full" style={milestoneProjectVisual.markerStyle} aria-hidden="true" />
                   <span className="min-w-0 flex-1 truncate text-sm font-medium text-black">{row.milestone.title}</span>
-                  <span className="shrink-0 text-xs font-semibold text-[#1a60cb]">Open</span>
+                  <span className="shrink-0 text-xs font-semibold text-[var(--omvra-color-text-accent)]">Open</span>
                 </div>
 
                 {renderRollupBar(row.summary)}
@@ -130,20 +130,20 @@ export function RoadmapMilestoneSidebar({
                 </div>
 
                 <div className="flex flex-col gap-2">
-                  <div className="text-xs font-medium text-[#71717a]">Tasks</div>
+                  <div className="text-xs font-medium text-[var(--omvra-color-text-secondary)]">Tasks</div>
                   <div className="flex min-w-0 flex-wrap items-center justify-between gap-y-1">
                     <div className="flex min-w-0 flex-wrap items-center gap-1">
                       {statusCounts.map(item => (
                         <div
                           key={`${row.milestone.id}-${item.status}`}
-                          className="flex h-5 items-center gap-1 rounded-full border border-black/5 bg-white px-1.5 text-xs font-bold text-[#71717a]"
+                          className="flex h-5 items-center gap-1 rounded-full border border-black/5 bg-white px-1.5 text-xs font-bold text-[var(--omvra-color-text-secondary)]"
                         >
                           <span className="size-2 rounded-full" style={{ backgroundColor: item.color }} aria-hidden="true" />
                           <span>{item.count}</span>
                         </div>
                       ))}
                       {remainingCount > 0 ? (
-                        <div className="flex h-5 items-center gap-1 rounded-full border border-black/5 bg-white px-1.5 text-xs font-bold text-[#71717a]">
+                        <div className="flex h-5 items-center gap-1 rounded-full border border-black/5 bg-white px-1.5 text-xs font-bold text-[var(--omvra-color-text-secondary)]">
                           <span className="size-2 rounded-full bg-[#ff171b]" aria-hidden="true" />
                           <span>{remainingCount}</span>
                         </div>

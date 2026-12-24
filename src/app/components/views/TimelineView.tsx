@@ -1,3 +1,4 @@
+import { Button } from '../ui/button';
 /**
  * TimelineView Component (Refactored)
  *
@@ -1153,10 +1154,10 @@ export function TimelineView({
                 action={mode === 'projects' ? (
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <button type="button" onClick={onAddSwimlane} className="timeline-left-header-button h-auto px-4 py-2">
+                      <Button variant="tertiary" type="button" onClick={onAddSwimlane}>
                         <PlusIcon className="size-4" />
                         <span>Add first project</span>
-                      </button>
+                      </Button>
                     </TooltipTrigger>
                     <TooltipContent side="top">Add first project</TooltipContent>
                   </Tooltip>
@@ -1177,9 +1178,9 @@ export function TimelineView({
               {mode === 'projects' && (
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <button onClick={onAddSwimlane} className="timeline-left-header-button" aria-label="Add project">
+                    <Button variant="tertiary" size="icon" className="ml-auto" onClick={onAddSwimlane} aria-label="Add project">
                       <PlusIcon className="size-4" />
-                    </button>
+                    </Button>
                   </TooltipTrigger>
                   <TooltipContent side="bottom">Add project</TooltipContent>
                 </Tooltip>

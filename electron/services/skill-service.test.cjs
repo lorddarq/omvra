@@ -75,6 +75,66 @@ test('configured external skills resolve from SKILL.md without a manifest', () =
   fs.rmSync(root, { recursive: true, force: true });
 });
 
+function writeSkillRoot(skills) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'omvra-skills-'));
+  for (const skill of skills) fs.writeFileSync(path.join(root, skill.entrypoint), skill.content);
+  fs.writeFileSync(path.join(root, 'manifest.json'), JSON.stringify({ schemaVersion: 1, skills: skills.map(({ content, ...skill }) => skill) }));
+  return root;
+}
+
+test('an untrusted configured copy does not hide the trusted bundled skill', () => {
+  // No trustStatus in the manifest, as in a folder copied from the bundled catalog.
+  const root = writeSkillRoot([{ skillId: 'process-modeler', entrypoint: 'copy.md', content: '# Unvetted copy\n' }]);
+  const userDataPath = fs.mkdtempSync(path.join(os.tmpdir(), 'omvra-skills-user-'));
+  try {
+    const options = { skillsRoot, userDataPath, skillRoots: [{ root, source: 'omvra-configured' }] };
+    const bundledContent = getAvailableSkill('process-modeler', { skillsRoot, userDataPath }).content;
+
+    const required = resolveRequiredSkills([{ skillId: 'process-modeler' }], options);
+    assert.equal(required.ok, true);
+    assert.equal(required.skills[0].source, 'omvra-bundled');
+    assert.equal(required.skills[0].fallback, 'configured-root-untrusted');
+
+    const listed = listAvailableSkills(options).filter(skill => skill.skillId === 'process-modeler');
+    assert.deepEqual(listed.map(skill => skill.source), ['omvra-bundled']);
+
+    const injected = resolveInstructionSkills('Skills: process-modeler', options);
+    assert.deepEqual(injected.deferred, []);
+    assert.equal(injected.skills[0].content, bundledContent);
+    assert.doesNotMatch(injected.skills[0].content, /Unvetted copy/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(userDataPath, { recursive: true, force: true });
+  }
+});
+
+test('a trusted configured copy still overrides the bundled skill, and the first trusted root wins', () => {
+  const copy = (content, trustStatus) => writeSkillRoot([{ skillId: 'process-modeler', entrypoint: 'copy.md', content, trustStatus }]);
+  const roots = [copy('# Unvetted\n', 'untrusted'), copy('# First trusted\n', 'trusted'), copy('# Second trusted\n', 'trusted')];
+  try {
+    const options = { skillsRoot, skillRoots: roots.map(root => ({ root })) };
+    const required = resolveRequiredSkills([{ skillId: 'process-modeler' }], options);
+    assert.equal(required.skills[0].root, roots[1]);
+    assert.equal(getAvailableSkill('process-modeler', options).content, '# First trusted\n');
+    assert.equal(resolveInstructionSkills('Skills: process-modeler', options).skills[0].content, '# First trusted\n');
+  } finally {
+    for (const root of roots) fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('an altered trusted copy blocks instead of falling back to the bundled skill', () => {
+  const root = writeSkillRoot([{ skillId: 'process-modeler', entrypoint: 'copy.md', content: '# Altered\n', trustStatus: 'trusted', integrityHash: 'sha256-invalid' }]);
+  try {
+    const options = { skillsRoot, skillRoots: [{ root }] };
+    assert.equal(resolveRequiredSkills([{ skillId: 'process-modeler' }], options).blockingResults[0].code, 'INTEGRITY_FAILURE');
+    const injected = resolveInstructionSkills('Skills: process-modeler', options);
+    assert.deepEqual(injected.skills, []);
+    assert.deepEqual(injected.deferred.map(skill => skill.skillId), ['process-modeler']);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('required skill failures are typed and block setup without installation', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'omvra-skills-'));
   fs.writeFileSync(path.join(root, 'manifest.json'), '{"schemaVersion": 9}');

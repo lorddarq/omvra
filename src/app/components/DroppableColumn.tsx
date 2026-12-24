@@ -1,3 +1,4 @@
+import { Button } from './ui/button';
 import { Fragment, useRef, useState, type RefObject } from 'react';
 import { useDragLayer, useDrop } from 'react-dnd';
 import { GripVertical } from 'lucide-react';
@@ -95,9 +96,9 @@ function KanbanColumnHeader({
       </div>
       <Tooltip>
         <TooltipTrigger asChild>
-          <button className="kanban-column-edit-control" onClick={onEdit} aria-label={`Edit ${swimlane.title} column`} type="button">
+          <Button variant="link" onClick={onEdit} aria-label={`Edit ${swimlane.title} column`} type="button">
             Edit
-          </button>
+          </Button>
         </TooltipTrigger>
         <TooltipContent side="bottom">Edit {swimlane.title} column</TooltipContent>
       </Tooltip>
@@ -113,9 +114,9 @@ function KanbanAddTaskRow({ onAddTask }: KanbanAddTaskRowProps) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <button onClick={onAddTask} className="kanban-add-task-row" type="button">
+        <Button variant="create" className="w-full" onClick={onAddTask} type="button">
           <span>Add Task</span>
-        </button>
+        </Button>
       </TooltipTrigger>
       <TooltipContent side="bottom">Add task to this column</TooltipContent>
     </Tooltip>

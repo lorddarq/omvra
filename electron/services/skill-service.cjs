@@ -32,6 +32,10 @@ function normalizeTrustStatus(value, source) {
   return source === 'omvra-bundled' ? 'trusted' : 'untrusted';
 }
 
+function isTrusted(skill) {
+  return skill?.trustStatus === 'trusted';
+}
+
 function normalizeSkill(skill, { root, source, manifestPath } = {}) {
   const entrypoint = skill.entrypoint || skill.path;
   const resolvedEntrypoint = entrypoint ? path.resolve(root, entrypoint) : '';
@@ -116,16 +120,19 @@ function listRootSkills(rootConfig) {
 
 function listAvailableSkills(options = {}) {
   const available = new Map();
-  for (const root of configuredSkillRoots(options)) {
-    const resolved = listRootSkills(root);
-    for (const skill of resolved.skills) available.set(skill.skillId, skill);
-  }
+  // Same order and trust rule as resolveRequiredSkills: the first source wins, but an
+  // untrusted copy never hides a trusted one from a later source.
+  const add = skill => {
+    const current = available.get(skill.skillId);
+    if (!current || (!isTrusted(current) && isTrusted(skill))) available.set(skill.skillId, skill);
+  };
+  for (const root of configuredSkillRoots(options)) listRootSkills(root).skills.forEach(add);
   try {
-    for (const skill of listBundledSkills(options)) if (!available.has(skill.skillId)) available.set(skill.skillId, skill);
+    listBundledSkills(options).forEach(add);
   } catch {
     // A missing bundled catalog must not hide configured or agent-provided skills.
   }
-  for (const skill of discoverUserSkills(options)) if (!available.has(skill.skillId)) available.set(skill.skillId, skill);
+  discoverUserSkills(options).forEach(add);
   return [...available.values()];
 }
 
@@ -242,8 +249,10 @@ function resolveInstructionSkills(instructions, options = {}) {
     }
 
     const metadata = resolvedById.get(skillId);
-    const localSkill = metadata?.source === 'agent-runtime' ? runtimeSkill : getAvailableSkill(skillId, options);
-    const content = typeof localSkill?.content === 'string' ? localSkill.content : metadata?.source === 'agent-runtime' ? '' : null;
+    // Read exactly the copy that passed the trust and integrity checks above.
+    const content = metadata?.source === 'agent-runtime'
+      ? (typeof runtimeSkill?.content === 'string' ? runtimeSkill.content : '')
+      : metadata ? readSkillFile(metadata, metadata.root) : null;
     if (content === null) {
       deferToRuntime(skillId);
       continue;
@@ -297,9 +306,12 @@ function resolveRequiredSkills(requirements = [], options = {}) {
       ...runtime.filter(skill => skill.skillId === skillId),
       ...user.filter(skill => skill.skillId === skillId),
     ];
-    const skill = candidates.find(candidate => versionCompatible(requirement?.version, candidate.version)
+    const compatible = candidates.filter(candidate => versionCompatible(requirement?.version, candidate.version)
       && (!requirement?.stage || candidate.supportedStages.includes(requirement.stage))
       && (!requirement?.persona || candidate.supportedPersonas.includes(requirement.persona)));
+    // Trust decides which copy is used, not whether the skill exists. With no trusted copy the
+    // first one is still reported as untrusted; a trusted copy that was altered still blocks.
+    const skill = compatible.find(isTrusted) || compatible[0];
     if (!skill) {
       const exists = candidates[0];
       blockingResults.push({ code: exists ? 'INCOMPATIBLE_SKILL' : 'MISSING_SKILL', skillId, requirement, blocking: true });
@@ -318,11 +330,13 @@ function resolveRequiredSkills(requirements = [], options = {}) {
       blockingResults.push({ code: 'INTEGRITY_FAILURE', skillId, expected: skill.integrityHash, actual: actualHash, blocking: true });
       continue;
     }
-    if (skill.trustStatus !== 'trusted') {
+    if (!isTrusted(skill)) {
       blockingResults.push({ code: 'UNTRUSTED_SKILL', skillId, trustStatus: skill.trustStatus, blocking: true });
       continue;
     }
-    skills.push({ skillId, version: skill.version, source: skill.source, root: skill.root, entrypoint: skill.entrypoint, integrityHash: actualHash || skill.integrityHash || null, trustStatus: skill.trustStatus, fallback: skill.source === 'omvra-bundled' && configured.length > 0 ? 'configured-root-miss' : undefined });
+    skills.push({ skillId, version: skill.version, source: skill.source, root: skill.root, entrypoint: skill.entrypoint, integrityHash: actualHash || skill.integrityHash || null, trustStatus: skill.trustStatus, fallback: skill.source === 'omvra-bundled' && configured.length > 0
+      ? (compatible[0] === skill ? 'configured-root-miss' : 'configured-root-untrusted')
+      : undefined });
   }
   return { ok: blockingResults.length === 0, skills, blockingResults, diagnostics };
 }

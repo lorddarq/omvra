@@ -1,3 +1,4 @@
+import { Button } from '../ui/button';
 import { RefreshCcw } from 'lucide-react';
 import type { McpHealthCheckResult } from '../../services/mcp/types';
 import { Input } from '../ui/input';
@@ -41,13 +42,8 @@ interface McpAccessSettingsSectionProps {
   onRunHealthCheck: () => void;
 }
 
-export const FIELD_CLASS =
-  'h-9 rounded-xl border-[#e5e7eb] bg-white px-3 text-sm font-medium text-[#71717a] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-[box-shadow,border-color] placeholder:text-[#b5b5ba] focus-visible:ring-gray-200';
-export const LABEL_CLASS = 'text-sm font-semibold leading-5 text-[#71717a]';
-export const DESCRIPTION_CLASS = 'text-xs leading-5 text-[#7f8796] text-pretty';
-const ACTION_CLASS =
-  'inline-flex min-h-7 items-center gap-1.5 rounded-lg px-1 text-sm font-semibold text-[#1d6fd7] outline-none transition-[color,background-color] hover:bg-[#1d6fd7]/5 hover:text-[#1459b3] focus-visible:ring-2 focus-visible:ring-[#1d6fd7]/25';
-
+export const LABEL_CLASS = 'omvra-label';
+export const DESCRIPTION_CLASS = 'text-xs leading-5 text-[var(--omvra-color-text-muted)] text-pretty';
 export function McpAccessSettingsSection({
   agentAccessEnabled,
   address,
@@ -84,7 +80,7 @@ export function McpAccessSettingsSection({
 
   return (
     <div className="space-y-8">
-      <p className="max-w-[440px] text-xs leading-5 text-[#8a8a92] text-pretty">
+      <p className="max-w-[440px] text-xs leading-5 text-[var(--omvra-color-text-muted)] text-pretty">
         Agent access lets connected tools work with this workspace. It is independent from ACP: turning ACP off does not turn off this connection.
       </p>
 
@@ -104,13 +100,13 @@ export function McpAccessSettingsSection({
 
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-4">
-            <Label id="mcp-server-title" htmlFor="mcp-bind-host" className={LABEL_CLASS}>
+            <Label id="mcp-server-title" htmlFor="mcp-bind-host">
               Connection service
             </Label>
-            <button type="button" onClick={onRestartServer} className={ACTION_CLASS}>
+            <Button variant="link" type="button" onClick={onRestartServer}>
               <RefreshCcw className="size-4" />
               Restart
-            </button>
+            </Button>
           </div>
           <p className={DESCRIPTION_CLASS}>Change the host or port, then restart the service to apply the connection settings.</p>
           <div className="grid grid-cols-[minmax(0,1fr)_160px] gap-2 max-sm:grid-cols-1">
@@ -119,7 +115,6 @@ export function McpAccessSettingsSection({
               value={bindHost}
               onChange={(event) => onBindHostChange(event.target.value)}
               placeholder="127.0.0.1"
-              className={FIELD_CLASS}
             />
             <Input
               id="mcp-port"
@@ -129,7 +124,6 @@ export function McpAccessSettingsSection({
               value={port}
               onChange={(event) => onPortChange(Number(event.target.value))}
               placeholder="3456"
-              className={FIELD_CLASS}
             />
           </div>
         </div>
@@ -161,10 +155,10 @@ export function McpAccessSettingsSection({
 
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-4">
-            <Label htmlFor="mcp-token" className={LABEL_CLASS}>Access Token</Label>
-            <button type="button" onClick={onAccessTokenRotate} className={ACTION_CLASS}>
+            <Label htmlFor="mcp-token">Access Token</Label>
+            <Button variant="link" type="button" onClick={onAccessTokenRotate}>
               {tokenActionLabel}
-            </button>
+            </Button>
           </div>
           <p className={DESCRIPTION_CLASS}>If set, clients must send Authorization: Bearer Token</p>
           <div className="relative">
@@ -174,20 +168,19 @@ export function McpAccessSettingsSection({
               value={accessToken}
               onChange={(event) => onAccessTokenChange(event.target.value)}
               placeholder="No bearer token"
-              className={`${FIELD_CLASS} pr-16`}
+              className="pr-16"
             />
-            <button
+            <Button variant="ghost" size="sm" className="absolute right-2 top-1/2 -translate-y-1/2"
               type="button"
               onClick={() => onAccessTokenChange('')}
-              className="absolute right-3 top-1/2 min-h-8 -translate-y-1/2 rounded-lg px-1 text-sm font-semibold text-[#71717a] outline-none hover:text-[#4b4b54] focus-visible:ring-2 focus-visible:ring-gray-300"
             >
               Clear
-            </button>
+            </Button>
           </div>
         </div>
 
         <div className="space-y-3">
-          <Label htmlFor="mcp-token-ttl" className={LABEL_CLASS}>Token Life</Label>
+          <Label htmlFor="mcp-token-ttl">Token Life</Label>
           <div className="grid grid-cols-[160px_minmax(0,1fr)] items-center gap-3 max-sm:grid-cols-1">
             <Input
               id="mcp-token-ttl"
@@ -196,20 +189,19 @@ export function McpAccessSettingsSection({
               max={1440}
               value={accessTokenTtlMinutes}
               onChange={(event) => onAccessTokenTtlMinutesChange(Number(event.target.value))}
-              className={FIELD_CLASS}
             />
             <p className={DESCRIPTION_CLASS}>Token expires after this many minutes from when it was last set.</p>
           </div>
         </div>
 
         <div className="space-y-3">
-          <Label htmlFor="mcp-capability-profile" className={LABEL_CLASS}>Access</Label>
+          <Label htmlFor="mcp-capability-profile">Access</Label>
           <div className="grid grid-cols-[172px_minmax(0,1fr)] items-center gap-3 max-sm:grid-cols-1">
             <Select
               value={capabilityProfile}
               onValueChange={(value) => onCapabilityProfileChange(value as McpCapabilityProfile)}
             >
-              <SelectTrigger id="mcp-capability-profile" className={`${FIELD_CLASS} w-full justify-between`}>
+              <SelectTrigger id="mcp-capability-profile">
                 <SelectValue placeholder="Select access" />
               </SelectTrigger>
               <SelectContent>
@@ -237,9 +229,9 @@ export function McpAccessSettingsSection({
                 Checks the connection, available capabilities, workspace parity, and recent response performance.
               </p>
             </div>
-            <button type="button" onClick={onRunHealthCheck} disabled={healthRunning} className={ACTION_CLASS}>
+            <Button variant="link" type="button" onClick={onRunHealthCheck} disabled={healthRunning}>
               {healthRunning ? 'Checking...' : 'Check'}
-            </button>
+            </Button>
           </div>
 
           <div className={LABEL_CLASS}>Result:</div>
@@ -255,7 +247,7 @@ export function McpAccessSettingsSection({
       </section>
 
       {remoteTokenWarning && (
-        <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-800">
+        <p className="omvra-notice omvra-notice--sm omvra-tone-warning">
           {remoteTokenWarning}
         </p>
       )}
@@ -282,14 +274,14 @@ export function CopySettingField({
 }) {
   return (
     <div className="space-y-3">
-      <Label htmlFor={id} className={LABEL_CLASS}>{label}</Label>
+      <Label htmlFor={id}>{label}</Label>
       <p className={DESCRIPTION_CLASS}>{description}</p>
       <div className="relative overflow-hidden rounded-xl">
         <Input
           id={id}
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          className={`${FIELD_CLASS} pr-12`}
+          className="pr-12"
         />
         <CopyButton copied={copied} onCopy={onCopy} label={`Copy ${label}`} />
       </div>
@@ -314,10 +306,10 @@ export function ReadOnlyCopyField({
 }) {
   return (
     <div className="space-y-3">
-      <Label htmlFor={id} className={LABEL_CLASS}>{label}</Label>
+      <Label htmlFor={id}>{label}</Label>
       <p className={DESCRIPTION_CLASS}>{description}</p>
       <div className="relative overflow-hidden rounded-xl">
-        <Input id={id} value={value} readOnly className={`${FIELD_CLASS} pr-12`} />
+        <Input id={id} value={value} readOnly className="pr-12" />
         <CopyButton copied={copied} onCopy={onCopy} label={`Copy ${label}`} />
       </div>
     </div>
@@ -334,15 +326,14 @@ function CopyButton({
   label: string;
 }) {
   return (
-    <button
+    <Button variant="ghost" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2"
       type="button"
       onClick={onCopy}
       aria-label={copied ? 'Copied' : label}
       title={copied ? 'Copied' : label}
-      className="absolute right-3 top-1/2 inline-flex size-8 -translate-y-1/2 items-center justify-center rounded-lg text-[#71717a] outline-none transition-[background-color,color] hover:bg-zinc-500/10 hover:text-[#4b4b54] focus-visible:ring-2 focus-visible:ring-gray-300"
     >
       <FilesCopyIcon className="size-4" />
-    </button>
+    </Button>
   );
 }
 
@@ -379,7 +370,7 @@ function HealthResultCard({
         <HealthMetric label="Authentication:" value={authLabel} tone={result?.authMode === 'token' ? 'ok' : defaultTone} />
       </div>
 
-      <div className="space-y-1 text-sm leading-5 text-[#7f8796]">
+      <div className="space-y-1 text-sm leading-5 text-[var(--omvra-color-text-muted)]">
         {resultLines.map(line => (
           <p key={line}>{line}</p>
         ))}
@@ -389,12 +380,12 @@ function HealthResultCard({
 }
 
 function HealthMetric({ label, value, tone }: { label: string; value: string; tone: 'ok' | 'issue' | 'neutral' }) {
-  const dotClass = tone === 'ok' ? 'bg-[#15c349]' : tone === 'issue' ? 'bg-[#e00000]' : 'bg-[#d4d4d8]';
+  const dotClass = tone === 'ok' ? 'bg-[var(--omvra-color-indicator-positive)]' : tone === 'issue' ? 'bg-[var(--omvra-color-indicator-danger)]' : 'bg-[var(--omvra-color-indicator-neutral)]';
 
   return (
     <div className="grid grid-cols-[128px_minmax(0,1fr)] items-center gap-3 py-1">
-      <span className="text-sm leading-5 text-[#7f8796]">{label}</span>
-      <span className="inline-flex min-w-0 items-center gap-2 text-sm font-medium leading-5 text-[#71717a] tabular-nums">
+      <span className="text-sm leading-5 text-[var(--omvra-color-text-muted)]">{label}</span>
+      <span className="inline-flex min-w-0 items-center gap-2 text-sm font-medium leading-5 text-[var(--omvra-color-text-secondary)] tabular-nums">
         <span className={`size-1.5 shrink-0 rounded-full ${dotClass}`} />
         {value}
       </span>

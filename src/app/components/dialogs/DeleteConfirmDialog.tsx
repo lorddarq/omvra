@@ -26,7 +26,7 @@ export function DeleteConfirmDialog({
         <DialogSurface
           showClose={false}
           overlayClassName="omvra-settings-overlay"
-          className="max-w-[430px] rounded-[28px] border border-black/5 bg-white shadow-[0_24px_70px_rgba(15,23,42,0.18)]"
+          className="max-w-[430px]"
         >
           <DialogSurfaceHeader
             title={title}
@@ -46,7 +46,6 @@ export function DeleteConfirmDialog({
             type="button"
             variant="destructive"
             onClick={onConfirm}
-            className="h-8 rounded-[12px] border border-[#f0c8c8] bg-[#fbeaea] px-4 text-[14px] font-normal text-[#ff0000] shadow-none hover:bg-[#f7dddd] hover:text-[#ff0000]"
           >
             {confirmLabel}
           </Button>

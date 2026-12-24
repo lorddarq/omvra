@@ -192,7 +192,7 @@ export function MilestoneDetailsDialog({
         <DialogSurface
           showClose={false}
           overlayClassName="omvra-settings-overlay"
-          className="h-[min(1600px,calc(100vh-2rem))] w-[min(837px,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] gap-0 overflow-hidden rounded-[28px] border border-black/5 bg-white p-0 shadow-[0_14px_28px_rgba(0,0,0,0.1),0_-6px_12px_rgba(0,0,0,0.1),0_2px_8px_rgba(0,0,0,0.1)] sm:max-w-none"
+          className="h-[min(1600px,calc(100vh-2rem))] w-[min(837px,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] gap-0 overflow-hidden p-0 sm:max-w-none"
         >
           <div className="sr-only">
             <DialogTitle>{milestone?.title || 'Roadmap milestone'}</DialogTitle>
@@ -200,7 +200,7 @@ export function MilestoneDetailsDialog({
           </div>
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-black/6 px-8 py-5">
             <div className="min-w-0">
-              <h2 className="break-words text-[18px] font-normal tracking-[-0.02em] text-[#71717a] [overflow-wrap:anywhere]">
+              <h2 className="break-words text-[18px] font-normal tracking-[-0.02em] text-[var(--omvra-color-text-secondary)] [overflow-wrap:anywhere]">
                 {milestone?.title || 'Roadmap milestone'}
               </h2>
             </div>
@@ -237,22 +237,21 @@ export function MilestoneDetailsDialog({
 
               <section className="space-y-4">
                 <div className="flex items-center justify-between gap-3">
-                  <h3 className="text-[14px] font-semibold text-[#71717a]">Description</h3>
+                  <h3 className="text-[14px] font-semibold text-[var(--omvra-color-text-secondary)]">Description</h3>
                   {isLongDescription ? (
-                    <button
+                    <Button variant="tertiary" size="sm"
                       type="button"
-                      className="rounded-full border border-black/10 px-3 py-1 text-xs font-medium text-[#71717a] hover:bg-[#71717a]/5"
                       onClick={() => setIsDescriptionExpanded(value => !value)}
                     >
                       {isDescriptionExpanded ? 'Collapse' : 'Expand'}
-                    </button>
+                    </Button>
                   ) : null}
                 </div>
                 <DialogSurfaceSection className={`relative overflow-hidden rounded-[12px] border border-black/10 bg-white px-4 py-4 shadow-none ${isLongDescription && !isDescriptionExpanded ? 'max-h-[300px]' : ''}`}>
                   {normalizedNotes ? (
                     <MarkdownContent content={normalizedNotes} />
                   ) : (
-                    <div className="text-[12px] leading-6 text-[#6a7282]">No description provided.</div>
+                    <div className="text-[12px] leading-6 text-[var(--omvra-color-text-secondary)]">No description provided.</div>
                   )}
                 </DialogSurfaceSection>
                 {isLongDescription && !isDescriptionExpanded && (
@@ -262,9 +261,9 @@ export function MilestoneDetailsDialog({
 
               {sortedTasks.length > 0 && filteredTasks.length === 0 ? (
                 <section className="space-y-6">
-                  <h3 className="text-[14px] font-semibold text-[#71717a]">Dependencies</h3>
+                  <h3 className="text-[14px] font-semibold text-[var(--omvra-color-text-secondary)]">Dependencies</h3>
                   <div className="space-y-1">
-                    <label htmlFor="milestone-task-search" className="text-[12px] font-medium text-[#71717a]">
+                    <label htmlFor="milestone-task-search" className="text-[12px] font-medium text-[var(--omvra-color-text-secondary)]">
                       Search task:
                     </label>
                     <Input
@@ -272,7 +271,6 @@ export function MilestoneDetailsDialog({
                       value={taskSearchQuery}
                       onChange={(event) => setTaskSearchQuery(event.target.value)}
                       placeholder="Task name"
-                      className="h-10 rounded-[12px] border-black/10 bg-white text-sm font-normal text-[#4a4a4f] shadow-none placeholder:text-[#b5b5ba] focus-visible:ring-[#71717a]/15"
                     />
                   </div>
                   <EmptyStateCard
@@ -312,7 +310,7 @@ export function MilestoneDetailsDialog({
         <DialogSurface
           showClose={false}
           overlayClassName="omvra-settings-overlay"
-          className="max-w-[430px] rounded-[28px] border border-black/5 bg-white shadow-[0_24px_70px_rgba(15,23,42,0.18)]"
+          className="max-w-[430px]"
         >
           <DialogSurfaceHeader
             title="Delete milestone?"
@@ -332,7 +330,6 @@ export function MilestoneDetailsDialog({
               type="button"
               variant="destructive"
               onClick={handleDelete}
-              className="h-8 rounded-[12px] border border-[#f0c8c8] bg-[#fbeaea] px-4 text-[14px] font-normal text-[#ff0000] shadow-none hover:bg-[#f7dddd] hover:text-[#ff0000]"
             >
               Delete milestone
             </Button>

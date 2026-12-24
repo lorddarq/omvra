@@ -15,7 +15,6 @@ import { TaskCheckboxControl } from './TaskCheckboxControl';
 import { Badge } from './ui/badge';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
-import { taskEditIconFieldClassName } from './taskFormStyles';
 import { CalendarIcon } from './icons/CalendarIcon';
 import { MagnifierIcon } from './icons/MagnifierIcon';
 
@@ -75,37 +74,37 @@ export function MilestoneSummaryCard({
   return (
     <>
       <section className="space-y-4">
-        <h3 className="text-[14px] font-semibold text-[#71717a]">Basic Information</h3>
+        <h3 className="text-[14px] font-semibold text-[var(--omvra-color-text-secondary)]">Basic Information</h3>
         <DialogSurfaceSection className="grid grid-cols-1 gap-3 rounded-[12px] border-0 bg-[rgba(113,113,122,0.05)] px-4 py-4 shadow-none sm:grid-cols-2 sm:gap-x-10 sm:gap-y-3">
           <div className="space-y-3">
             <div>
-              <div className="text-[12px] font-medium text-[#71717a]">Projects:</div>
+              <div className="text-[12px] font-medium text-[var(--omvra-color-text-secondary)]">Projects:</div>
               <div className="mt-2 flex flex-wrap gap-2">
                 {projects.length > 0 ? projects.map(project => (
                   <ProjectBadge
                     key={project.id}
                     project={project}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white px-2 py-0.5 text-[11px] font-semibold text-[#71717a]"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white px-2 py-0.5 text-[11px] font-semibold text-[var(--omvra-color-text-secondary)]"
                   />
                 )) : (
-                  <span className="text-[12px] text-[#71717a]">Unknown project</span>
+                  <span className="text-[12px] text-[var(--omvra-color-text-secondary)]">Unknown project</span>
                 )}
               </div>
             </div>
             <div>
-              <div className="text-[12px] font-medium text-[#71717a]">Start Date</div>
+              <div className="text-[12px] font-medium text-[var(--omvra-color-text-secondary)]">Start Date</div>
               <div className="mt-2 flex items-center gap-1.5">
-                <CalendarIcon className="size-4 text-[#71717a]" />
-                <span className="rounded-full border border-black/10 bg-white px-2 py-0.5 text-[11px] font-semibold text-[#71717a]">
+                <CalendarIcon className="size-4 text-[var(--omvra-color-text-secondary)]" />
+                <span className="rounded-full border border-black/10 bg-white px-2 py-0.5 text-[11px] font-semibold text-[var(--omvra-color-text-secondary)]">
                   <DateRangeLabel startDate={startDate} className="" />
                 </span>
               </div>
             </div>
             <div>
-              <div className="text-[12px] font-medium text-[#71717a]">End Date</div>
+              <div className="text-[12px] font-medium text-[var(--omvra-color-text-secondary)]">End Date</div>
               <div className="mt-2 flex items-center gap-1.5">
-                <CalendarIcon className="size-4 text-[#71717a]" />
-                <span className="rounded-full border border-black/10 bg-white px-2 py-0.5 text-[11px] font-semibold text-[#71717a]">
+                <CalendarIcon className="size-4 text-[var(--omvra-color-text-secondary)]" />
+                <span className="rounded-full border border-black/10 bg-white px-2 py-0.5 text-[11px] font-semibold text-[var(--omvra-color-text-secondary)]">
                   <DateRangeLabel endDate={endDate} className="" />
                 </span>
               </div>
@@ -114,17 +113,17 @@ export function MilestoneSummaryCard({
           <div className="space-y-3">
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0">
-                <div className="text-[12px] font-medium text-[#71717a]">Health</div>
+                <div className="text-[12px] font-medium text-[var(--omvra-color-text-secondary)]">Health</div>
                 <Badge variant="outline" className={`mt-2 ${healthVisual.className}`}>
                   {healthVisual.label}
                 </Badge>
               </div>
-              <div className="shrink-0 rounded-full border border-black/10 bg-white px-2 py-0.5 text-[11px] font-semibold text-[#71717a]">
+              <div className="shrink-0 rounded-full border border-black/10 bg-white px-2 py-0.5 text-[11px] font-semibold text-[var(--omvra-color-text-secondary)]">
                 {summary.completedTasks} / {summary.totalTasks}
               </div>
             </div>
             <div>
-              <div className="text-[12px] font-medium text-[#71717a]">Completion</div>
+              <div className="text-[12px] font-medium text-[var(--omvra-color-text-secondary)]">Completion</div>
               <div className="mt-2 text-[14px] font-medium text-[#1f2937]">
                 {summary.completionPercent}% ({summary.completedTasks} of {summary.totalTasks} tasks)
               </div>
@@ -134,7 +133,7 @@ export function MilestoneSummaryCard({
       </section>
 
       <section className="space-y-4">
-        <h3 className="text-[14px] font-semibold text-[#71717a]">Status Composition</h3>
+        <h3 className="text-[14px] font-semibold text-[var(--omvra-color-text-secondary)]">Status Composition</h3>
         <DialogSurfaceSection className="rounded-[12px] border-0 bg-[rgba(113,113,122,0.05)] px-4 py-4 shadow-none">
           <MilestoneStatusComposition
             counts={summary.counts}
@@ -149,7 +148,7 @@ export function MilestoneSummaryCard({
               return (
                 <span
                   key={status}
-                  className="inline-flex items-center gap-1 rounded-full border border-black/5 bg-white px-2 py-0.5 text-[12px] font-bold text-[#71717a]"
+                  className="inline-flex items-center gap-1 rounded-full border border-black/5 bg-white px-2 py-0.5 text-[12px] font-bold text-[var(--omvra-color-text-secondary)]"
                 >
                   <span className={`size-2 rounded-full ${visual.backgroundClassName || ''}`} style={visual.backgroundStyle} />
                   {count}
@@ -180,10 +179,10 @@ export function MilestoneLinkedTasksSection({
 }) {
   return (
     <section className="space-y-6">
-      <h3 className="text-[14px] font-semibold text-[#71717a]">Dependencies</h3>
+      <h3 className="text-[14px] font-semibold text-[var(--omvra-color-text-secondary)]">Dependencies</h3>
 
       <div className="space-y-1">
-        <label htmlFor="milestone-task-search" className="text-[12px] font-medium text-[#71717a]">
+        <label htmlFor="milestone-task-search" className="text-[12px] font-medium text-[var(--omvra-color-text-secondary)]">
           Search task:
         </label>
         <div className="relative">
@@ -194,7 +193,7 @@ export function MilestoneLinkedTasksSection({
             value={searchQuery}
             onChange={(event) => onSearchQueryChange(event.target.value)}
             placeholder="Task name"
-            className="h-10 rounded-[12px] border-black/10 bg-white pl-8 text-sm font-normal text-[#4a4a4f] shadow-none placeholder:text-[#b5b5ba] focus-visible:ring-[#71717a]/15"
+            className="pl-8"
           />
         </div>
       </div>
@@ -206,7 +205,7 @@ export function MilestoneLinkedTasksSection({
           description="Link task work to this milestone to populate rollout progress, dependency context, and date health."
         />
       ) : (
-        <DialogSurfaceSection className="relative h-[320px] overflow-hidden rounded-[18px] border border-black/6 bg-white !p-0 shadow-[0_0_1px_rgba(0,0,0,0.05),0_2px_4px_rgba(0,0,0,0.04),0_1px_2px_rgba(0,0,0,0.06)]">
+        <DialogSurfaceSection className="omvra-surface relative h-[320px] overflow-hidden !p-0">
           <div className="feathered-scrollbar h-full overflow-y-scroll">
             <div className="pointer-events-none sticky top-[calc(100%-1.5rem)] z-10 -mb-6 h-6 bg-gradient-to-t from-white via-white/92 to-transparent" />
             <div className="divide-y divide-black/5">
@@ -221,10 +220,10 @@ export function MilestoneLinkedTasksSection({
                     key={task.id}
                     type="button"
                     onClick={() => onTaskClick(task)}
-                    className="flex w-full items-start justify-between gap-3 p-3 text-left transition-colors hover:bg-[#f8fafc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-900/10"
+                    className="flex w-full items-start justify-between gap-3 p-3 text-left transition-colors hover:bg-[#f8fafc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--omvra-color-focus)]"
                   >
                     <span className="min-w-0 pl-1">
-                      <span className="block break-words text-[12px] font-medium leading-5 text-[#4a4a4f] [overflow-wrap:anywhere]">
+                      <span className="block break-words text-[12px] font-medium leading-5 text-[var(--omvra-color-text-body)] [overflow-wrap:anywhere]">
                         {task.title}
                       </span>
                       <span className="mt-1 block text-xs leading-5 text-[#7b8190]">
@@ -279,9 +278,9 @@ export function MilestoneTaskLinker({
 }) {
   return (
     <section className="space-y-6">
-      <h3 className="text-[14px] font-semibold text-[#71717a]">Tasks</h3>
+      <h3 className="text-[14px] font-semibold text-[var(--omvra-color-text-secondary)]">Tasks</h3>
       <div className="max-w-[300px] space-y-1">
-        <Label htmlFor="milestone-task-search" className="text-[12px] font-medium text-[#71717a]">Search task:</Label>
+        <Label htmlFor="milestone-task-search">Search task:</Label>
         <div className="relative">
           <MagnifierIcon className="pointer-events-none absolute left-3 top-1/2 z-10 size-[18px] -translate-y-1/2" />
           <Input
@@ -290,7 +289,7 @@ export function MilestoneTaskLinker({
             value={taskSearchQuery}
             onChange={(event) => onTaskSearchQueryChange(event.target.value)}
             placeholder="Task name"
-            className={taskEditIconFieldClassName}
+            className="pl-8"
           />
         </div>
       </div>
@@ -307,7 +306,7 @@ export function MilestoneTaskLinker({
           description="Try a different task title, status, note, or project keyword to find the right milestone work."
         />
       ) : (
-        <DialogSurfaceSection className="overflow-hidden rounded-[24px] border border-black/6 bg-white p-3 shadow-[0_0_1px_rgba(0,0,0,0.06),0_1px_2px_rgba(0,0,0,0.06),0_2px_4px_rgba(0,0,0,0.04)]">
+        <DialogSurfaceSection className="omvra-surface overflow-hidden p-3">
           {filteredProjectTasks.map(task => {
             const isLinked = linkedTaskIds.includes(task.id);
             const dependencyOptions = projectTasks.filter(
@@ -324,7 +323,7 @@ export function MilestoneTaskLinker({
                     ariaLabel={`Link ${task.title} to this milestone`}
                     onCheckedChange={() => onToggleTask(task.id)}
                   />
-                  <span className="min-w-0 flex-1 text-sm font-medium leading-6 text-[#4a4a4f] [overflow-wrap:anywhere]">
+                  <span className="min-w-0 flex-1 text-sm font-medium leading-6 text-[var(--omvra-color-text-body)] [overflow-wrap:anywhere]">
                     {task.title}
                   </span>
                   <span className="rounded-full border border-black/6 bg-white px-2 py-0.5 text-xs text-[#6b7280]">
@@ -392,7 +391,7 @@ export function MilestoneDependencyEditor({
                   <span
                     tabIndex={0}
                     aria-label="Why this dependency is blocked"
-                    className="inline-flex min-h-5 items-center rounded-full border border-black/10 bg-white px-2 py-0.5 text-[11px] font-semibold leading-none text-[#71717a] outline-none transition-colors hover:bg-[#f5f5f5] focus-visible:ring-2 focus-visible:ring-gray-300"
+                    className="inline-flex min-h-5 items-center rounded-full border border-black/10 bg-white px-2 py-0.5 text-[11px] font-semibold leading-none text-[var(--omvra-color-text-secondary)] outline-none transition-colors hover:bg-[#f5f5f5] focus-visible:ring-2 focus-visible:ring-[var(--omvra-color-focus)]"
                   >
                     Blocked
                   </span>

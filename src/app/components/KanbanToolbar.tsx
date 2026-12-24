@@ -10,10 +10,9 @@ import {
   SelectValue,
 } from './ui/select';
 import { Button } from './ui/button';
-import { Input } from './ui/input';
+import { SearchInput } from './ui/search-input';
 import { UNASSIGNED_ASSIGNEE_FILTER_VALUE, type KanbanTaskFilterKey } from '../utils/taskFilters';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
-import { MagnifierIcon } from './icons/MagnifierIcon';
 import type { KanbanTaskOrder } from '../utils/taskOrdering';
 
 const ALL_FILTER_VALUE = '__omvra_all__';
@@ -71,10 +70,9 @@ export function KanbanToolbar({
   return (
     <div className="kanban-toolbar">
       <div className="kanban-toolbar-search">
-        <MagnifierIcon className="kanban-toolbar-search-icon" />
         <Tooltip>
           <TooltipTrigger asChild>
-            <Input type="search" value={searchQuery} onChange={(event) => onSearchQueryChange(event.target.value)} placeholder="Search" className="kanban-toolbar-search-input" />
+            <SearchInput value={searchQuery} onChange={(event) => onSearchQueryChange(event.target.value)} placeholder="Search" />
           </TooltipTrigger>
           <TooltipContent side="bottom">Search tasks</TooltipContent>
         </Tooltip>
@@ -111,7 +109,7 @@ export function KanbanToolbar({
         <Select value={order} onValueChange={(value) => onOrderChange(value as KanbanTaskOrder)}>
           <Tooltip>
             <TooltipTrigger asChild>
-              <SelectTrigger size="sm" className="kanban-filter-trigger">
+              <SelectTrigger size="filter">
                 <SelectValue placeholder="Order" />
               </SelectTrigger>
             </TooltipTrigger>
@@ -173,7 +171,7 @@ export function KanbanToolbar({
 
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button type="button" variant="primary" onClick={onAddColumn} className="kanban-toolbar-add-board" disabled={!onAddColumn}>
+            <Button type="button" variant="primary" onClick={onAddColumn} disabled={!onAddColumn}>
               <Plus className="size-4" />
               {condensedUI ? null : <span>Add Board</span>}
             </Button>
@@ -207,7 +205,7 @@ function KanbanFilterSelect({
       <Select value={value} onValueChange={onValueChange}>
         <Tooltip>
           <TooltipTrigger asChild>
-            <SelectTrigger size="sm" className={`kanban-filter-trigger ${active ? 'is-active' : ''}`}>
+            <SelectTrigger size="filter">
               <SelectValue placeholder={placeholder} />
             </SelectTrigger>
           </TooltipTrigger>

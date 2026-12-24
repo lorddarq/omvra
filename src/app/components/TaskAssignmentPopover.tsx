@@ -11,7 +11,7 @@ import { Label } from './ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { TaskCheckboxControl } from './TaskCheckboxControl';
-import { taskEditFieldClassName, taskEditLabelClassName, taskEditSelectClassName } from './taskFormStyles';
+import { taskEditSelectClassName } from './taskFormStyles';
 
 const ACTIVE_CONTRIBUTION_STATES = new Set<TaskContributionV1['state']>([
   'working',
@@ -155,13 +155,13 @@ export function TaskAssignmentPopover({ value, people, onApply, onOpenChange, lo
       <div className="grid grid-cols-1 gap-x-2 gap-y-3 md:grid-cols-2">
         <div className="space-y-1">
           <div className="flex min-h-5 items-center justify-between gap-2">
-            <Label htmlFor="task-assignee" className={taskEditLabelClassName}>Assignee</Label>
+            <Label htmlFor="task-assignee">Assignee</Label>
             {orchestrator?.kind === 'agentic' && (
-              <Badge variant="secondary" className="h-5 rounded-full px-2 text-[10px] font-semibold text-[#71717a]">Overseer</Badge>
+              <Badge variant="secondary" className="h-5">Overseer</Badge>
             )}
           </div>
           <Select value={orchestratorId ?? 'unassigned'} onValueChange={updateOrchestrator} disabled={loading || Boolean(conflictMessage)}>
-            <SelectTrigger id="task-assignee" className={taskEditSelectClassName}>
+            <SelectTrigger id="task-assignee">
               <SelectValue placeholder="Unassigned" />
             </SelectTrigger>
             <SelectContent>
@@ -174,7 +174,7 @@ export function TaskAssignmentPopover({ value, people, onApply, onOpenChange, lo
                     value={person.id}
                     disabled={hasActiveContributions && person.id !== orchestratorId}
                   >
-                    <PersonIcon className="size-4 text-[#8a8a91]" aria-hidden="true" />
+                    <PersonIcon className="size-4 text-[var(--omvra-color-text-muted)]" aria-hidden="true" />
                     {person.name}
                   </SelectItem>
                 );
@@ -184,7 +184,7 @@ export function TaskAssignmentPopover({ value, people, onApply, onOpenChange, lo
         </div>
 
         <div className="space-y-1">
-          <Label className={taskEditLabelClassName}>Contributors</Label>
+          <Label>Contributors</Label>
           <Popover open={open} onOpenChange={handleOpenChange}>
             <PopoverTrigger asChild>
               <button
@@ -197,10 +197,10 @@ export function TaskAssignmentPopover({ value, people, onApply, onOpenChange, lo
                 className={`${taskEditSelectClassName} flex w-full items-center justify-between gap-2 text-left`}
               >
                 <span className="flex min-w-0 items-center gap-2 truncate">
-                  <AgentIcon className="size-4 shrink-0 text-[#8a8a91]" aria-hidden="true" />
+                  <AgentIcon className="size-4 shrink-0 text-[var(--omvra-color-text-muted)]" aria-hidden="true" />
                   <span className="truncate">{canDelegate ? contributorLabel : 'No agentic assignee'}</span>
                 </span>
-                <ChevronDown className="size-4 shrink-0 text-[#8a8a91]" aria-hidden="true" />
+                <ChevronDown className="size-4 shrink-0 text-[var(--omvra-color-text-muted)]" aria-hidden="true" />
               </button>
             </PopoverTrigger>
             <PopoverContent
@@ -220,7 +220,7 @@ export function TaskAssignmentPopover({ value, people, onApply, onOpenChange, lo
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
                 <div className="space-y-1">
                   <h3 className="text-sm font-semibold text-[#27272a]">Contributors</h3>
-                  <p className="text-xs leading-5 text-[#71717a]">Choose people for {orchestrator?.name ?? 'the overseer'} to coordinate.</p>
+                  <p className="text-xs leading-5 text-[var(--omvra-color-text-secondary)]">Choose people for {orchestrator?.name ?? 'the overseer'} to coordinate.</p>
                 </div>
 
                 <fieldset className="mt-4 space-y-2">
@@ -230,7 +230,7 @@ export function TaskAssignmentPopover({ value, people, onApply, onOpenChange, lo
                       const contribution = draftContributions.find(item => item.personId === person.id);
                       const isActive = Boolean(contribution && ACTIVE_CONTRIBUTION_STATES.has(contribution.state));
                       return (
-                        <label key={person.id} className="flex min-h-10 items-center gap-3 rounded-lg px-2.5 py-2 text-sm text-[#52525b] hover:bg-white">
+                        <label key={person.id} className="flex min-h-10 items-center gap-3 rounded-lg px-2.5 py-2 text-sm text-[var(--omvra-color-text-body)] hover:bg-white">
                           <TaskCheckboxControl
                             checked={Boolean(contribution)}
                             disabled={isActive}
@@ -239,53 +239,52 @@ export function TaskAssignmentPopover({ value, people, onApply, onOpenChange, lo
                           />
                           <span className="min-w-0 flex-1">
                             <span className="block truncate font-medium text-[#3f3f46]">{person.name}</span>
-                            <span className="block truncate text-[11px] text-[#8a8a91]">{person.role.trim() || 'Eligible agent'}</span>
+                            <span className="block truncate text-[11px] text-[var(--omvra-color-text-muted)]">{person.role.trim() || 'Eligible agent'}</span>
                           </span>
                         </label>
                       );
                     }) : (
-                      <p className="px-3 py-4 text-xs leading-5 text-[#71717a]">No contributors are available for this overseer.</p>
+                      <p className="px-3 py-4 text-xs leading-5 text-[var(--omvra-color-text-secondary)]">No contributors are available for this overseer.</p>
                     )}
                   </div>
                   {!hasEligibleAgents && people.some(person => person.kind === 'agentic') && (
-                    <p className="text-[11px] leading-4 text-[#71717a]">No agents are available for new delegation. Enable eligibility in Agent settings.</p>
+                    <p className="text-[11px] leading-4 text-[var(--omvra-color-text-secondary)]">No agents are available for new delegation. Enable eligibility in Agent settings.</p>
                   )}
                 </fieldset>
 
                 {draftContributions.length > 0 && (
                   <div className="mt-5 space-y-2">
-                    <div className="text-xs font-semibold text-[#52525b]">Selected contributors</div>
+                    <div className="text-xs font-semibold text-[var(--omvra-color-text-body)]">Selected contributors</div>
                     {draftContributions.map(contribution => {
                       const person = peopleById.get(contribution.personId);
                       const canRemove = contribution.state === 'pending';
                       const roleProvidesScope = usesPersonRoleScope(contribution, person);
                       return (
-                        <div key={contribution.id} className="min-w-0 rounded-xl border border-black/[0.08] bg-white p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+                        <div key={contribution.id} className="omvra-surface min-w-0 p-3">
                           <div className="flex min-w-0 items-center gap-2">
                             <div className="min-w-0 flex-1">
                               <div className="truncate text-sm font-medium text-[#3f3f46]">{person?.name ?? 'Unavailable person'}</div>
-                              <div className="text-[11px] text-[#8a8a91]">{person ? (contribution.role === 'subagent' ? 'Subagent' : 'Human contributor') : contribution.personId}</div>
+                              <div className="text-[11px] text-[var(--omvra-color-text-muted)]">{person ? (contribution.role === 'subagent' ? 'Subagent' : 'Human contributor') : contribution.personId}</div>
                             </div>
-                            <Badge variant="outline" className="shrink-0 capitalize text-[10px]">{contribution.state.replace('-', ' ')}</Badge>
-                            <button
+                            <Badge variant="outline" className="shrink-0 capitalize">{contribution.state.replace('-', ' ')}</Badge>
+                            <Button variant="ghost" size="icon"
                               type="button"
                               onClick={() => removeContributor(contribution)}
                               disabled={!canRemove}
                               aria-label={`Remove ${person?.name ?? 'unavailable person'} from contributors`}
                               title={canRemove ? `Remove ${person?.name ?? 'contributor'}` : 'Resolve this contribution in Collaboration before removing it'}
-                              className="flex size-10 shrink-0 items-center justify-center rounded-lg text-[#8a8a91] transition-[background-color,color] hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40"
                             >
                               <X className="size-4" aria-hidden="true" />
-                            </button>
+                            </Button>
                           </div>
                           {roleProvidesScope ? (
                             <div className="mt-3 rounded-lg bg-black/[0.025] px-3 py-2">
-                              <div className="text-[10px] font-semibold uppercase tracking-wide text-[#8a8a91]">Scope from role</div>
-                              <div className="mt-0.5 text-xs leading-5 text-[#52525b]">{person!.role.trim()}</div>
+                              <div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--omvra-color-text-muted)]">Scope from role</div>
+                              <div className="mt-0.5 text-xs leading-5 text-[var(--omvra-color-text-body)]">{person!.role.trim()}</div>
                             </div>
                           ) : (
                             <>
-                              <Label htmlFor={`contribution-scope-${contribution.id}`} className="mt-3 text-[11px] font-medium text-[#71717a]">Scope</Label>
+                              <Label htmlFor={`contribution-scope-${contribution.id}`} className="mt-3">Scope</Label>
                               <Input
                                 id={`contribution-scope-${contribution.id}`}
                                 value={contribution.scope}
@@ -293,7 +292,7 @@ export function TaskAssignmentPopover({ value, people, onApply, onOpenChange, lo
                                 placeholder="Define this contributor's task-specific responsibility"
                                 aria-invalid={!contribution.scope.trim()}
                                 aria-describedby={!contribution.scope.trim() ? `contribution-scope-error-${contribution.id}` : undefined}
-                                className={`${taskEditFieldClassName} mt-1 w-full`}
+                                className="mt-1"
                               />
                               {!contribution.scope.trim() && (
                                 <p id={`contribution-scope-error-${contribution.id}`} className="mt-1 text-[11px] text-red-600">Scope is required when the contributor has no reusable role.</p>
@@ -310,7 +309,7 @@ export function TaskAssignmentPopover({ value, people, onApply, onOpenChange, lo
                             <p className="mt-1 text-[11px] text-red-600">Human contributors are not supported. Remove this contribution before applying.</p>
                           )}
                           {!canRemove && (
-                            <p className="mt-1 text-[11px] text-[#71717a]">Resolve {contribution.state.replace('-', ' ')} work in Collaboration before removing it.</p>
+                            <p className="mt-1 text-[11px] text-[var(--omvra-color-text-secondary)]">Resolve {contribution.state.replace('-', ' ')} work in Collaboration before removing it.</p>
                           )}
                         </div>
                       );
@@ -329,10 +328,10 @@ export function TaskAssignmentPopover({ value, people, onApply, onOpenChange, lo
       </div>
 
       {hasActiveContributions && (
-        <p className="text-[11px] leading-4 text-[#71717a]">Resolve active contributor work before changing the assignee.</p>
+        <p className="text-[11px] leading-4 text-[var(--omvra-color-text-secondary)]">Resolve active contributor work before changing the assignee.</p>
       )}
       {conflictMessage && (
-        <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+        <div role="alert" className="omvra-notice omvra-notice--sm omvra-tone-warning flex items-center justify-between gap-3">
           <span>{conflictMessage}</span>
           {onReload && <Button type="button" variant="outline" size="sm" onClick={onReload}>Reload</Button>}
         </div>

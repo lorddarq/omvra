@@ -1,3 +1,4 @@
+import { Button } from './ui/button';
 import React, { memo } from 'react';
 import { TaskPriority } from '../types';
 import { extractTaskCardContent } from '../utils/taskNotes';
@@ -50,13 +51,12 @@ function TaskCardComponent({ title, notes, color, project, priority = 'normal', 
 
           <div className="flex shrink-0 items-center gap-1">
           {onEdit && (
-            <button
+            <Button variant="link" className="kanban-task-edit-button"
               onClick={(e) => { e.stopPropagation(); onEdit(); }}
-              className="kanban-task-edit-button"
               aria-label="Edit task"
             >
               Edit
-            </button>
+            </Button>
           )}
           </div>
         </div>
@@ -74,8 +74,8 @@ function TaskCardComponent({ title, notes, color, project, priority = 'normal', 
               {checklistPreview.map((item, idx) => (
                 <label key={`${item.text}-${idx}`} className="kanban-task-checklist-item">
                   <span
-                    className="kanban-task-checklist-checkbox"
-                    data-checked={item.checked ? 'true' : 'false'}
+                    className="omvra-checkbox"
+                    data-state={item.checked ? 'checked' : 'unchecked'}
                     aria-hidden="true"
                   />
                   <span className="truncate-anywhere">{item.text}</span>
@@ -89,11 +89,11 @@ function TaskCardComponent({ title, notes, color, project, priority = 'normal', 
         )}
 
         {orchestratorName && (
-          <div className="flex min-w-0 items-center gap-2 text-xs text-[#71717a]">
+          <div className="flex min-w-0 items-center gap-2 text-xs text-[var(--omvra-color-text-secondary)]">
             <span className="min-w-0 flex-1 truncate" title={orchestratorName}>{orchestratorName}</span>
             {contributorCount > 0 && (
               <span
-                className="shrink-0 rounded-full border border-black/[0.08] bg-black/[0.035] px-2 py-0.5 font-semibold tabular-nums text-[#52525b]"
+                className="shrink-0 rounded-full border border-black/[0.08] bg-black/[0.035] px-2 py-0.5 font-semibold tabular-nums text-[var(--omvra-color-text-body)]"
                 aria-label={`${contributorCount} ${contributorCount === 1 ? 'contributor' : 'contributors'}`}
               >
                 +{contributorCount}

@@ -1,5 +1,7 @@
 # Omvra UI 2.0 Implementation PRD
 
+> For current planning, see [UI 2.0 redesign: functionality gaps and delivery plan](UI-2.0-REDESIGN-GAP-PRD.md) (December 2026). This document is kept as history.
+
 Status: Draft  
 Date: 2026-06-19  
 Owner: Product + Engineering

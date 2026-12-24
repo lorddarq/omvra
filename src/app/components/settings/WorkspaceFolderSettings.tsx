@@ -62,8 +62,9 @@ export function WorkspaceFolderSettings() {
           <span className="rounded-full border border-ink/10 px-1.5 text-[11px] leading-4 text-[var(--omvra-color-text-secondary)]">Beta</span>
         </h4>
         <p>{view
-          ? 'Changes are saved on this computer first. Omvra then puts a finished copy in this folder for your other computers.'
+          ? 'Your work is always saved on this computer first. A few seconds after you stop making changes, Omvra also saves a copy to this folder, so you can carry on from another computer.'
           : 'Your workspace is saved on this computer only. Link a folder, such as one in iCloud Drive, to carry on from another computer.'}</p>
+        {view && <p className="text-xs leading-4 text-[var(--omvra-color-text-secondary)]">While you or an agent keep working, the copy is updated about every 30 seconds. It is also updated when you switch to another app, quit Omvra or put your computer to sleep.</p>}
       </div>
 
       {view && (

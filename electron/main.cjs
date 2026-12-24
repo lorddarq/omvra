@@ -717,6 +717,10 @@ app.whenReady().then(async () => {
   startAgentRuntimeReconciliation();
   createWindow();
   workspaceSync.start();
+  // Leaving Omvra may mean moving to another computer. The short wait lets a field save what was typed in it.
+  app.on('browser-window-blur', () => {
+    setTimeout(() => { if (!isQuitting && !BrowserWindow.getFocusedWindow()) void workspaceSync.sync(); }, 500);
+  });
   powerMonitor.on('suspend', () => { void workspaceSync.publishNow(); });
   powerMonitor.on('resume', () => { void workspaceSync.sync(); });
   if (updateController && app.isPackaged) {

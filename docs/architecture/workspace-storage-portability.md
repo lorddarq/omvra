@@ -1,7 +1,7 @@
 # Workspace storage: portability, switching computers and performance
 
-**Status:** The local database is built and tested on made-up data (see [The local database](#the-local-database-as-built)). It is off until Sorin approves moving a real workspace. Folders and switching computers are still a proposal.
-**Date:** 2026-12-24
+**Status:** The local database is built and tested on made-up data (see [The local database](#the-local-database-as-built)). It is off until Sorin approves moving a real workspace. Folders and switching computers are built too. **The [contract](#the-contract) is ready for Sorin to accept, with one correction left to build (C-2).**
+**Date:** 2026-12-24, contract added 2026-12-25
 **Product plan:** [UI 2.0 redesign gaps](../plans/UI-2.0-REDESIGN-GAP-PRD.md)
 **Builds on:** [Storage architecture review](storage-architecture-review.md), [Agent-work SQLite storage](agent-work-sqlite-storage.md)
 
@@ -106,6 +106,94 @@ A task shows that an agent worked on it and what was accepted. Session detail st
 
 The folder never contains tokens, sign-ins, raw prompts or transcripts. The files are otherwise readable by anyone who can open the folder, and by the sync provider unless the person uses its end-to-end option. Settings must say so in plain words. Encrypting the folder with a passphrase is a possible later addition; the format reserves a field for it.
 
+## The contract
+
+Settled on 2026-12-25 against the code and [Remy's](../research/synced-folder-behaviour.md) [results](../research/what-syncs-between-computers.md). The design above stands. Two things had to change. C-1 is built; C-2 is not.
+
+**C-1. Loading a copy is one write (built 2026-12-25).** The loaded work and the note of which copy it came from used to be saved separately. If Omvra stopped between them, the copy was combined again: in a test, 55 logged minutes became 85, and the wrong total reached the other computer. The note, `omvra.loadedCopy.v1`, is now saved in the same write as the work. `folder-copies.json` stays the everyday record, and the note is used when it is ahead of that file. It is never published, exported or restored. This also protects the first load after linking: work saved before the next start is no longer replaced.
+*Alternatives:* writing the note first could lose the loaded work instead. Dropping added-up minutes would lose real time entries.
+
+**C-2. Five preferences join the synced work.** `autoArchivePolicy`, `executionLoadStatusIds`, `pipelineLoadStatusIds`, `skillFallback` and `markdownAppearance` move to a new record, `omvra.workspaceSettings.v1`. The other preferences stay local. `omvra.preferences.v1` itself is never published, because it holds the MCP token.
+
+### Every key
+
+| Keys (`omvra.` … `.v1`) | Place | Reason |
+| --- | --- | --- |
+| `tasks`, `swimlanes`, `people`, `milestones`, `statusColumns` | Synced | The work itself. Project folder paths are removed first |
+| `taskContributionAttempts`, `taskCollaborationEvents`, `taskContextEntries` | Synced | Say who did what on a task, and what was accepted |
+| `goals`, `goalPolicy`, `goalPolicyImpacts`, `goalSchedules`, `goalScheduleOccurrences`, `goalExecutions`, `goalExecutionEvents`, `goalEvidence`, `goalReconciliations`, `goalMutationCommands`, `goalArtifactAudit`, `goalProjectBindingAudit`, `goalHandoffs` | Synced | A Goal and its proof must stay together |
+| `goalScheduleOwner` | Synced | All computers must agree which one runs schedules |
+| `workspaceChoices` | Synced | A question answered once is answered everywhere |
+| `workspaceSettings` (new, C-2) | Synced | Rules about shared work |
+| `loadedCopy` | Local | Which folder copy this computer loaded last. Only true for the data beside it |
+| `mcp.audit`, `goalRuntimeEvents`, `externalAgentHandoffs` | Local | Logs of what happened on this computer |
+| `preferences` | Local | Holds the MCP token, access level, paths and screen choices |
+| `agentRuntimeProfiles`, `agentRuntimeDefaults`, `agentRuntimeObservations` | Local | App paths, sign-in state and permission mode |
+| `acpSessionBindings`, `acpSessionEvents`, `agentWorkStorage`, `agentWorkPolicy`, `agentWorkBackup` | Local | Agent sessions belong to the computer that ran them |
+| `goalScheduleRuntime` | Local | Timer state of the computer that runs schedules |
+| `mcpConnectedApps`, `rendererFailures` | Local | Describe this installation |
+| `filters`, `leftColWidth`, `monthWidths`, `timelineShowCompleted`, `sidebarCollapsed`, `onboarding` | Local | Window and view state |
+
+`uiLayout` and view state are kept only in the window's browser storage, so they are local too.
+
+### Who reads and writes the store
+
+One process owns the workspace at a time, through `owner.lock`. Everything in the app shares that process's store.
+
+| Part | Access |
+| --- | --- |
+| Interface, through `ipc/store.cjs` | Read and write. Browser storage is a copy, read only if the store gives no answer |
+| `workspace-service`, `mcp-handlers` (tasks, projects, people, milestones over MCP) | Read and write |
+| `goal-state`, `goal-lifecycle`, `goal-runtime`, `goal-schedule` services, `goal-policy` | Read and write Goal keys |
+| `auto-archive-service` | Reads the policy, archives tasks |
+| `workspace-sync` | Read and write synced keys |
+| `workspace-folder` | Read only. Its link is a separate file |
+| Agent runtime, session and agent-work services, `mcp-connections` | Read and write local keys |
+| `main.cjs` | Preferences, failure log, audit clean-up |
+| `scripts/mcp-stdio.cjs` | Claims the workspace for one request. If Omvra has it, sends the request to Omvra |
+| `scripts/workspace-diagnostics.cjs` | Read only, without claiming |
+
+### One store in charge
+
+| Moment | In charge |
+| --- | --- |
+| Before the move, and at every step of it | The JSON file |
+| After the note replaces that file | The database |
+| Going back | The database, until the JSON file is put back in one step |
+| Folder linked | Still this computer's store. A folder copy is never opened as a store |
+
+### When something goes wrong
+
+"Tested" means an automated test with simulated computers, unless it says otherwise.
+
+| Failure | Result | Proof |
+| --- | --- | --- |
+| Killed during a move | The old file or the database is complete and in charge | Tested with `SIGKILL` |
+| A save fails | Nothing changes, the person is told, a retry works | Tested |
+| Killed while publishing | The copy is recognised at the next start | Tested |
+| Killed while loading | Loaded once, exactly | Tested with `SIGKILL`, database and JSON file |
+| Ten switches A to B | Nothing lost, no question | Tested |
+| B opened before A's copy arrives, or an agent still works on A | Both sets of work kept | Tested |
+| Copy late, repeated, damaged or not downloaded | Newest good copy is used; the rest is reported and retried | Tested |
+| Wrong clock | Order of copies is unaffected. If both changed the same date or status, the wrong clock can decide who wins | First part tested. Second is an accepted limit |
+| Back after 60 days, or a computer never returns | The last copy shared by any two computers is kept, so combining still works. A few old files remain | Clean-up rule tested, not a 60-day run |
+| Older version, newer folder | Read only. New fields survive | Tested |
+| Older version, moved workspace | Stops with an error, writes nothing | Tested |
+| Folder missing, full or read-only | Work continues here, the reason is shown, copies are sent later | Tested; a full disk only when linking |
+| Signed out of iCloud | Same as a missing folder | Not tested |
+| Secrets in the folder | None | Tested |
+| Backup and restore | All work returns. Attached files are not in a backup, only their paths | Files are a correction to the proof list |
+
+`__mcpRevision` only guards writes on one computer. A combined record gets a higher number, so an agent holding the old version is refused.
+
+### Order of work
+
+1. C-1: done, tested by stopping between the work and the note.
+2. C-2, then say in Settings what syncs.
+3. Remy's open two-Mac tests and a release build with the signed helper, in plan task 9.
+
+**Rollback:** unlinking leaves both the local work and the folder intact. C-2 needs no new format: older versions pass the new record on unchanged.
+
 ## Alternatives considered
 
 | Option | Why not |
@@ -131,7 +219,7 @@ The folder never contains tokens, sign-ins, raw prompts or transcripts. The file
 
 **A copy.** `copies/v1_<time>_<copy>_<computer>_<made from>_<sha256>.omvra` is compressed JSON. The name holds its origin and checksum, so a copy that has not downloaded yet can already be placed, and half a file never passes the check. A later format must keep these six parts. Each copy also carries the history of older copies, because clean-up removes some of them.
 
-**Publishing** starts 30 seconds after the last change, at the latest after 5 minutes of constant changes, and at once on quit and sleep (at most 8 seconds). A worker makes, compresses and checks the copy on this computer. It is then copied into the folder under a temporary name, checked again and renamed. Nothing is published when nothing changed.
+**Publishing** starts 3 seconds after the last change. Every copy holds the whole workspace, so while work goes on there are at least 30 seconds between copies. Leaving the Omvra window, quitting and sleep publish at once; quit and sleep wait at most 8 seconds. A worker makes, compresses and checks the copy on this computer. It is then copied into the folder under a temporary name, checked again and renamed. Nothing is published when nothing changed.
 
 **Loading** happens at start, on wake, when the window gets focus and every 30 seconds. It waits while an agent session runs, a save failed or something is half typed: a focused text field, or an open dialog with fields (`useDataFolder.ts`). No answer within a second counts as typing. Which copy is newer follows from what it was made from, never from the clock.
 
@@ -149,11 +237,11 @@ The folder never contains tokens, sign-ins, raw prompts or transcripts. The file
 
 A combined record gets a revision above both. Both computers reach the same result, so two that combine at the same moment do not split again.
 
-**States.** `saved` means the copy is in the folder. `uploaded` needs macOS to confirm the last copy *and* its attachments, through the helper built from `native/sync-status.swift`. Without the helper, on other systems and in folders outside iCloud, Omvra never says it.
+**States.** `saved` means the copy is in the folder. `uploaded` needs macOS to confirm the last copy *and* its attachments, through the helper built from `native/sync-status.swift`. Without the helper, on other systems and in folders outside iCloud, Omvra never says it. After a copy, Omvra asks every 2 seconds for up to a minute, then at each regular check.
 
 **Newer format.** A folder whose description or any copy has a higher format is read if it can be, and never written.
 
-**Clean-up** keeps the 10 newest copies, the last copy shared by any two computers and one a day for a week. It removes only files with a valid copy name whose work is already here. Other files, such as `… 2.omvra` from a sync service, are counted and left alone.
+**Clean-up** keeps the 10 newest copies, the last copy shared by any two computers, one an hour for a day and one a day for a week. It removes only files with a valid copy name whose work is already here. Other files, such as `… 2.omvra` from a sync service, are counted and left alone.
 
 **Decisions**
 
@@ -202,17 +290,17 @@ SQLite does not by itself reduce React re-rendering. Sending changed records, no
 - An older version opens a newer folder. Newer fields survive.
 - Folder removed, full, read-only, or signed out of iCloud: the app keeps working locally and says what is wrong.
 - A search of the synced folder finds no tokens, sign-ins, prompts or transcripts.
-- Backup and restore round-trip, including attachments.
+- Backup and restore round-trip. Attached files are not in a backup (see the contract).
 
 ## Open decisions
 
 | # | Decision | Recommendation | Who decides |
 | --- | --- | --- | --- |
-| S-1 | How the workspace moves between computers | **Direction set by Sorin 2026-12-24:** one person switching computers. Technical design proposed here: live database local, finished copies in the folder | Sorin accepts it with task 3, before tasks 5 to 8 start |
-| S-2 | Which sync services we promise | iCloud Drive on macOS first; others "may work" until tested | Sorin, after research |
-| S-3 | How long the quiet period before publishing a copy is | 30 seconds, and always on quit | Arc, after research |
-| S-4 | Largest attachment copied into the workspace | Ask above 25 MB | Sorin |
-| S-5 | Native helper for upload status, if research shows it is needed | Yes, if it can be signed and shipped with the app; otherwise say only "Saved to folder" | Arc |
+| S-1 | How the workspace moves between computers | One person switching computers. Live database local, finished copies in the folder. Direction set by Sorin 2026-12-24; one linked laptop works, by Sorin's report | Sorin, by accepting the contract |
+| S-2 | Which sync services we promise | iCloud Drive on macOS only. Any other folder says "Saved to folder" | Sorin |
+| S-3 | How long the quiet period before publishing a copy is | **Decided: 3 seconds**, with at least 30 seconds between copies while work goes on, and at once when leaving the window, on quit and on sleep. Sending after every pause without that limit could upload about 1 GB an hour with a busy agent (estimate from a 1.2 MB copy) | Sorin, 2026-12-25 |
+| S-4 | Largest attachment copied into the workspace | Ask above 25 MB, as built. No hard limit | Sorin |
+| S-5 | Native helper for upload status | **Decided: yes.** It worked from Electron and is in the release build settings. If it is missing or fails, Omvra says only "Saved to folder". Signing in a real release build is still to be checked | Arc, 2026-12-25 |
 
 ## Measurements: saving only what changed (JSON file, before SQLite)
 

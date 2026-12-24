@@ -35,6 +35,11 @@ const LOCAL_LOG_KEYS = Object.freeze([
   'omvra.externalAgentHandoffs.v1',
 ]);
 
+// Which copy from the linked folder this computer loaded last. It is saved in the
+// same write as that copy's work, so it must live beside it. Never copied, exported
+// or restored: it is only true for the data on this computer.
+const LOADED_COPY_KEY = 'omvra.loadedCopy.v1';
+
 const SETTINGS_KEYS = Object.freeze([
   'omvra.preferences.v1',
   'omvra.filters.v1',
@@ -56,6 +61,6 @@ const SETTINGS_KEYS = Object.freeze([
   'omvra.mcpConnectedApps.v1',
 ]);
 
-const DATABASE_KEYS = Object.freeze([...WORKSPACE_KEYS, ...LOCAL_LOG_KEYS]);
+const DATABASE_KEYS = Object.freeze([...WORKSPACE_KEYS, ...LOCAL_LOG_KEYS, LOADED_COPY_KEY]);
 
-module.exports = { DATABASE_KEYS, LOCAL_LOG_KEYS, SETTINGS_KEYS, WORKSPACE_KEYS };
+module.exports = { DATABASE_KEYS, LOADED_COPY_KEY, LOCAL_LOG_KEYS, SETTINGS_KEYS, WORKSPACE_KEYS };

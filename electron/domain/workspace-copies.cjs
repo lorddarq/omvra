@@ -71,7 +71,7 @@ function trimHistory(graph, neededIds, limit) {
  * Copies nobody needs any more. Never one whose work is not in `loaded`, a newer
  * format, or a file that is not ours.
  */
-function copiesToRemove({ copies, graph, loaded, now, keepNewest = 10, keepDays = 7 }) {
+function copiesToRemove({ copies, graph, loaded, now, keepNewest = 10, keepHours = 24, keepDays = 7 }) {
   const inUse = lineage(graph, loaded);
   const byAge = [...copies].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const keep = new Set([...loaded, ...byAge.slice(0, keepNewest).map(copy => copy.id)]);
@@ -83,13 +83,16 @@ function copiesToRemove({ copies, graph, loaded, now, keepNewest = 10, keepDays 
   // The start for combining the work of any two computers.
   const latest = [...latestByComputer.values()];
   latest.forEach((id, index) => latest.slice(index + 1).forEach(other => lastShared(graph, [id], [other]).forEach(shared => keep.add(shared))));
-  const days = new Set();
-  const oldest = now.getTime() - keepDays * 24 * 60 * 60 * 1000;
-  for (const copy of byAge) {
-    const day = copy.createdAt.slice(0, 10);
-    if (Date.parse(copy.createdAt) < oldest || days.has(day)) continue;
-    days.add(day);
-    keep.add(copy.id);
+  // To go back to: the last copy of each hour for a day, and of each day for a week.
+  const HOUR_MS = 60 * 60 * 1000;
+  for (const [length, oldest] of [['2026-12-24T10'.length, now.getTime() - keepHours * HOUR_MS], ['2026-12-24'.length, now.getTime() - keepDays * 24 * HOUR_MS]]) {
+    const seen = new Set();
+    for (const copy of byAge) {
+      const period = copy.createdAt.slice(0, length);
+      if (Date.parse(copy.createdAt) < oldest || seen.has(period)) continue;
+      seen.add(period);
+      keep.add(copy.id);
+    }
   }
   return byAge.filter(copy => copy.format === COPY_FORMAT && inUse.has(copy.id) && !keep.has(copy.id));
 }

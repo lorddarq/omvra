@@ -5,6 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { gunzipSync, gzipSync } = require('node:zlib');
 const { createHash } = require('node:crypto');
+const { spawnSync } = require('node:child_process');
 const { createWorkspaceFolderService } = require('./workspace-folder.cjs');
 const { createWorkspaceStorageService } = require('./workspace-storage-service.cjs');
 const { createWorkspaceSyncService } = require('./workspace-sync.cjs');
@@ -307,6 +308,121 @@ test('closing between sending a copy and noting it does not look like someone el
   assert.equal(b.task('t1').notes, 'Second');
 });
 
+/** Stops a computer's app after the work is saved and before the record of loaded copies is. */
+async function stopWhileLoading(t, side) {
+  let saved = false;
+  const listen = side.store.onDidChangeKeys(() => { saved = true; });
+  const rename = fs.promises.rename;
+  const mock = t.mock.method(fs.promises, 'rename', async (from, to) => {
+    if (saved && String(to).startsWith(side.dataFolder)) throw Object.assign(new Error('The app stopped.'), { code: 'STOPPED' });
+    return rename(from, to);
+  });
+  await side.sync.sync();
+  side.sync.stop();
+  mock.mock.restore();
+  listen();
+  assert.ok(saved, 'the work was saved before the app stopped');
+  side.restart();
+}
+
+test('stopping while a copy is loaded does not combine it twice', async t => {
+  const { a, b } = await twoComputers(t);
+  a.edit('t1', { timeSpentMinutes: 10 });
+  await a.sync.publishNow();
+  await b.sync.sync();
+  a.edit('t1', { timeSpentMinutes: 40, tags: ['a'] });
+  await a.sync.publishNow();
+  b.edit('t1', { timeSpentMinutes: 25, tags: ['b'] });
+  await stopWhileLoading(t, b);
+  assert.equal(b.task('t1').timeSpentMinutes, 55);
+  await b.sync.sync();
+  await a.sync.sync();
+  for (const side of [a, b]) {
+    assert.equal(side.task('t1').timeSpentMinutes, 55);
+    assert.deepEqual(side.task('t1').tags, ['a', 'b']);
+  }
+});
+
+test('stopping during the first load after linking keeps work saved before the next start', async t => {
+  const world = setUp(t);
+  const a = computer(world, 'anna', { tasks: [{ id: 't1', title: 'One', swimlaneId: 'p' }] });
+  const b = computer(world, 'ben');
+  await a.join(world.shared);
+  const first = await b.folder.link({ path: world.shared });
+  assert.equal((await b.folder.link({ path: world.shared, replaceWorkspaceId: first.workspaceId })).ok, true);
+  await stopWhileLoading(t, b);
+  b.add({ id: 'agent', title: 'Added by an agent while Omvra was closed' });
+  await b.sync.sync();
+  assert.equal(b.sync.describe().loadPending, false);
+  assert.deepEqual(b.tasks().map(task => task.id).sort(), ['agent', 't1']);
+  await b.sync.publishNow();
+  await a.sync.sync();
+  assert.ok(a.task('agent'));
+});
+
+/** Ben as a real process with a real store on disk. `kill` stops it between saving the work and the record. */
+function runBen(world, { database, link = false, minutes, kill = false }) {
+  const script = `
+    const fs = require('node:fs');
+    const load = name => require(${JSON.stringify(__dirname)} + '/' + name);
+    const Store = require('electron-store');
+    const { openWorkspace } = load('workspace-open.cjs');
+    const { createWorkspaceFolderService } = load('workspace-folder.cjs');
+    const { createWorkspaceSyncService } = load('workspace-sync.cjs');
+    const options = JSON.parse(process.argv[1]);
+    const logger = { log() {}, warn() {}, error() {} };
+    (async () => {
+      const { store, storage, close } = openWorkspace({ Store, directory: options.directory, name: 'omvra-store', allowMove: options.database, logger });
+      const folder = createWorkspaceFolderService({ store, dataFolder: options.directory, logger });
+      const sync = createWorkspaceSyncService({ store, carrier: folder.carrier, computerName: 'ben', logger });
+      if (options.link) {
+        const first = await folder.link({ path: options.shared });
+        await folder.link({ path: options.shared, replaceWorkspaceId: first.workspaceId });
+      }
+      if (options.minutes) store.set('omvra.tasks.v1', store.get('omvra.tasks.v1').map(task => ({ ...task, timeSpentMinutes: options.minutes })));
+      if (options.kill) {
+        let saved = false;
+        store.onDidChangeKeys(() => { saved = true; });
+        const rename = fs.promises.rename;
+        fs.promises.rename = (from, to) => { if (saved && String(to).endsWith('folder-copies.json')) process.kill(process.pid, 'SIGKILL'); return rename(from, to); };
+      }
+      await sync.sync();
+      sync.stop();
+      console.log(JSON.stringify({ storage, minutes: store.get('omvra.tasks.v1')[0].timeSpentMinutes }));
+      close();
+    })().catch(error => { console.error(error); process.exit(1); });`;
+  const directory = path.join(world.root, 'ben-process');
+  fs.mkdirSync(directory, { recursive: true });
+  const child = spawnSync(process.execPath, ['-e', script, JSON.stringify({ directory, shared: world.shared, database, link, minutes, kill })], { encoding: 'utf8', cwd: path.join(__dirname, '../..'), timeout: 30_000 });
+  if (kill) { assert.equal(child.signal, 'SIGKILL', child.stderr); return null; }
+  assert.equal(child.status, 0, child.stderr);
+  return JSON.parse(child.stdout.trim().split('\n').at(-1));
+}
+
+for (const database of [true, false]) test(`killing the app while it loads a copy counts nothing twice (${database ? 'database' : 'JSON file'})`, async t => {
+  const world = setUp(t);
+  const a = computer(world, 'anna', { tasks: [{ id: 't1', title: 'One', swimlaneId: 'p', timeSpentMinutes: 10 }] });
+  await a.join(world.shared);
+  assert.deepEqual(runBen(world, { database, link: true }), { storage: database ? 'database' : 'json', minutes: 10 });
+  a.edit('t1', { timeSpentMinutes: 40 });
+  await a.sync.publishNow();
+  runBen(world, { database, minutes: 25, kill: true });
+  assert.equal(runBen(world, { database }).minutes, 55);
+  await a.sync.sync();
+  assert.equal(a.task('t1').timeSpentMinutes, 55);
+});
+
+test('joining the same workspace again still starts over from the folder', async t => {
+  const { world, a, b } = await twoComputers(t);
+  await b.folder.unlink();
+  await b.sync.linkChanged();
+  b.edit('t1', { title: 'Changed while unlinked' });
+  a.edit('t1', { notes: 'Newer' });
+  await a.sync.publishNow();
+  await b.join(world.shared);
+  assert.deepEqual([b.task('t1').title, b.task('t1').notes], ['One', 'Newer']);
+});
+
 test('a full, read-only or missing folder is said plainly, and the work is sent later', async t => {
   const { world, a, b } = await twoComputers(t);
   fs.chmodSync(path.join(world.shared, 'copies'), 0o500);
@@ -371,6 +487,71 @@ test('"uploaded" needs the system to say so, for the last copy', async t => {
   assert.deepEqual([a.sync.describe().state, a.sync.describe().safeToSwitch], ['uploaded', true]);
   a.edit('t1', { title: 'One more thing' });
   assert.deepEqual([a.sync.describe().state, a.sync.describe().safeToSwitch], ['saving', false]);
+});
+
+const pause = ms => new Promise(resolve => { setTimeout(resolve, ms); });
+async function until(check) {
+  for (let tries = 0; tries < 200 && !check(); tries += 1) await pause(10);
+  assert.ok(check(), 'did not happen in time');
+}
+
+test('a copy goes out soon after the last change, but a busy agent does not send one per save', async t => {
+  const world = setUp(t);
+  const real = () => new Date();
+  const a = computer(world, 'anna', { tasks: [{ id: 't1', title: 'One', swimlaneId: 'p' }], now: real, quietMs: 20, longestWaitMs: 100, betweenCopiesMs: 700 });
+  await a.join(world.shared);
+  const start = world.copies().length;
+  const began = Date.now();
+  for (let index = 0; Date.now() - began < 500; index += 1) { a.edit('t1', { notes: `Save ${index}` }); await pause(40); }
+  assert.equal(world.copies().length, start, 'the last copy is too recent');
+  a.edit('t1', { notes: 'The end' });
+  await until(() => world.copies().length === start + 1);
+  assert.ok(Date.now() - began >= 500);
+  await until(() => a.sync.describe().state === 'saved');
+  assert.equal(JSON.parse(gunzipSync(fs.readFileSync(world.file(world.copies().at(-1))))).values[TASKS][0].notes, 'The end');
+
+  await pause(750);
+  a.edit('t1', { notes: 'After a break' });
+  const changed = Date.now();
+  await until(() => world.copies().length === start + 2);
+  assert.ok(Date.now() - changed < 600, 'the first change after a break does not wait for the limit');
+
+  a.edit('t1', { notes: 'Leaving' });
+  await a.sync.sync();
+  assert.equal(world.copies().length, start + 3, 'leaving the app sends at once');
+});
+
+test('an upload is followed until it is confirmed, without waiting for the next regular check', async t => {
+  let asked = 0;
+  let answer = 'uploading';
+  const { a } = await twoComputers(t, { a: { uploadCheckMs: 10, uploadStatus: async () => { asked += 1; return answer; } } });
+  await until(() => asked >= 3);
+  assert.equal(a.sync.describe().safeToSwitch, false);
+  answer = 'uploaded';
+  await until(() => a.sync.describe().safeToSwitch);
+  const before = asked;
+  await pause(60);
+  assert.equal(asked, before, 'no more questions once it is confirmed');
+});
+
+test('a folder outside iCloud is not asked about again and again', async t => {
+  let asked = 0;
+  await twoComputers(t, { a: { uploadCheckMs: 5, uploadStatus: async () => { asked += 1; return 'not-synced'; } } });
+  await pause(150);
+  assert.ok(asked <= 6, `asked ${asked} times`);
+});
+
+test('clean-up keeps one copy an hour for a day', () => {
+  const graph = {};
+  const copies = Array.from({ length: 30 * 60 }, (_, minute) => {
+    const id = minute.toString(16).padStart(12, '0');
+    return graph[id] = { id, computerId: 'a', parents: minute ? [(minute - 1).toString(16).padStart(12, '0')] : [], createdAt: new Date(Date.parse('2026-12-23T06:00:00Z') + minute * 60_000).toISOString(), format: 1 };
+  });
+  const removed = new Set(copiesToRemove({ copies, graph, loaded: [copies.at(-1).id], now: new Date('2026-12-24T12:00:00Z') }).map(copy => copy.id));
+  const left = copies.filter(copy => !removed.has(copy.id));
+  const hours = new Set(left.map(copy => copy.createdAt.slice(0, 13)));
+  for (let hour = 0; hour < 24; hour += 1) assert.ok(hours.has(new Date(Date.parse('2026-12-23T12:00:00Z') + hour * 3_600_000).toISOString().slice(0, 13)));
+  assert.ok(left.length <= 10 + 24 + 7, `${left.length} copies left`);
 });
 
 test('Goal schedules run on the chosen computer only', async t => {

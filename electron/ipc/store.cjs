@@ -1,6 +1,7 @@
 const {POLICY_KEY}=require('../services/agent-work-maintenance.cjs');
 const { STORAGE_KEY } = require('../services/agent-work-migration.cjs');
 const { SESSION_BINDINGS_KEY, SESSION_EVENTS_KEY } = require('../domain/agent-runtime-session-service.cjs');
+const { LOADED_COPY_KEY } = require('../services/workspace-keys.cjs');
 const { createWorkspaceStorageService } = require('../services/workspace-storage-service.cjs');
 function setNestedValue(target, key, value) {
   const segments = key.split('.').filter(Boolean);
@@ -91,6 +92,9 @@ function registerStoreIpcHandlers({ ipcMain, store, preferencesKey, onPreference
   });
   ipcMain.handle('store/export', () => {
     const snapshot = structuredClone(store.store);
+    // Only true for the data on this computer. A backup that carried it could make old work look loaded.
+    delete snapshot[LOADED_COPY_KEY];
+    delete snapshot.omvra?.loadedCopy;
     if(agentWorkManaged || store.get(STORAGE_KEY)) {
       for(const key of [POLICY_KEY,STORAGE_KEY,SESSION_BINDINGS_KEY,SESSION_EVENTS_KEY]) delete snapshot[key];
       delete snapshot.omvra?.agentWorkStorage;

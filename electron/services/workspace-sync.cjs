@@ -9,7 +9,7 @@ const { CHOICES_KEY, mergeWorkspaces } = require('../domain/workspace-merge.cjs'
 const { isPlainObject } = require('../domain/store-diff.cjs');
 const { fromPortable, toPortable } = require('../domain/workspace-portable.cjs');
 const { copyChecked, fileInfo } = require('./workspace-attachments.cjs');
-const { WORKSPACE_KEYS } = require('./workspace-keys.cjs');
+const { LOADED_COPY_KEY, WORKSPACE_KEYS } = require('./workspace-keys.cjs');
 
 const SCHEDULE_OWNER_KEY = 'omvra.goalScheduleOwner.v1';
 const SCHEDULE_RUNTIME_KEY = 'omvra.goalScheduleRuntime.v1';
@@ -27,7 +27,7 @@ const PROBLEMS = { ENOSPC: 'full', EDQUOT: 'full', EACCES: 'read-only', EPERM: '
 const COPY_ID = /^[0-9a-f]{12}$/;
 
 const listOf = value => (Array.isArray(value) ? value : []);
-const emptyState = workspaceId => ({ workspaceId, parents: [], graph: {}, extra: {}, computers: {}, unsent: [], lastSaved: null, lastLoaded: null, newerFormat: false });
+const emptyState = workspaceId => ({ workspaceId, parents: [], graph: {}, extra: {}, computers: {}, unsent: [], lastSaved: null, lastLoaded: null, newerFormat: false, loads: 0, linkedAt: null });
 
 function runWorker(workerData) {
   let worker;
@@ -75,9 +75,12 @@ function createWorkspaceSyncService({
   uploadStatus = async () => 'unknown',
   onChange = () => {},
   now = () => new Date(),
-  quietMs = 30_000,
-  longestWaitMs = 5 * 60_000,
+  quietMs = 3_000,
+  longestWaitMs = 30_000,
+  /** Every copy holds the whole workspace, so a busy agent must not send one after each save. */
+  betweenCopiesMs = 30_000,
   checkEveryMs = 30_000,
+  uploadCheckMs = 2_000,
   logger = console,
 }) {
   const localCopies = path.join(carrier.localFolder, COPIES);
@@ -90,8 +93,11 @@ function createWorkspaceSyncService({
   let changeCount = 1; // What this computer has saved since the app opened is unknown, so check once.
   let sentCount = 0;
   let firstChangeAt = 0;
+  let lastCopyAt = 0;
   let quietTimer = null;
   let checkTimer = null;
+  let uploadTimer = null;
+  let uploadChecks = 0;
   let stopped = false;
   let queue = Promise.resolve();
   let lastReport = '';
@@ -128,8 +134,19 @@ function createWorkspaceSyncService({
     } catch (error) {
       if (error.code !== 'ENOENT') logger.warn?.('[workspace-sync] The record of loaded copies is unreadable. Both versions will be compared again.');
     }
+    // Written together with the loaded work. It is ahead of the file only when the app stopped between the two.
+    const loaded = store.get(LOADED_COPY_KEY);
+    const loads = Math.max(saved?.loads || 0, loaded?.loads || 0);
+    if (loaded?.workspaceId === link.workspaceId && (link.loadPending ? loaded.linkedAt === link.linkedAt : loaded.loads > (saved?.loads || 0))) saved = loaded;
     // Joining again starts over: the folder's work replaces what is here.
-    state = saved?.workspaceId === link.workspaceId && !link.loadPending ? { ...emptyState(link.workspaceId), ...saved } : emptyState(link.workspaceId);
+    else if (saved?.workspaceId !== link.workspaceId || link.loadPending) saved = null;
+    state = { ...emptyState(link.workspaceId), ...saved, loads };
+    if (saved === loaded && saved) await finishLoading(link);
+  }
+
+  async function finishLoading(link) {
+    await saveState();
+    if (link.loadPending) { await carrier.markLoaded(link); link.loadPending = false; }
   }
 
   const saveState = () => writeJson(stateFile, state);
@@ -202,10 +219,11 @@ function createWorkspaceSyncService({
     }
   }
 
-  function applyValues(portable, replacesAll) {
+  /** Saves the work and which copy it came from in one write. Loading a copy twice would count its changes twice. */
+  function applyValues(portable, replacesAll, nextState) {
     const local = readLocal();
     const next = fromPortable(portable, local, { home });
-    const entries = {};
+    const entries = { [LOADED_COPY_KEY]: nextState };
     const removed = [];
     for (const key of WORKSPACE_KEYS) {
       if (next[key] === undefined) {
@@ -215,12 +233,12 @@ function createWorkspaceSyncService({
     }
     applying = true;
     try {
-      if (Object.keys(entries).length) store.setMany(entries);
+      // Only when the folder replaces everything. Stopping after this just replaces it again.
       removed.forEach(key => store.delete(key));
+      store.setMany(entries);
     } finally {
       applying = false;
     }
-    return Object.keys(entries).length + removed.length > 0;
   }
 
   const unknownValues = values => Object.fromEntries(Object.entries(values).filter(([key]) => !WORKSPACE_KEYS.includes(key)));
@@ -270,14 +288,19 @@ function createWorkspaceSyncService({
         const local = { ...state.extra, ...toPortable(readLocal(), WORKSPACE_KEYS, { home }) };
         next = mergeWorkspaces({ base: baseContent && hasKnownShape(baseContent.values) ? baseContent.values : {}, local, remote: content.values, names: { local: readComputer().name, remote: from.name } }).values;
       }
-      applyValues(next, replaces);
-      state.extra = unknownValues(next);
-      if (from.name) state.computers[from.id] = from.name;
       const kept = newestOf(state.graph, [...state.parents.map(parent => parent.id), head.id]);
-      state.parents = [...state.parents, { id: head.id, digest: content.digest }].filter(parent => kept.includes(parent.id));
-      state.lastLoaded = { createdAt: head.createdAt, computer: from.name, at: now().toISOString() };
-      await saveState();
-      if (link.loadPending) { await carrier.markLoaded(link); link.loadPending = false; }
+      const nextState = {
+        ...state,
+        extra: unknownValues(next),
+        computers: from.name ? { ...state.computers, [from.id]: from.name } : state.computers,
+        parents: [...state.parents, { id: head.id, digest: content.digest }].filter(parent => kept.includes(parent.id)),
+        lastLoaded: { createdAt: head.createdAt, computer: from.name, at: now().toISOString() },
+        loads: state.loads + 1,
+        linkedAt: link.linkedAt,
+      };
+      applyValues(next, replaces, nextState);
+      state = nextState;
+      await finishLoading(link);
       changeCount += 1; // Combining may have made something new. If not, nothing is published.
     }
   }
@@ -298,6 +321,7 @@ function createWorkspaceSyncService({
     state.unsent = state.unsent.filter(item => item.id !== id);
     state.lastSaved = { id, name, createdAt };
     view.upload = 'unknown';
+    uploadChecks = 0;
   }
 
   async function send(copy, link, limitMs) {
@@ -337,6 +361,7 @@ function createWorkspaceSyncService({
         parents: state.parents.map(parent => parent.id), knownDigests: state.parents.map(parent => parent.digest).filter(Boolean),
       });
       if (!made.unchanged) {
+        lastCopyAt = now().getTime();
         const copy = { id: made.id, digest: made.digest, name: made.name, createdAt };
         state.unsent = [copy, ...state.unsent].slice(0, 10);
         remember([parseCopyName(made.name)]);
@@ -348,6 +373,7 @@ function createWorkspaceSyncService({
       sentCount = count;
       firstChangeAt = 0;
     } catch (error) {
+      lastCopyAt = now().getTime();
       view.problem = PROBLEMS[error.code] || 'failed';
       logger.warn?.('[workspace-sync] The copy was not saved to the folder:', error.code || 'COPY_FAILED');
     } finally {
@@ -375,6 +401,24 @@ function createWorkspaceSyncService({
     const files = [path.join(link.path, COPIES, state.lastSaved.name)];
     for (const file of carrier.attachmentPaths(link)) if (await fileInfo(file).catch(() => null)) files.push(file);
     view.upload = await uploadStatus(files).catch(() => 'unknown');
+    checkUploadSoon();
+  }
+
+  /** An upload takes seconds. Asks often at first, then leaves it to the regular check. */
+  function checkUploadSoon() {
+    clearTimeout(uploadTimer);
+    // A new file can look like it is outside iCloud for a moment. In other folders that is the final answer.
+    const most = view.upload === 'uploading' ? 30 : view.upload === 'not-synced' ? 3 : 0;
+    if (stopped || uploadChecks >= most) return;
+    uploadChecks += 1;
+    uploadTimer = setTimeout(() => {
+      void inOrder(async () => {
+        if (stopped || !state || !view.link || view.folderState !== 'linked') return;
+        await askUpload(view.link);
+        report();
+      });
+    }, uploadCheckMs);
+    uploadTimer.unref?.();
   }
 
   async function pass({ receives = true, publishes = true, limitMs } = {}) {
@@ -411,12 +455,22 @@ function createWorkspaceSyncService({
     changeCount += 1;
     firstChangeAt ||= now().getTime();
     if (stopped || !view.link) return;
-    clearTimeout(quietTimer);
     // A busy agent never leaves a quiet moment, so waiting has an end.
-    const wait = Math.max(0, Math.min(quietMs, firstChangeAt + longestWaitMs - now().getTime()));
-    quietTimer = setTimeout(() => { void sync(); }, wait);
-    quietTimer.unref?.();
+    publishIn(Math.max(0, Math.min(quietMs, firstChangeAt + longestWaitMs - now().getTime())));
     report();
+  }
+
+  /** Time left until the next copy may go. Capped, so a clock that was set back cannot stop copies. */
+  const untilNextCopy = () => (lastCopyAt ? Math.min(betweenCopiesMs, Math.max(0, lastCopyAt + betweenCopiesMs - now().getTime())) : 0);
+
+  function publishIn(wait) {
+    clearTimeout(quietTimer);
+    quietTimer = setTimeout(() => {
+      // A copy may have gone out since this was planned.
+      const left = untilNextCopy();
+      if (left > 0) publishIn(left); else void sync();
+    }, Math.max(wait, untilNextCopy()));
+    quietTimer.unref?.();
   }
 
   const stopListening = store.onDidChangeKeys(change => {
@@ -560,6 +614,7 @@ function createWorkspaceSyncService({
     stop() {
       stopped = true;
       clearTimeout(quietTimer);
+      clearTimeout(uploadTimer);
       clearInterval(checkTimer);
       stopListening?.();
     },

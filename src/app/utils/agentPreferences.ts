@@ -9,8 +9,8 @@ export const AGENT_PROVIDER_LABELS: Record<AgentProvider, string> = {
 };
 
 const MAX_MODEL_LENGTH = 256;
-const MAX_SKILLS = 12;
-const MAX_SKILL_LENGTH = 160;
+export const MAX_SKILLS = 12;
+export const MAX_SKILL_LENGTH = 160;
 
 const cleanText = (value: unknown, maxLength: number) => typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
 

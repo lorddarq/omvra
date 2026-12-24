@@ -143,6 +143,10 @@
   --omvra-radius-textarea: 0.875rem;
   --omvra-radius-surface: 1rem;
   --omvra-radius-dialog: 1.5rem;
+  /* A sheet's corners beside the window's edge: window radius minus the space between them. */
+  --omvra-radius-window: 1rem;
+  --omvra-space-window-sheet: 0.5rem;
+  --omvra-radius-sheet: max(0px, calc(var(--omvra-radius-window) - var(--omvra-space-window-sheet)));
   --omvra-radius-pill: 9999px;
 
   --omvra-elevation-outline: 0 0 0 1px rgba(0, 0, 0, 0.06);

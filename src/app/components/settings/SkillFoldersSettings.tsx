@@ -4,9 +4,9 @@ import { folderName, moveSkillRoot, sanitizeSkillRoots, SKILL_ROOT_ERROR_LABELS,
 import { FolderIcon } from '../icons/FolderIcon';
 import { TrashIcon } from '../icons/TrashIcon';
 import { Button } from '../ui/button';
-import { Label } from '../ui/label';
 import { NativeSelect } from '../ui/native-select';
 import { Switch } from '../ui/switch';
+import { SettingsCard, SettingsField } from './SettingsLayout';
 
 interface SkillFoldersSettingsProps {
   skillRoots: SkillRoot[];
@@ -84,14 +84,19 @@ export function SkillFoldersSettings({ skillRoots, skillFallback, onSkillRootsCh
   const anyEnabled = skillRoots.some(item => item.enabled !== false);
 
   return (
-    <section aria-labelledby="skill-folders-heading">
-      <h3 id="skill-folders-heading" className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">Skill folders</h3>
-      <p className="mt-1 max-w-[40rem] text-xs leading-4 text-[var(--omvra-color-text-secondary)]">
-        Folders with your own skills. Omvra looks through them from top to bottom, and only reads the files. Add folders you trust: agents follow the skills in them.
-      </p>
-
+    <SettingsCard
+      title="Skill folders"
+      description="Folders with your own skills. Omvra looks through them from top to bottom. Skills you drop on an agent are saved in the first folder that is on. Add folders you trust: agents follow the skills in them."
+      actions={(
+        <>
+          <span role="status" className="omvra-hint mr-auto self-center">{message}</span>
+          {skillRoots.length > 0 && <Button type="button" variant="tertiary" onClick={() => { setMessage(''); setChecks(count => count + 1); }}>Check again</Button>}
+          <Button ref={addButton} type="button" variant="tertiary" onClick={() => { void addFolder(); }}><FolderIcon className="size-4" aria-hidden="true" />Add folder</Button>
+        </>
+      )}
+    >
       {skillRoots.length > 0 && (
-        <ul ref={list} aria-label="Skill folders, in the order Omvra looks" className="mt-3 divide-y divide-[var(--omvra-color-border-subtle)] rounded-lg border border-[var(--omvra-color-border-subtle)]">
+        <ul ref={list} aria-label="Skill folders, in the order Omvra looks" className="omvra-surface divide-y divide-[var(--omvra-color-border-subtle)]">
           {skillRoots.map((item, index) => {
             const name = folderName(item.root);
             const enabled = item.enabled !== false;
@@ -121,7 +126,7 @@ export function SkillFoldersSettings({ skillRoots, skillFallback, onSkillRootsCh
                     </ul>
                   </details>
                 ) : (
-                  <p className={`mt-1 text-xs ${report?.error && enabled ? 'font-medium text-red-700' : 'text-[var(--omvra-color-text-secondary)]'}`}>{summarize(report, enabled)}</p>
+                  <p className={`mt-1 text-xs ${report?.error && enabled ? 'text-[var(--omvra-color-feedback-danger)]' : 'text-[var(--omvra-color-text-secondary)]'}`}>{summarize(report, enabled)}</p>
                 )}
               </li>
             );
@@ -129,26 +134,19 @@ export function SkillFoldersSettings({ skillRoots, skillFallback, onSkillRootsCh
         </ul>
       )}
       {!anyEnabled && (
-        <p className="mt-3 text-xs text-[var(--omvra-color-text-secondary)]">
+        <p className="omvra-hint">
           {skillRoots.length > 0 ? 'Every folder is off.' : 'No folders yet.'} Skills come from Omvra first, then the agent, then the project’s own folder.
         </p>
       )}
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <Button ref={addButton} type="button" variant="outline" size="sm" onClick={() => { void addFolder(); }}><FolderIcon className="h-3.5 w-3.5" aria-hidden="true" />Add folder</Button>
-        {skillRoots.length > 0 && <Button type="button" variant="ghost" size="sm" onClick={() => { setMessage(''); setChecks(count => count + 1); }}>Check again</Button>}
-        <span role="status" className="text-xs text-[var(--omvra-color-text-secondary)]">{message}</span>
-      </div>
-
       {anyEnabled && (
-        <div className="mt-4 space-y-1">
-          <Label htmlFor="skill-fallback">When a workflow needs a skill that isn’t in these folders</Label>
-          <NativeSelect id="skill-fallback" className="w-fit" value={skillFallback} onChange={event => onSkillFallbackChange(event.target.value as SkillFallback)}>
+        <SettingsField label="When a workflow needs a skill that isn’t in these folders" htmlFor="skill-fallback">
+          <NativeSelect id="skill-fallback" value={skillFallback} onChange={event => onSkillFallbackChange(event.target.value as SkillFallback)}>
             <option value="chain">Look in Omvra, the agent and the project</option>
             <option value="stop">Don’t start the workflow</option>
           </NativeSelect>
-        </div>
+        </SettingsField>
       )}
-    </section>
+    </SettingsCard>
   );
 }

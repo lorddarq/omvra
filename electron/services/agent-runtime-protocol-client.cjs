@@ -1,5 +1,6 @@
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
+const { createClaudeReader, readAcp, readCodex } = require('../domain/agent-terminal.cjs');
 const path = require('node:path');
 const fs = require('node:fs');
 const { buildRuntimeEnvironment } = require('./agent-runtime-environment.cjs');
@@ -268,6 +269,13 @@ function assertAdvertisedModel(model, models) {
   }
 }
 
+// Lines for the live terminal. They take their own path, so nothing that stores events ever sees them.
+class TerminalFeed {
+  constructor() { this.listeners = new Set(); }
+  listen(listener) { this.listeners.add(listener); return () => this.listeners.delete(listener); }
+  send(operations, message) { if (operations.length) for (const listener of this.listeners) listener(operations, message); }
+}
+
 class AcpStdioClient {
   constructor(profile, options) {
     this.profile = profile;
@@ -276,13 +284,16 @@ class AcpStdioClient {
     this.capabilities = null;
     this.sessionId = null;
     this.prompting = false;
+    this.turnCount = 0;
     this.notificationListeners = new Set();
+    this.terminal = new TerminalFeed();
     this.transport.onNotification(message => {
       if (message.method !== 'session/update') { this.emitNotification(message); return; }
       // Session loads may replay history. Only current-turn updates are live output.
       if (!this.prompting || message.params?.sessionId !== this.sessionId) return;
       const update = message.params?.update;
       if (!update || typeof update !== 'object') return;
+      this.terminal.send(readAcp(update, this.workspacePath), message);
       if (update.sessionUpdate === 'agent_message_chunk' && update.content?.type === 'text' && typeof update.content.text === 'string') {
         this.emitNotification({method:'item/agentMessage/delta',params:{delta:update.content.text}});
       } else if (['tool_call','tool_call_update'].includes(update.sessionUpdate)) {
@@ -300,6 +311,7 @@ class AcpStdioClient {
   onNotification(listener) { this.notificationListeners.add(listener); return () => this.notificationListeners.delete(listener); }
   emitNotification(message) { for (const listener of this.notificationListeners) listener(message); }
   onLifecycle(listener) { return this.transport.onLifecycle(listener); }
+  onTerminal(listener) { return this.terminal.listen(listener); }
   isAlive() { return !this.transport.closed; }
   respond(id, result, error) { return this.transport.respond(id, result, error); }
 
@@ -354,14 +366,16 @@ class AcpStdioClient {
     if (this.prompting) throw runtimeError('ACP_SESSION_BUSY', 'An ACP turn is already running.');
     if (id !== this.sessionId) throw runtimeError('ACP_SESSION_NOT_FOUND', 'The ACP session is not loaded.');
     this.prompting = true;
-    this.emitNotification({method:'turn/started',params:{state:'active'}});
+    // ACP turns have no id of their own. This one tells a late report from a current one.
+    const turnId = `acp-turn-${++this.turnCount}`;
+    this.emitNotification({method:'turn/started',params:{state:'active',turnId}});
     try {
       const result = await this.transport.request('session/prompt', {sessionId:id,prompt}, 0);
       const status = result?.stopReason === 'end_turn' ? 'completed' : 'interrupted';
-      this.emitNotification({method:'turn/completed',params:{status}});
+      this.emitNotification({method:'turn/completed',params:{status,turnId}});
       return result;
     } catch (error) {
-      this.emitNotification({method:'turn/completed',params:{status:'failed'}});
+      this.emitNotification({method:'turn/completed',params:{status:'failed',turnId}});
       throw error;
     } finally { this.prompting = false; }
   }
@@ -426,13 +440,19 @@ class CodexAppServerClient {
     this.workspacePath = validateWorkspacePath(options.workspacePath);
     this.approvalPolicy = profile.approvalPolicy;
     this.activeTurns = new Map();
+    this.terminal = new TerminalFeed();
     this.transport.onNotification(message => {
+      this.terminal.send(readCodex(message, this.workspacePath), message);
       if (message.method === 'turn/started') {
         const threadId = message.params?.threadId;
         const turnId = message.params?.turn?.id || message.params?.turnId;
         if (threadId && turnId) this.activeTurns.set(threadId, turnId);
       }
-      if (message.method === 'turn/completed' && message.params?.threadId) this.activeTurns.delete(message.params.threadId);
+      if (message.method === 'turn/completed' && message.params?.threadId) {
+        // The end of a stopped turn can arrive after the next one has begun.
+        const endedId = message.params.turn?.id || message.params.turnId;
+        if (!endedId || endedId === this.activeTurns.get(message.params.threadId)) this.activeTurns.delete(message.params.threadId);
+      }
     });
   }
 
@@ -457,6 +477,7 @@ class CodexAppServerClient {
 
   onNotification(listener) { return this.transport.onNotification(listener); }
   onLifecycle(listener) { return this.transport.onLifecycle(listener); }
+  onTerminal(listener) { return this.terminal.listen(listener); }
   isAlive() { return !this.transport.closed; }
   respond(id, result, error) { return this.transport.respond(id, result, error); }
 
@@ -536,6 +557,8 @@ class ClaudeStreamJsonClient {
     this.permissionInputs = new Map();
     this.notificationListeners = new Set();
     this.lifecycleListeners = new Set();
+    this.terminal = new TerminalFeed();
+    this.readTerminal = createClaudeReader(this.workspacePath);
   }
 
   #attachTransport(transport) {
@@ -547,6 +570,7 @@ class ClaudeStreamJsonClient {
 
   #mapStreamMessage(message) {
     if (!message || typeof message.type !== 'string') return null;
+    this.terminal.send(this.readTerminal(message), message);
     if (message.type === 'control_request' && message.request?.subtype === 'can_use_tool' && typeof message.request_id === 'string') {
       this.permissionInputs.set(message.request_id, message.request.input || {});
       return {method:'item/commandExecution/requestApproval',id:message.request_id,params:{reason:`Use ${String(message.request.tool_name || 'a tool').slice(0,160)}`}};
@@ -616,6 +640,7 @@ class ClaudeStreamJsonClient {
     return () => this.lifecycleListeners.delete(listener);
   }
 
+  onTerminal(listener) { return this.terminal.listen(listener); }
   isAlive() { return Boolean(this.transport && !this.transport.closed); }
 
   prompt(_sessionId, text) {

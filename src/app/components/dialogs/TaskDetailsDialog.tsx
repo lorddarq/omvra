@@ -79,7 +79,9 @@ export function TaskDetailsDialog({
   milestones = [],
   readModel,
 }: TaskDetailsDialogProps) {
-  const { requestTask, sessionDock } = useAgentSessionSupervisor();
+  const { requestTask, sessionDock, sessions, openSession } = useAgentSessionSupervisor();
+  const lastRun = sessions.find(({ binding }) => binding.scope?.taskId === task?.id && binding.latestSummaryIsMessage && binding.latestSummary)?.binding;
+  const hasLastRun = Boolean(lastRun);
   const [newComment, setNewComment] = useState('');
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
@@ -151,6 +153,7 @@ export function TaskDetailsDialog({
         items: [
           { id: 'task-basic', label: 'Basic Info', icon: BasicInfoIcon },
           { id: 'task-description', label: 'Description', icon: DescriptionIcon },
+          ...(hasLastRun ? [{ id: 'task-last-run', label: 'Last agent run', icon: MessagesIcon }] : []),
           { id: 'task-context-history', label: 'Context History', icon: FileText },
           { id: 'task-load', label: 'Load', icon: LoadIcon },
           { id: 'task-dependencies', label: 'Dependencies', icon: NodesIcon },
@@ -159,7 +162,7 @@ export function TaskDetailsDialog({
         ],
       },
     ],
-    []
+    [hasLastRun]
   );
 
   const handleAddComment = () => {
@@ -369,6 +372,19 @@ export function TaskDetailsDialog({
           >
             <TaskDescriptionSection notes={task?.notes} isExpanded={isDescriptionExpanded} onAdd={onEdit ? handleEditTask : undefined} />
           </AnchoredPanelSection>
+
+          {lastRun && (
+            <AnchoredPanelSection
+              id="task-last-run"
+              title="Last agent run"
+              headerAction={<Button variant="tertiary" size="sm" type="button" onClick={() => openSession(lastRun)}>Open run</Button>}
+            >
+              <p className="whitespace-pre-wrap break-words text-sm leading-5 text-[var(--omvra-color-text-body)] [overflow-wrap:anywhere]">{lastRun.latestSummary}</p>
+              <p className="mt-2 text-xs text-[var(--omvra-color-text-secondary)]">
+                The agent’s last message{lastRun.turn?.updatedAt ? ` · ${new Date(lastRun.turn.updatedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}` : ''}. Kept on this computer.
+              </p>
+            </AnchoredPanelSection>
+          )}
 
           <TaskContextHistorySection
             taskId={task?.id}

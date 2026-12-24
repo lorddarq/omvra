@@ -49,11 +49,24 @@ export interface DeliveryControl {
   barrier: DeliveryBarrier;
 }
 
+export interface TerminalDiffLine { sign: '+' | '-'; number?: number; text: string }
+/** One line group in the live terminal. `version` changes whenever the row does. */
+export type TerminalRow = { id: string; version: number } & (
+  | { kind: 'divider'; batch: number; at: string }
+  | { kind: 'prompt'; text: string }
+  | { kind: 'text'; text: string }
+  | { kind: 'action'; verb: string; target: string; state: 'running' | 'done' | 'failed'; note?: string[]; more?: number; diff?: TerminalDiffLine[]; diffMore?: number; added?: number; removed?: number }
+);
+export interface TerminalStep { text: string; state: 'done' | 'active' | 'waiting' }
+
 export interface DeliveryOutput {
   outputVersion: number;
   text: string;
   truncated: boolean;
   availability: 'live' | 'summary-only' | 'unavailable';
+  /** Live only: held in memory while the session is open, never stored. */
+  rows?: TerminalRow[];
+  steps?: TerminalStep[];
 }
 
 export type DeliveryStateEnvelope = DeliveryHeader & DeliveryControl & { kind: 'state' };

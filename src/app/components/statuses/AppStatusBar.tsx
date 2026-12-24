@@ -7,7 +7,7 @@ import { cn } from '../ui/utils';
 import { AtomSpinner } from '../ui/AtomSpinner';
 import { getMcpStatusSummary, getRecentMcpActivitySignal, type AgentStatusTone } from '../../utils/statusBar';
 import type { Person, Task } from '../../types';
-import { FiltersIcon } from '../SettingsPanel';
+import { FiltersIcon } from '../icons/SettingsIcons';
 import { FolderStateIcon } from '../FolderStateIcon';
 import { describeFolder } from '../../utils/dataFolder';
 import { setChoosingVersions, useDataFolder } from '../../hooks/useDataFolder';

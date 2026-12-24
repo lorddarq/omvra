@@ -192,6 +192,7 @@ app.on('browser-window-created', (_event, window) => {
 });
 const agentRuntimeSessionRunner = createAgentRuntimeSessionRunner({
   store,
+  readFinalText: (bindingId, turnId) => runtimeDelivery.finalText(bindingId, turnId),
   resolveProfile: resolveAgentRuntimeProfile,
   confirmStart: (runtimeStore, payload) => confirmAgentExecutionStart(runtimeStore, payload),
   transitionContribution: (runtimeStore, payload) => transitionTaskContribution(runtimeStore, payload),
@@ -381,6 +382,8 @@ function broadcastAgentRuntimeEvent(payload) {
   // Delivery publishes the committed projection first, so completion notifications can
   // never overtake the final state/output they announce.
   const delivered = runtimeDelivery.accept(payload);
+  // Terminal lines are for the open window only: no notification, no event, no storage.
+  if (payload.kind === 'terminal') return;
   if (!delivered.stale) {
     runtimeNotifications.accept(delivered.accepted && payload.binding ? { ...payload, binding: { ...payload.binding, snapshotVersion: delivered.version } } : payload);
   }
@@ -892,12 +895,16 @@ registerAttachmentIpcHandlers({ ipcMain, dialog, fs, shell, attachments: workspa
 workspaceFolder.status().catch(error => console.warn('[workspace-folder] The linked folder could not be checked:', error?.code || 'STATUS_FAILED'));
 registerSkillIpcHandlers({
   ipcMain,
+  dialog,
+  discard: file => shell.trashItem(file),
   getOptions: () => {
     const preferences = store.get('omvra.preferences.v1') || {};
     return {
       skillsRoot: getBundledSkillsRoot({ isPackaged: app.isPackaged, appPath: app.getAppPath(), resourcesPath: process.resourcesPath }),
       skillRoots: preferences.skillRoots,
       userDataPath: app.getPath('userData'),
+      documentsPath: app.getPath('documents'),
+      homePath: app.getPath('home'),
     };
   },
   resolveGoalSkills: (goalId, requirements) => resolveGoalSkills(store, readGoalRecords(store).find(goal => goal.id === goalId), {

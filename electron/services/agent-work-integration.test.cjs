@@ -371,7 +371,7 @@ test('native ACP progress traverses the real runner and SQLite into visible boun
   let b=(await service.createBinding(f.store,{runtimeProfileId:'runtime-1',scope:{kind:'task',taskId:task.id,executionAttemptId:'attempt-1',taskRevision:4},idempotencyKey:'native-progress'})).binding;
   b=(await service.updateBinding(f.store,{bindingId:b.id,expectedRevision:b.revision,state:'interrupted',opaqueSessionRef:'native-session'})).binding;
   const delivery=createAgentRuntimeDelivery({loadBinding:async()=> (await service.list(f.store,{bindingId:b.id})).bindings[0]});
-  const received=[],sub=await delivery.subscribe({ownerId:1,bindingId:b.id,visible:true,requestId:1,send:e=>received.push(e)});
+  const received=[],sub=await delivery.subscribe({ownerId:1,bindingId:b.id,visible:true,requestId:1,send:e=>{received.push(e);if(e.kind!=='state')queueMicrotask(()=>delivery.acknowledge({ownerId:1,subscriptionId:sub.subscriptionId,version:e.version}));}});
   const child=new EventEmitter();child.stdout=new PassThrough();child.stderr=new PassThrough();child.kill=()=>{child.killed=true;};
   let promptId;
   const reply=(id,result)=>child.stdout.write(JSON.stringify({jsonrpc:'2.0',id,result})+'\n');
@@ -398,7 +398,9 @@ test('native ACP progress traverses the real runner and SQLite into visible boun
   const durable=await f.repo.snapshot({bindingId:b.id});
   assert.ok(durable.events.some(e=>e.kind==='message-observed'));assert.ok(durable.events.some(e=>e.kind==='tool-state'));
   assert.equal(JSON.stringify(durable).includes('Inspecting'),false);
-  assert.equal(JSON.stringify([durable,received]).includes('PRIVATE_'),false);assert.equal(JSON.stringify(received).includes('WRONG_SESSION'),false);
+  assert.equal(JSON.stringify(durable).includes('PRIVATE_'),false);
+  // The window may show a plan's steps while it runs, but never hidden reasoning, tool input or echoed prompts.
+  assert.doesNotMatch(JSON.stringify(received),/PRIVATE_(THOUGHT|USER_ECHO)|"secret"/);assert.equal(JSON.stringify(received).includes('WRONG_SESSION'),false);
   reply(promptId,{stopReason:'end_turn'});assert.equal((await pending).ok,true);await runner.flush();
   assert.equal((await f.repo.snapshot({bindingId:b.id})).turn.state,'completed');
   assert.ok(received.some(e=>e.kind==='snapshot' && e.barrier.state==='committed' && e.output.text==='Inspecting source files.'));

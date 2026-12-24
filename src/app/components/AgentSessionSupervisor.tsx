@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type Context, type ReactNode } from 'react';
 import { toast } from 'sonner';
-import type { Task, TimelineSwimlane } from '../types';
+import type { Person, ProjectMilestone, Task, TimelineSwimlane } from '../types';
 import { TaskExecutionAction } from './TaskExecutionAction';
 import { agentRuntimeTurnState, isAgentRuntimeTurnInFlight, projectAgentRuntimeSession, resolveAgentTaskAttention, type AgentRuntimeDockState, type AgentRuntimeTurnProjection, type AgentTaskPendingRequest } from '../utils/agentRuntimeActivity';
 import { primaryDeliveryAttention } from '../utils/agentRuntimeDelivery.ts';
@@ -13,6 +13,9 @@ export const CONNECTED_SESSION_STATES = new Set(['starting', 'ready']);
 const HISTORY_SESSION_STATES = new Set(['interrupted', 'failed', 'closed', 'complete', 'completed']);
 
 export interface SessionBinding {
+  latestSummary?: string | null;
+  /** The summary is the agent's own last message, not a status line. */
+  latestSummaryIsMessage?: boolean;
   id: string;
   state: string;
   workspacePath?: string;
@@ -99,7 +102,7 @@ export function useAgentSessionLauncher() {
   return context;
 }
 
-export function AgentSessionSupervisorProvider({ children, tasks, projects }: { children: ReactNode; tasks: Task[]; projects: TimelineSwimlane[] }) {
+export function AgentSessionSupervisorProvider({ children, tasks, projects, people, milestones, onOpenMcpSettings }: { children: ReactNode; tasks: Task[]; projects: TimelineSwimlane[]; people: Person[]; milestones: ProjectMilestone[]; onOpenMcpSettings?: () => void }) {
   const [request, setRequest] = useState<AgentSessionRequest | null>(null);
   const [bindings, setBindings] = useState<SessionBinding[]>([]);
   const [pendingRequestsByBinding, setPendingRequestsByBinding] = useState<Record<string, SessionDockItem['pendingRequest']>>({});
@@ -108,6 +111,8 @@ export function AgentSessionSupervisorProvider({ children, tasks, projects }: { 
   const [storageBlocked, setStorageBlocked] = useState(false);
   const [sessionsStatus, setSessionsStatus] = useState<AgentSessionSupervisorContextValue['sessionsStatus']>('loading');
   // The one renderer subscription for supervision; the modal and dock consume its projection.
+  const visibleTaskRef = useRef<string | undefined>(undefined);
+  visibleTaskRef.current = supervisionVisible ? request?.task.id : undefined;
   const delivery = useAgentRuntimeDelivery(supervisedBindingId, supervisionVisible && Boolean(request));
   const deliveryAttention = primaryDeliveryAttention(delivery.control);
   const tasksRef = useRef(tasks);
@@ -177,6 +182,8 @@ export function AgentSessionSupervisorProvider({ children, tasks, projects }: { 
     const unsubscribe = window.electron?.agentRuntime?.sessions?.onEvent?.((payload) => {
       if (payload?.kind === 'notification' && payload.notification) {
         const n = payload.notification;
+        // The open window already shows it, and the message would cover the terminal.
+        if (n.taskId === visibleTaskRef.current) return;
         const show = n.category === 'completed' ? toast.success : n.category === 'failure' ? toast.error : toast;
         show(n.safeSummary, {id:'agent-runtime-notification', duration:4000, action:{label:'Open',onClick:()=>{
           const task = tasksRef.current.find(candidate=>candidate.id===n.taskId);
@@ -255,7 +262,7 @@ export function AgentSessionSupervisorProvider({ children, tasks, projects }: { 
   }, [bindings, newestFirst, projects, tasks]);
   const activeBinding = newestFirst(bindings.filter(isAgentRuntimeTurnInFlight))[0];
   const readyBinding = newestFirst(bindings.filter(binding => binding.state === 'ready' && !isAgentRuntimeTurnInFlight(binding)))[0];
-  const historyBinding = [...bindings].reverse().find(binding => HISTORY_SESSION_STATES.has(binding.state));
+  const historyBinding = newestFirst(bindings.filter(binding => HISTORY_SESSION_STATES.has(binding.state)))[0];
   const dockBinding = activeBinding || readyBinding || historyBinding;
   const dockTask = dockBinding?.scope?.taskId ? tasks.find(task => task.id === dockBinding.scope?.taskId) : undefined;
   // TODO: cap persisted historical runs in the runtime service; this eight-item UI limit only bounds rendering.
@@ -291,6 +298,9 @@ export function AgentSessionSupervisorProvider({ children, tasks, projects }: { 
   }), [activeBinding, activeSessionProjection.dockState, bindings, dockAttention, dockBinding, dockItems, dockTask, historyBinding, pendingRequestsByBinding, readyBinding]);
   // The sessions are made on every render, like the dock's items, so there is nothing to keep.
   const value = { requestTask, sessionDock, sessions, sessionsStatus, openSession: openBinding };
+  const requestedTask = request ? tasks.find(task => task.id === request.task.id) || request.task : undefined;
+  const requestedProject = projects.find(project => requestedTask?.projectIds?.includes(project.id) || project.id === requestedTask?.swimlaneId);
+  const requestedMilestone = milestones.find(milestone => milestone.id === requestedTask?.milestoneId);
   const launcherValue = useMemo(() => ({ requestTask }), [requestTask]);
   return (
     <AgentSessionLauncherContext.Provider value={launcherValue}>
@@ -300,10 +310,13 @@ export function AgentSessionSupervisorProvider({ children, tasks, projects }: { 
           <TaskExecutionAction
             key={request.requestId}
             task={request.task}
+            agentName={people.find(person => person.id === requestedTask?.assigneeId)?.name}
+            taskPlace={[requestedProject?.name, requestedMilestone?.title].filter(Boolean).join(' · ')}
             repositoryFolder={request.repositoryFolder}
             openRequest={request.requestId}
             startOnOpenRequest={request.startOnRequest}
             onVisibilityChange={setSupervisionVisible}
+            onOpenMcpSettings={onOpenMcpSettings}
             onBindingChange={setSupervisedBindingId}
             delivery={delivery}
             onBlockedByBinding={openBinding}

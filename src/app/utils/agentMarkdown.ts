@@ -141,7 +141,8 @@ export function parseAgentMarkdown(source: string, fileName: string): ParsedAgen
   return result;
 }
 
-export type ProfileFile = { fileName: string } & ({ ok: true; parsed: ParsedAgentMarkdown } | { ok: false; error: string });
+/** targetId: the agent this profile was exported from. */
+export type ProfileFile = { fileName: string; targetId?: string } & ({ ok: true; parsed: ParsedAgentMarkdown } | { ok: false; error: string });
 
 export async function readProfileFile(file: Pick<File, 'name' | 'size' | 'arrayBuffer'>): Promise<ProfileFile> {
   const failed = (error: string): ProfileFile => ({ fileName: file.name, ok: false, error });

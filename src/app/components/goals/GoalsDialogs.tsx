@@ -53,7 +53,7 @@ export function NewGoalDialog({ open, title, body, auditDirectory, existingGoalC
           {!auditDirectory && isFirstGoal && <div className="omvra-surface flex items-center gap-3 p-3">
             <div className="min-w-0 flex-1 space-y-1">
               <p className="text-xs font-medium text-[var(--omvra-color-text-body)]">Choose an audit history location</p>
-              <DialogHint>Records of Goal clean-ups are kept there for good. You can also set this later in Settings.</DialogHint>
+              <DialogHint>Records of Goal clean-ups are kept there for good. You can also set this later in Settings → Workflows.</DialogHint>
             </div>
             <Button variant="tertiary" size="sm" type="button" onClick={() => void onPickDirectory()}>Choose folder</Button>
           </div>}

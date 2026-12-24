@@ -7,6 +7,9 @@ const { issueScopedMcpGrant, revokeScopedMcpGrant } = require('./agent-runtime-m
 const ACTIVE_TURN_STATES = new Set(['queued', 'starting', 'active', 'waiting-input', 'cancelling']);
 const TERMINAL_TURN_STATES = new Set(['completed', 'failed', 'interrupted']);
 const CANCEL_SETTLE_TIMEOUT_MS = 3_000;
+// Some agents answer a prompt only when the whole turn is over. An early refusal is still
+// reported to the caller; after this wait the prompt counts as accepted.
+const PROMPT_ACCEPT_WAIT_MS = 1_000;
 // Streamed text is the only input that is grouped. Everything else is queued on arrival.
 const STREAM_LIMITS = Object.freeze({
   intervalMs: 50,
@@ -25,10 +28,14 @@ const settleWithin = (promise, limit) => new Promise(resolve => {
 });
 const isStreamedText = message => message?.method === 'item/agentMessage/delta' && message.id === undefined
   && typeof (message.params?.delta ?? message.params?.text) === 'string';
+// Codex reports what it does as items. Counting the start alone counts each action once.
+const CODEX_ACTIONS = { commandExecution: 'command', fileChange: 'file change', mcpToolCall: 'connected tool', dynamicToolCall: 'connected tool', webSearch: 'web search', imageView: 'image' };
+const codexAction = message => message?.method === 'item/started' ? CODEX_ACTIONS[message.params?.item?.type] : undefined;
 const isUrgent = message => !message || (message.id !== undefined && message.id !== null) || ['turn/started', 'turn/completed', 'error'].includes(message.method);
 
 function createAgentRuntimeSessionRunner({
   store,
+  readFinalText = () => '',
   resolveProfile,
   confirmStart,
   transitionContribution,
@@ -117,6 +124,35 @@ function createAgentRuntimeSessionRunner({
     'Another task turn is already active. Open its supervision before starting new work.',
     { bindingId: binding.id, turnId: binding.turn?.id, binding: safeBinding(binding) },
   );
+
+  // Only one launch at a time may check for a running turn and claim the next one. Otherwise two
+  // starts can both see free capacity, and the loser has already changed its task.
+  let launchTail = Promise.resolve();
+  async function holdLaunch() {
+    let release;
+    const previous = launchTail;
+    launchTail = new Promise(resolve => { release = resolve; });
+    await previous;
+    return release;
+  }
+  const oneLaunchAtATime = launch => async (...args) => {
+    const release = await holdLaunch();
+    // The launch calls `release` itself as soon as it has claimed its turn.
+    try { return await launch(release, ...args); } finally { release(); }
+  };
+
+  // Agents can report on an earlier turn after the next one has begun.
+  const providerTurnId = message => message?.params?.turn?.id ?? message?.params?.turnId;
+  const isRetired = (bindingId, message) => {
+    const id = providerTurnId(message);
+    return id !== undefined && Boolean(clients.get(bindingId)?.retiredTurns?.has(id));
+  };
+  function retireProviderTurn(bindingId) {
+    const session = clients.get(bindingId);
+    if (session?.providerTurnId === undefined) return;
+    (session.retiredTurns ??= new Set()).add(session.providerTurnId);
+    delete session.providerTurnId;
+  }
 
   function clearBindingTimers(bindingId) {
     const timers = timersByBinding.get(bindingId);
@@ -324,6 +360,7 @@ function createAgentRuntimeSessionRunner({
     const current = (await bindingFor(bindingId));
     if (!current) return null;
     const previous = current.turn;
+    if (details.onlyTurnId && previous?.id !== details.onlyTurnId) return current;
     if (!previous && !details.turnId) return current;
     if (previous?.state === state && !details.requestId) return current;
     if (previous && TERMINAL_TURN_STATES.has(previous.state) && previous.id === (details.turnId || previous.id)) return current;
@@ -331,6 +368,7 @@ function createAgentRuntimeSessionRunner({
       bindingId,
       expectedRevision: current.revision,
       state: current.state,
+      ...(TERMINAL_TURN_STATES.has(state) ? { closingMessage: readFinalText(bindingId, details.turnId || previous?.id) } : {}),
       turn: {
         id: details.turnId || previous?.id,
         state,
@@ -355,7 +393,42 @@ function createAgentRuntimeSessionRunner({
     const current = (await bindingFor(bindingId));
     if (!current) return null;
     if (ACTIVE_TURN_STATES.has(current.turn?.state)) return current;
+    retireProviderTurn(bindingId);
     return (await syncTurnState(bindingId, details.state || 'starting', { ...details, turnId: details.turnId || `turn-${randomUUID()}` }));
+  }
+
+  // Sends a prompt for the current turn. If the agent refuses it, now or later, the turn ends:
+  // a turn nobody is working on must not keep blocking other work.
+  async function sendPrompt(bindingId, client, sessionRef, text) {
+    const turnId = (await bindingFor(bindingId))?.turn?.id;
+    const outcome = (async () => {
+      try {
+        const result = await client.prompt(sessionRef, text);
+        const session = clients.get(bindingId);
+        if (result?.turnId && session?.client === client && session.binding?.turn?.id === turnId) session.providerTurnId = result.turnId;
+        return result;
+      } catch (error) {
+        log('warn', 'prompt.failed', { bindingId, turnId, code: error.code || null });
+        await enqueueNotification(bindingId, client, () => syncTurnState(bindingId, 'failed', { reason: error.code || 'protocol-error', onlyTurnId: turnId }));
+        throw error;
+      }
+    })();
+    outcome.catch(() => {});
+    let timer;
+    try { return await Promise.race([outcome, new Promise(resolve => { timer = setTimeout(resolve, PROMPT_ACCEPT_WAIT_MS); })]); }
+    finally { clearTimeout(timer); }
+  }
+
+  async function endFailedLaunch(binding, error) {
+    // A lost connection is already in the queue. Let it be recorded once, as what it was.
+    await notificationTail;
+    releaseClient(binding.id);
+    const reason = error.code || 'protocol-error';
+    if (ACTIVE_TURN_STATES.has((await bindingFor(binding.id))?.turn?.state)) await syncTurnState(binding.id, 'failed', { reason });
+    const latest = (await bindingFor(binding.id)) || binding;
+    if (latest.state === 'interrupted' && latest.opaqueSessionRef) return;
+    await updateBinding(store, { bindingId: binding.id, expectedRevision: latest.revision, state: 'failed', terminalReason: 'protocol-error' });
+    await syncTaskExecution((await bindingFor(binding.id)) || latest, 'failed', { reason });
   }
 
   async function reconcileBindingLoss(bindingId, lifecycle = {}) {
@@ -382,6 +455,7 @@ function createAgentRuntimeSessionRunner({
       outcome: lifecycle.kind === 'exit' ? 'process-exit' : lifecycle.code || 'transport-error',
       idempotencyKey: `runtime:${bindingId}:connection-lost:${binding.revision}`,
     }));
+    emit({ kind: 'binding', binding });
     log('warn', 'session.connection-lost', { bindingId, runtimeProfileId: binding.runtimeProfileId, reason, lastObservedAt: binding.lastObservedAt || null });
     return binding;
   }
@@ -495,7 +569,8 @@ function createAgentRuntimeSessionRunner({
     clients.get(binding.id).binding = binding;
     const subscriptions = [
       client.onLifecycle?.(lifecycle => enqueueNotification(binding.id, client, () => reconcileBindingLoss(binding.id, lifecycle))),
-      client.onNotification?.(message => isStreamedText(message)
+      client.onTerminal?.((operations, message) => { if (clients.get(binding.id)?.client === client && !isRetired(binding.id, message)) emit({ kind: 'terminal', bindingId: binding.id, operations }); }),
+      client.onNotification?.(message => isRetired(binding.id, message) ? undefined : isStreamedText(message)
         ? receiveText(binding, client, message)
         : enqueueNotification(binding.id, client, () => recordNotification(binding, message), message)),
     ].filter(unsubscribe => typeof unsubscribe === 'function');
@@ -582,16 +657,17 @@ function createAgentRuntimeSessionRunner({
   }
 
   async function recordNotification(binding, message, texts) {
-    if (TERMINAL_TURN_STATES.has(clients.get(binding.id)?.pendingControl?.state)) return {ok:true,ignored:true};
+    if (isRetired(binding.id, message) || TERMINAL_TURN_STATES.has(clients.get(binding.id)?.pendingControl?.state)) return {ok:true,ignored:true};
     const method = typeof message?.method === 'string' ? message.method : 'runtime/notification';
     const current = await controlBinding(binding.id);
     if(!current || TERMINAL_TURN_STATES.has(current.turn?.state)) return {ok:true,ignored:true};
+    if (method === 'turn/started' && providerTurnId(message) !== undefined && clients.has(binding.id)) clients.get(binding.id).providerTurnId = providerTurnId(message);
     const lower = method.toLowerCase();
     const kind = lower.includes('permission') || lower.includes('approval') ? 'permission'
       : lower.includes('elicitation') ? 'input'
         : lower.includes('usage') || lower.includes('cost') || lower.includes('tokens') ? 'usage'
           : lower.includes('agentmessage') ? 'message'
-          : lower.includes('tool') ? 'tool'
+          : lower.includes('tool') || codexAction(message) ? 'tool'
             : lower.includes('plan') ? 'plan'
               : lower.includes('turn') || lower.includes('prompt') ? 'turn'
                 : 'session';
@@ -600,7 +676,7 @@ function createAgentRuntimeSessionRunner({
       : typeof params.error?.message === 'string' ? params.error.message
         : typeof params.turn?.error?.message === 'string' ? params.turn.error.message
           : null;
-    const subject = params.toolName || params.tool?.name || params.toolCall?.name || params.toolCall?.title || params.serverName || params.server?.name || params.name || params.item?.type || null;
+    const subject = params.toolName || params.tool?.name || params.toolCall?.name || params.toolCall?.title || params.serverName || params.server?.name || params.name || codexAction(message) || params.item?.type || null;
     const reportedState = params.state || params.status || params.turn?.status || params.thread?.status;
     log(reportedState === 'failed' ? 'warn' : 'debug', 'notification', { bindingId: binding.id, kind, hasError: Boolean(errorMessage) });
     const elicitation = (await sanitizedElicitation(binding.id, message, current.turn?.id));
@@ -644,28 +720,28 @@ function createAgentRuntimeSessionRunner({
       (await syncTurnState(binding.id, 'active'));
     }
     else if (method === 'turn/completed') {
-      const waitingForInput = [...pendingRequests.values()].some(request => request.bindingId === binding.id);
-      const cancellationRequested = clients.get(binding.id)?.cancelRequested || current.turn?.state === 'cancelling';
-      if (!waitingForInput) for (const key of pendingRequests.keys()) if (key.startsWith(`${binding.id}:`)) pendingRequests.delete(key);
+      const cancellationRequested = clients.get(binding.id)?.cancelledTurnId === current.turn?.id || current.turn?.state === 'cancelling';
+      // The agent has finished, so nobody is left to read an answer.
+      clearPendingRequests(binding.id);
       const turnState = params.turn?.status || params.status || params.state;
-      const nextState = waitingForInput ? 'waiting-input' : turnState === 'failed' ? 'failed' : turnState === 'interrupted' || cancellationRequested ? 'interrupted' : 'completed';
+      const nextState = turnState === 'failed' ? 'failed' : turnState === 'interrupted' || cancellationRequested ? 'interrupted' : 'completed';
       const session = clients.get(binding.id);
       if (session && TERMINAL_TURN_STATES.has(nextState)) session.pendingControl = {state:nextState,details:{reason:nextState}};
       const nextBinding = (await syncTurnState(binding.id, nextState, { reason: nextState }));
       if (session) delete session.pendingControl;
       if(TERMINAL_TURN_STATES.has(nextState) && nextBinding?.turn?.state===nextState) await appendRuntimeEvent({bindingId:binding.id,runtimeProfileId:binding.runtimeProfileId,kind:'turn',nativeEventType:'turn/completed',state:nextState,idempotencyKey:`terminal-event:${nextBinding.turn.id}:${nextState}`});
-      if (!waitingForInput && turnState !== 'failed' && turnState !== 'interrupted' && nextBinding?.turn?.state === 'completed') {
+      if (turnState !== 'failed' && turnState !== 'interrupted' && nextBinding?.turn?.state === 'completed') {
         const task = typeof getTaskById === 'function' && binding.scope?.kind === 'task' ? getTaskById(store, binding.scope.taskId) : null;
         const taskState = task?.status === 'done' ? 'complete' : task?.status === 'under-review' ? 'ready-for-review' : 'batch-finished';
         (await syncTaskExecution(nextBinding, taskState, { reason: taskState === 'complete' ? 'task-complete' : taskState === 'ready-for-review' ? 'task-under-review' : 'turn-completed' }));
       }
-      if (!waitingForInput && turnState !== 'failed' && turnState !== 'interrupted' && nextBinding?.turn?.state === 'completed') (await scheduleAutomaticContinuation(binding.id));
+      if (turnState !== 'failed' && turnState !== 'interrupted' && nextBinding?.turn?.state === 'completed') (await scheduleAutomaticContinuation(binding.id));
     }
     else if (elicitation) (await syncTurnState(binding.id, 'waiting-input', { requestId: elicitation.requestId }));
     return appended;
   }
 
-  async function start(payload = {}) {
+  async function launchTask(claimed, payload = {}) {
     if (disposed) return shuttingDown();
     if (storageBlocked()) return storageBlocked();
     log('info', 'start.requested', { taskId: payload.taskId || null, hasWorkspace: Boolean(payload.workspacePath), executionProfileId: payload.executionProfileId || null });
@@ -786,6 +862,7 @@ function createAgentRuntimeSessionRunner({
     }
 
     const binding = bindingResult.binding;
+    claimed();
     (await syncTaskExecution(binding, 'starting', { reason: 'session-created' }));
     log('info', 'binding.created', { taskId: payload.taskId, bindingId: binding.id, runtimeProfileId: profile.id });
     let client;
@@ -818,24 +895,20 @@ function createAgentRuntimeSessionRunner({
         log('info', 'context.prompting', { bindingId: binding.id, contextEntryCount: confirmed.contractSnapshot.contextEntryIds?.length || 0 });
         (await appendRuntimeEvent({ bindingId: binding.id, runtimeProfileId: profile.id, kind: 'session', nativeEventType: 'omvra/taskInstructions/sent', state: 'sent', idempotencyKey: `runtime:${binding.id}:task-instructions` }));
         (await syncTurnState(binding.id, 'starting', { batchNumber: 1 }));
-        await client.prompt(session.sessionId, promptText);
+        await sendPrompt(binding.id, client, session.sessionId, promptText);
         log('info', 'context.accepted', { bindingId: binding.id });
       }
       log('info', 'session.ready', { taskId: payload.taskId, bindingId: binding.id, runtimeProfileId: profile.id });
       const current = (await bindingFor(binding.id)) || ready.binding;
       return { ok: true, state: current.state, binding: current, attempt, task: started.task, preflight: confirmed, ...(modelDifference ? { modelDifference } : {}) };
     } catch (error) {
-      releaseClient(binding.id);
-      (await syncTurnState(binding.id, 'failed', { reason: error.code || 'protocol-error' }));
-      const current = (await bindingFor(binding.id)) || binding;
-      await updateBinding(store, { bindingId: binding.id, expectedRevision: current.revision, state: 'failed', terminalReason: 'protocol-error' });
-      (await syncTaskExecution((await bindingFor(binding.id)) || binding, 'failed', { reason: error.code || 'protocol-error' }));
+      await endFailedLaunch(binding, error);
       log('error', 'start.failed', { taskId: payload.taskId, bindingId: binding.id, code: error.code || 'ACP_RUNTIME_UNAVAILABLE', message: error.message || String(error), stack: error.stack || null });
       return failure(error.code || 'ACP_RUNTIME_UNAVAILABLE', error.message || 'The runtime session could not be started.', { preflight: confirmed, binding });
     }
   }
 
-  async function startGoalNode(payload = {}) {
+  async function launchGoalNode(claimed, payload = {}) {
     if (disposed) return shuttingDown();
     if (storageBlocked()) return storageBlocked();
     if (payload.confirmed !== true) return failure('ACP_START_CONFIRMATION_REQUIRED', 'Explicit confirmation is required before starting Goal-node work.');
@@ -862,6 +935,7 @@ function createAgentRuntimeSessionRunner({
     });
     if (!bindingResult.ok) return bindingResult;
     const binding = bindingResult.binding;
+    claimed();
     let client;
     try {
       client = createClient(profileResolution.profile, clientOptions(profileResolution.profile, payload.workspacePath, mcpReadiness, binding.scope));
@@ -887,6 +961,13 @@ function createAgentRuntimeSessionRunner({
     }
   }
 
+  const claimPromptTurn = oneLaunchAtATime(async (_claimed, bindingId) => {
+    const blocking = await activeTurn();
+    if (blocking && blocking.id !== bindingId) return activeTurnFailure(blocking);
+    if (blocking) return failure('ACP_SESSION_BUSY', `Turn is ${turnStateFor(blocking)}.`);
+    return { ok: true, binding: await beginTurn(bindingId, { state: 'starting' }) };
+  });
+
   async function invoke(bindingId, method, text) {
     if (disposed) return shuttingDown();
     if (method !== 'cancel' && storageBlocked()) return storageBlocked();
@@ -894,10 +975,12 @@ function createAgentRuntimeSessionRunner({
     const session = clients.get(bindingId);
     if (!current || !session) return inactiveSession();
     if (method === 'cancel') {
+      let cancelledTurnId;
       if (!ACTIVE_TURN_STATES.has(current.turn?.state) && !session.pendingControl) return failure('ACP_SESSION_BUSY', 'There is no active task turn to cancel.');
       try {
         // Transport control must never wait for a database write or queue drain.
-        session.cancelRequested = true;
+        cancelledTurnId = current.turn?.id;
+        session.cancelledTurnId = cancelledTurnId;
         revokeScopedMcpGrant(session.client?.options?.mcpGrantId);
         const result = await session.client.cancel(current.opaqueSessionRef);
         if (result?.acknowledged === true) clearPendingRequests(bindingId);
@@ -906,27 +989,32 @@ function createAgentRuntimeSessionRunner({
         // The wait is short, so stuck storage can never hold up Stop.
         sealText(bindingId);
         await settleWithin(notificationTail, STREAM_LIMITS.cancelWaitMs);
-        const persisted = await persistControl(bindingId, state, {reason:'cancelled'});
-        if (result?.acknowledged !== true) scheduleBindingTimer(bindingId, () => persistControl(bindingId, 'interrupted', {reason:'cancelled'}), CANCEL_SETTLE_TIMEOUT_MS);
+        const persisted = await persistControl(bindingId, state, {reason:'cancelled',onlyTurnId:cancelledTurnId});
+        if (result?.acknowledged !== true) scheduleBindingTimer(bindingId, () => {
+          // Only the stopped turn. By now the person may have started the next one.
+          const turn = clients.get(bindingId)?.binding?.turn;
+          if (turn?.id === cancelledTurnId && ACTIVE_TURN_STATES.has(turn.state)) return persistControl(bindingId, 'interrupted', {reason:'cancelled',onlyTurnId:cancelledTurnId});
+        }, CANCEL_SETTLE_TIMEOUT_MS);
         return {ok:true,result,...(!persisted ? {storageFailure:true,reconciliationRequired:true} : {})};
       } catch (error) {
-        session.cancelRequested = false;
+        if (session.cancelledTurnId === cancelledTurnId) delete session.cancelledTurnId;
         return failure(error.code || 'ACP_RUNTIME_UNAVAILABLE', 'The runtime cancellation failed.');
       }
     }
     if (method === 'prompt') {
-      const blocking = (await activeTurn());
-      if (blocking && blocking.id !== bindingId) return activeTurnFailure(blocking);
-      current = (await beginTurn(bindingId, { state: 'starting' })) || current;
+      const claim = await claimPromptTurn(bindingId);
+      if (!claim.ok) return claim;
+      current = claim.binding || current;
     }
     if (method === 'steer' && !ACTIVE_TURN_STATES.has(current.turn?.state)) return failure('ACP_SESSION_BUSY', 'There is no active task turn to steer.');
     try {
-      const result = method === 'prompt' ? await session.client.prompt(current.opaqueSessionRef, text) : await session.client.steer(current.opaqueSessionRef, text);
+      emit({ kind: 'terminal', bindingId, operations: [{ op: 'prompt', text }] });
+      const result = method === 'prompt' ? await sendPrompt(bindingId, session.client, current.opaqueSessionRef, text) : await session.client.steer(current.opaqueSessionRef, text);
       return {ok:true,result};
     } catch (error) { return failure(error.code || 'ACP_RUNTIME_UNAVAILABLE', 'The runtime operation failed.'); }
   }
 
-  async function continueTask(bindingId, { automatic = false } = {}) {
+  async function launchNextBatch(claimed, bindingId, { automatic = false } = {}) {
     if (disposed) return shuttingDown();
     if (storageBlocked()) return storageBlocked();
     const current = (await bindingFor(bindingId));
@@ -942,9 +1030,10 @@ function createAgentRuntimeSessionRunner({
     const text = contextPack.text || 'Continue working on the assigned task. Re-read its current state before making changes.';
     try {
       (await beginTurn(bindingId, { state: 'starting', batchNumber: Number(current.taskExecution?.batchNumber || 0) + 1 }));
+      claimed();
       (await syncTaskExecution((await bindingFor(bindingId)) || current, automatic ? 'continuing' : 'working', { reason: automatic ? 'automatic-batch' : 'manual-batch', batchNumber: Number(current.taskExecution?.batchNumber || 0) + 1 }));
       (await appendRuntimeEvent({ bindingId, runtimeProfileId: current.runtimeProfileId, kind: 'session', nativeEventType: 'omvra/taskInstructions/sent', state: 'sent', idempotencyKey: `runtime:${bindingId}:task-instructions:${randomUUID()}` }));
-      await session.client.prompt(current.opaqueSessionRef, text);
+      await sendPrompt(bindingId, session.client, current.opaqueSessionRef, text);
       return { ok: true, binding: (await bindingFor(bindingId)) || current };
     } catch (error) {
       return failure(error.code || 'ACP_RUNTIME_UNAVAILABLE', error.message || 'The runtime session could not be continued.');
@@ -980,12 +1069,17 @@ function createAgentRuntimeSessionRunner({
     } finally { responsesInFlight.delete(key); }
   }
 
-  async function resume(bindingId, payload = {}) {
+  async function launchResume(claimed, bindingId, payload = {}) {
     if (disposed) return shuttingDown();
     if (storageBlocked()) return storageBlocked();
     const current = (await bindingFor(bindingId));
     if (!current || !current.opaqueSessionRef) return failure('ACP_SESSION_RESUME_UNSUPPORTED', 'This session has no resumable runtime reference.');
     if (!['interrupted', 'starting'].includes(current.state)) return failure('ACP_SESSION_NOT_RESUMABLE', `Session is ${current.state}.`);
+    if (current.state === 'starting' && clients.has(bindingId)) return failure('ACP_SESSION_BUSY', 'This session is already being resumed.');
+    // Before anything is launched or changed, so a refused session can still be resumed later.
+    await reconcile();
+    const blocking = await activeTurn();
+    if (blocking && blocking.id !== bindingId) return activeTurnFailure(blocking);
     const profileResolution = resolveProfile(store, { executionProfileId: current.runtimeProfileId });
     if (!profileResolution.ok) {
       if (profileResolution.state === 'disabled') return failure('ACP_RUNTIME_ACCESS_DISABLED', profileResolution.error, { state: 'disabled' });
@@ -995,10 +1089,14 @@ function createAgentRuntimeSessionRunner({
     if (!workspacePath) return failure('ACP_REPOSITORY_FOLDER_REQUIRED', 'A repository folder is required before resuming work.');
     const mcpReadiness = await ensureOmvraMcpListener();
     if (!mcpReadiness.ok) return mcpReadiness;
-    const starting = current.state === 'interrupted'
-      ? await updateBinding(store, { bindingId, expectedRevision: current.revision, state: 'starting' })
-      : { ok: true, binding: current };
+    const starting = await updateBinding(store, {
+      bindingId,
+      expectedRevision: current.revision,
+      state: 'starting',
+      ...(ACTIVE_TURN_STATES.has(current.turn?.state) ? {} : { turn: { id: `turn-${randomUUID()}`, state: 'queued' } }),
+    });
     if (!starting.ok) return starting;
+    claimed();
     let client;
     try {
       client = createClient(profileResolution.profile, clientOptions(profileResolution.profile, workspacePath, mcpReadiness, current.scope));
@@ -1023,16 +1121,12 @@ function createAgentRuntimeSessionRunner({
       {
         const promptText = contextPack.text || 'Resume working on the assigned task. Re-read its current state before making changes.';
         (await appendRuntimeEvent({ bindingId, runtimeProfileId: current.runtimeProfileId, kind: 'session', nativeEventType: 'omvra/taskInstructions/sent', state: 'sent', idempotencyKey: `runtime:${bindingId}:task-instructions:${ready.binding.revision}` }));
-        (await beginTurn(bindingId, { state: 'starting' }));
-        await client.prompt(session.sessionId, promptText);
+        (await syncTurnState(bindingId, 'starting'));
+        await sendPrompt(bindingId, client, session.sessionId, promptText);
       }
       return { ...ready, binding: (await bindingFor(bindingId)) || ready.binding };
     } catch (error) {
-      releaseClient(bindingId);
-      if (ACTIVE_TURN_STATES.has((await bindingFor(bindingId))?.turn?.state)) (await syncTurnState(bindingId, 'failed', { reason: error.code || 'protocol-error' }));
-      const latest = (await bindingFor(bindingId)) || starting.binding;
-      await updateBinding(store, { bindingId, expectedRevision: latest.revision, state: 'failed', terminalReason: 'protocol-error' });
-      (await syncTaskExecution((await bindingFor(bindingId)) || latest, 'failed', { reason: error.code || 'protocol-error' }));
+      await endFailedLaunch(starting.binding, error);
       return failure(error.code || 'ACP_SESSION_RESUME_UNSUPPORTED', error.message || 'The runtime session could not be resumed.');
     }
   }
@@ -1111,6 +1205,10 @@ function createAgentRuntimeSessionRunner({
     return { ok: true, idempotent: false, closedClientCount: bindingIds.length };
   }
 
+  const start = oneLaunchAtATime(launchTask);
+  const startGoalNode = oneLaunchAtATime(launchGoalNode);
+  const continueTask = oneLaunchAtATime(launchNextBatch);
+  const resume = oneLaunchAtATime(launchResume);
   return { close, continueTask, dispose, flush, hasLiveSessions: () => clients.size > 0, invoke, listRequests, reconcile, respond, resume, start, startGoalNode };
 }
 

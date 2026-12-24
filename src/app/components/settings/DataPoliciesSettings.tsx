@@ -4,17 +4,20 @@ import type { RetentionPolicy } from '../../../../electron/services/agent-work-r
 import type { DataPolicyAction, DataPolicyResult, DataPolicyStatus, PolicyPreview } from '../../../../electron/services/agent-work-maintenance.cjs';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
+import { SettingsCard, SettingsFacts, SettingsField, SettingsFigures, SettingsIntro, SettingsPage } from './SettingsLayout';
 import { Switch } from '../ui/switch';
 import { Dialog } from '../ui/dialog';
 import { DialogSurface, DialogSurfaceBody, DialogSurfaceFooter, DialogSurfaceHeader } from '../dialogs/DialogSurface';
 
-const fields: {key:Exclude<keyof RetentionPolicy,'automatic'>;label:string}[] = [
-  {key:'sessionDays',label:'Session and turn history (days)'},{key:'sessions',label:'Closed sessions'},{key:'turns',label:'Finished turns'},
-  {key:'eventDays',label:'Runtime event history (days)'},{key:'events',label:'Events across workspace'},{key:'eventsPerSession',label:'Events per session'},
-  {key:'notificationDays',label:'Notification history (days)'},{key:'notifications',label:'Notifications'},
-  {key:'summaryDays',label:'Finished summaries (days)'},{key:'projections',label:'Finished work summaries'},
+type LimitKey = Exclude<keyof RetentionPolicy, 'automatic'>;
+const groups: Array<{ title: string; fields: Array<[LimitKey, string]>; hint?: string }> = [
+  { title: 'Sessions & turns', fields: [['sessionDays', 'Keep for'], ['sessions', 'Closed sessions'], ['turns', 'Finished turns']] },
+  { title: 'Runtime events', fields: [['eventDays', 'Keep for'], ['events', 'Total events'], ['eventsPerSession', 'Per session']] },
+  { title: 'Notifications', fields: [['notificationDays', 'Keep for'], ['notifications', 'Notification limit']] },
+  { title: 'Work summaries', fields: [['summaryDays', 'Keep for'], ['projections', 'Summary limit']], hint: 'Cannot be kept longer than session history.' },
 ];
 const bytes=(n:number)=>n<1024?`${n} B`:n<1048576?`${(n/1024).toFixed(1)} KB`:`${(n/1048576).toFixed(2)} MB`;
+const count=(n:number)=>n.toLocaleString();
 const time=(n:number|null|undefined)=>n ? new Date(n).toLocaleString() : 'Not yet';
 const names:Record<string,string>={sessions:'Sessions',turns:'Turns',events:'Runtime events',notifications:'Notifications',work_projections:'Work summaries',delivery_state:'Delivery cursors',summaries:'Turn summaries cleared'};
 function unwrap<T>(result:DataPolicyResult<T>):T { if(result.ok===false) throw new Error(result.error);return result.value; }
@@ -62,42 +65,76 @@ export function DataPoliciesSettings() {
     if(!api || !draft)return;
     setPreview(unwrap(await api.preview({action,...(action==='policy'?{policy:draft}:{})})));
   });
-  if(!api)return <section aria-labelledby="data-policies-heading"><h3 id="data-policies-heading">Data policies</h3><p className="text-xs">Available in the desktop app.</p></section>;
-  const m=status?.metrics,op=status?.operation;
-  return <section aria-labelledby="data-policies-heading" className="space-y-3">
-    <h3 id="data-policies-heading" className="text-sm font-semibold text-[var(--omvra-color-text-secondary)]">Data policies</h3>
-    <p className="text-xs text-[var(--omvra-color-text-secondary)]">Choose how long Omvra keeps local agent history. Active and recovery-critical snapshots remain protected. These settings do not delete provider-owned history or change your tasks.</p>
-    {error&&<p role="alert" className="text-xs text-red-700">{error}</p>}
-    {!draft||!m ? <><p role="status">Loading data policies…</p><Button onClick={()=>void perform(()=>refresh())} disabled={busy}>Retry</Button></> : <>
-      <form className="space-y-3" onSubmit={e=>{e.preventDefault();void requestPreview('policy');}}>
-        <fieldset disabled={busy||running} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <legend className="mb-2 text-xs font-semibold">Retention</legend>
-          {fields.map(({key,label})=><div key={key} className="space-y-1">
-            <label htmlFor={`data-policy-${key}`} className="text-xs">{label}</label>
-            {key.endsWith('Days') ? <NativeSelect id={`data-policy-${key}`} value={draft[key]} onChange={e=>setDraft({...draft,[key]:Number(e.target.value)})}>{[1,7,30,90].map(day=><option key={day} value={day}>{day} days</option>)}</NativeSelect>
-              : <Input id={`data-policy-${key}`} type="number" required min={1} max={status!.defaults[key]*10} step={1} value={Number.isNaN(draft[key])?'':draft[key]} onChange={e=>setDraft({...draft,[key]:e.target.valueAsNumber})}/>}
-          </div>)}
-          <div className="flex items-center gap-2 sm:col-span-2"><Switch id="data-policy-automatic" checked={draft.automatic} onCheckedChange={automatic=>setDraft({...draft,automatic})}/><label htmlFor="data-policy-automatic" className="text-xs">Automatic maintenance</label></div>
-        </fieldset>
-        <p className="text-xs text-[var(--omvra-color-text-secondary)]">Turning maintenance off keeps ingestion limits and storage-pressure protection active. Prune and compact remain available. Limits are positive and at most ten times their defaults.</p>
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" size="sm" disabled={busy||running} onClick={e=>{trigger.current=e.currentTarget;}}>Review changes</Button>
-          <Button type="button" size="sm" variant="outline" disabled={busy||running} onClick={()=>setDraft(status!.defaults)}>Reset to defaults</Button>
-        </div>
+  const intro={title:'Data policies',description:'Choose how long to keep local agent history. Active and recovery-critical snapshots stay protected.'};
+  if(!api)return <SettingsPage {...intro}><p className="omvra-notice omvra-notice--sm omvra-tone-neutral">Available in the desktop app.</p></SettingsPage>;
+  const m=status?.metrics,op=status?.operation,locked=busy||running;
+  const stateText=running?'Busy':op?.status==='failed'?'Failed':op?.status==='deferred'?'Deferred':'Idle';
+  const { delivery_state: _cursors, ...counts } = m?.counts ?? {} as Record<string, number>;
+  return <SettingsPage {...intro}>
+    {error&&!preview&&<p role="alert" className="omvra-notice omvra-notice--sm omvra-tone-danger">{error}</p>}
+    {!draft||!m ? <SettingsCard actions={<Button type="button" variant="tertiary" onClick={()=>void perform(()=>refresh())} disabled={busy}>Retry</Button>}><p role="status" className="omvra-hint">{error?'Data policies could not be loaded.':'Loading data policies…'}</p></SettingsCard> : <>
+      <form className="settings-page" onSubmit={e=>{e.preventDefault();void requestPreview('policy');}}>
+        {groups.map(({title,fields,hint})=><SettingsCard key={title} title={title}>
+          <div className="settings-fields" style={{'--settings-columns':fields.length} as React.CSSProperties}>
+            {fields.map(([key,label])=><SettingsField key={key} label={label} htmlFor={`data-policy-${key}`}>
+              {key.endsWith('Days') ? <NativeSelect id={`data-policy-${key}`} disabled={locked} value={draft[key]} onChange={e=>setDraft({...draft,[key]:Number(e.target.value)})}>{[...new Set([1,7,30,90,draft[key]])].sort((x,y)=>x-y).map(day=><option key={day} value={day}>{day===1?'1 day':`${day} days`}</option>)}</NativeSelect>
+                : <Input id={`data-policy-${key}`} type="number" disabled={locked} required min={1} max={status!.defaults[key]*10} step={1} value={Number.isNaN(draft[key])?'':draft[key]} onChange={e=>setDraft({...draft,[key]:e.target.valueAsNumber})}/>}
+            </SettingsField>)}
+          </div>
+          {hint&&<p className="omvra-hint">{hint}</p>}
+        </SettingsCard>)}
+        <SettingsCard tone="plain" actions={<>
+          <Button type="button" variant="tertiary" disabled={locked} onClick={()=>setDraft(status!.defaults)}>Reset to defaults</Button>
+          <Button type="submit" variant="primary" disabled={locked} onClick={e=>{trigger.current=e.currentTarget;}}>Review changes</Button>
+        </>}>
+          <div className="settings-card-heading">
+            <div className="min-w-0 flex-1"><label htmlFor="data-policy-automatic">Automatic maintenance</label><p>When off, ingestion limits and storage-pressure protection remain active.</p></div>
+            <Switch id="data-policy-automatic" disabled={locked} checked={draft.automatic} onCheckedChange={automatic=>setDraft({...draft,automatic})}/>
+          </div>
+          <p className="omvra-hint">Each limit can be up to ten times its default. Your tasks and provider-owned history are not changed.</p>
+        </SettingsCard>
       </form>
-      <div className="space-y-2 rounded-xl border p-3 text-xs">
-        <h4 className="font-semibold">Maintenance and diagnostics</h4>
-        <p>Effective policy v{m.policyVersion}: automatic maintenance {m.policy.automatic?'on':'off'}. Events {m.policy.eventDays} days / {m.policy.events}; sessions {m.policy.sessionDays} days / {m.policy.sessions}; notifications {m.policy.notificationDays} days / {m.policy.notifications}; summaries {m.policy.summaryDays} days / {m.policy.projections}.</p>
-        <p>State: {running?'busy':op?.status==='failed'?'failed':op?.status==='deferred'?'deferred':'idle'}. {op?.reason ? `Reason: ${op.reason}.` : m.policy.automatic?'Automatic checks run while idle.':'Waiting for a manual request.'}</p>
-        <p>Database {bytes(m.databaseBytes)} · WAL {bytes(m.walBytes)} · Free pages {bytes(m.freeBytes)}</p>
-        <p>Schema {m.schemaVersion} · {m.driver} · SQLite {m.sqliteVersion} · Node {m.nodeVersion}</p>
-        <p>{Object.entries(m.counts).map(([k,n])=>`${names[k]||k}: ${n}`).join(' · ')}</p>
-        <p>Protected sessions: {m.protectedRecords.count} (approximately {bytes(m.protectedRecords.estimatedBytes)} including recovery records). Oldest: {time(m.protectedRecords.oldest)}. Active, reusable and interrupted sessions retain recovery records; historical event detail can still expire.</p>
-        <p>Last prune: {time(m.maintenance.lastPrune)} ({m.maintenance.pruneDurationMs} ms). Deleted rows this run: {m.maintenance.deletedRows}. Checkpoint: {time(m.maintenance.lastCheckpoint?.at)}. Compaction: {time(m.maintenance.lastCompaction?.at)}.</p>
-        <p>Queue: {m.queue.depth} commands / {bytes(m.queue.bytes)}. Coalesced: {m.queue.coalescedCommands}. Rejected: {m.queue.rejectedCommands}. Last storage error: {m.queue.lastError?.code||m.maintenance.lastError?.code||'None'}.</p>
-      </div>
-      <div className="flex flex-wrap gap-2">{(['prune','compact'] as const).map(action=><Button key={action} variant="outline" size="sm" disabled={busy||running} onClick={e=>{trigger.current=e.currentTarget;void requestPreview(action);}}>{action==='prune'?'Prune now':'Compact database'}</Button>)}<Button size="sm" variant="outline" disabled={busy} onClick={()=>void perform(()=>refresh())}>Refresh</Button></div>
-      {op&&<div role="status" aria-live="polite" className="space-y-2 text-xs"><p>{op.action==='policy'?'Policy update':op.action==='prune'?'Pruning':'Compaction'}: {op.status}. {op.batches} batches, {op.deletedRows} rows deleted, {op.summariesCleared} summaries cleared, {bytes(op.reclaimedBytes)} reclaimed.{op.error?` Error: ${op.error}.`:''}{op.reason?` ${op.reason}.`:''}</p>{running&&op.action!=='policy'&&<Button size="sm" variant="outline" disabled={busy||op.cancelRequested} onClick={()=>void perform(async()=>{unwrap(await api.cancel(op.id));await refresh();})}>{op.cancelRequested?'Stopping after current batch…':'Cancel operation'}</Button>}</div>}
+
+      <SettingsIntro title="Maintenance" description={m.policy.automatic?'Automatic checks run while Omvra is idle.':'Automatic checks are off. Prune or compact when you need to.'}/>
+      <SettingsCard title="Current policy">
+        <SettingsFacts facts={[
+          ['Automatic maintenance',m.policy.automatic?'On':'Off'],
+          ['Sessions',`${m.policy.sessionDays} days / ${count(m.policy.sessions)}`],
+          ['Turns',count(m.policy.turns)],
+          ['Runtime events',`${m.policy.eventDays} days / ${count(m.policy.events)}`],
+          ['Notifications',`${m.policy.notificationDays} days / ${count(m.policy.notifications)}`],
+          ['Work summaries',`${m.policy.summaryDays} days / ${count(m.policy.projections)}`],
+          ['Policy version',m.policyVersion],
+        ]}/>
+      </SettingsCard>
+      <SettingsCard title="Stored records">
+        <SettingsFigures figures={Object.entries(counts).map(([key,n])=>[names[key]||key,count(n)])}/>
+        <p className="omvra-hint">{m.protectedRecords.count} protected {m.protectedRecords.count===1?'session':'sessions'}, about {bytes(m.protectedRecords.estimatedBytes)}.{m.protectedRecords.oldest?` Oldest: ${time(m.protectedRecords.oldest)}.`:''} Active, reusable and interrupted sessions keep recovery records. Historical event detail can still expire.</p>
+      </SettingsCard>
+      <SettingsCard title="Database">
+        <SettingsFacts facts={[
+          ['State',op?.reason?`${stateText}: ${op.reason}`:stateText],
+          ['Size',bytes(m.databaseBytes)],
+          ['WAL',bytes(m.walBytes)],
+          ['Free pages',bytes(m.freeBytes)],
+          ['Engine',`${m.driver} · SQLite ${m.sqliteVersion} · Node ${m.nodeVersion}`],
+          ['Schema',m.schemaVersion],
+          ['Last prune',m.maintenance.lastPrune?`${time(m.maintenance.lastPrune)} · ${m.maintenance.pruneDurationMs} ms · ${m.maintenance.deletedRows} rows deleted`:'Not yet'],
+          ['Last checkpoint',time(m.maintenance.lastCheckpoint?.at)],
+          ['Last compaction',time(m.maintenance.lastCompaction?.at)],
+          ['Queue',`${m.queue.depth} commands / ${bytes(m.queue.bytes)}`],
+          ['Queue history',`${m.queue.coalescedCommands} merged, ${m.queue.rejectedCommands} rejected`],
+          ['Last storage error',m.queue.lastError?.code||m.maintenance.lastError?.code||'None'],
+        ]}/>
+      </SettingsCard>
+      <SettingsCard tone="plain" title="Maintenance actions" description="Pruning removes eligible history. Compacting returns free pages to disk." actions={<>
+        {running&&op&&op.action!=='policy'&&<Button type="button" variant="tertiary" disabled={busy||op.cancelRequested} onClick={()=>void perform(async()=>{unwrap(await api.cancel(op.id));await refresh();})}>{op.cancelRequested?'Stopping after current batch…':'Cancel operation'}</Button>}
+        <Button type="button" variant="tertiary" disabled={busy} onClick={()=>void perform(()=>refresh())}>Refresh</Button>
+        <Button type="button" variant="tertiary" disabled={locked} onClick={e=>{trigger.current=e.currentTarget;void requestPreview('compact');}}>Compact database</Button>
+        <Button type="button" variant="destructive-subtle" disabled={locked} onClick={e=>{trigger.current=e.currentTarget;void requestPreview('prune');}}>Prune now</Button>
+      </>}>
+        <p role="status" className="omvra-hint empty:hidden">{op&&`${op.action==='policy'?'Policy update':op.action==='prune'?'Pruning':'Compaction'}: ${op.status}. ${op.batches} batches, ${op.deletedRows} rows deleted, ${op.summariesCleared} summaries cleared, ${bytes(op.reclaimedBytes)} reclaimed.${op.error?` Error: ${op.error}.`:''}`}</p>
+      </SettingsCard>
     </>}
     <Dialog open={!!preview} onOpenChange={open=>{if(!open&&!busy)setPreview(null);}}>
       <DialogSurface nested tint={preview?.action==='compact'?'info':'danger'} className="w-[516px]" onCloseAutoFocus={e=>{e.preventDefault();trigger.current?.focus();}}>
@@ -132,5 +169,5 @@ export function DataPoliciesSettings() {
         });}}>{busy?'Starting…':'Confirm'}</Button></DialogSurfaceFooter>
       </DialogSurface>
     </Dialog>
-  </section>;
+  </SettingsPage>;
 }

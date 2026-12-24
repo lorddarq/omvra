@@ -1,7 +1,8 @@
 // What an import of agent profiles would do, worked out before anything is saved.
 import type { PersonUpdates } from '../hooks/usePeopleActions.ts';
 import type { Person } from '../types.ts';
-import type { AgentProfileDraft, ParsedAgentMarkdown, ProfileFile } from './agentMarkdown.ts';
+import { parseAgentConfigurationFile } from './agentConfiguration.ts';
+import { readProfileFile, type AgentProfileDraft, type ParsedAgentMarkdown, type ProfileFile } from './agentMarkdown.ts';
 import { AGENT_PROVIDER_LABELS, readAgentPreferences } from './agentPreferences.ts';
 
 export interface ImportEntry {
@@ -50,13 +51,36 @@ const describeNotes = ({ ignored, unclear }: ParsedAgentMarkdown): string[] => [
   unclear.length > 0 && `Not understood, so left out: ${unclear.join(', ')}.`,
 ].filter((note): note is string => Boolean(note));
 
+const MAX_EXPORT_FILE_BYTES = 10 * 1024 * 1024;
+
+/** Markdown holds one agent. The JSON file from "Export profiles" holds all of them. */
+export async function readAgentFiles(files: Array<Pick<File, 'name' | 'size' | 'arrayBuffer'>>): Promise<ProfileFile[]> {
+  return (await Promise.all(files.map(file => (/\.json$/i.test(file.name) ? readExportFile(file) : readProfileFile(file))))).flat();
+}
+
+async function readExportFile(file: Pick<File, 'name' | 'size' | 'arrayBuffer'>): Promise<ProfileFile[]> {
+  const fileName = file.name;
+  const failed = (error: string): ProfileFile[] => [{ fileName, ok: false, error }];
+  if (file.size > MAX_EXPORT_FILE_BYTES) return failed('This file is too large to be an export of agent profiles.');
+  let content: unknown;
+  try {
+    content = JSON.parse(new TextDecoder().decode(await file.arrayBuffer()));
+  } catch {
+    return failed('That file could not be read as JSON.');
+  }
+  const result = parseAgentConfigurationFile(content);
+  if (result.ok === false) return failed(result.error);
+  if (result.agents.length === 0) return failed('There are no agents in this file.');
+  return result.agents.map(({ id, ...profile }): ProfileFile => ({ fileName, targetId: id, ok: true, parsed: { profile, ignored: [], unclear: [] } }));
+}
+
 export function createImportEntries(files: ProfileFile[], targetId?: string): ImportEntry[] {
   return files.map((file, index): ImportEntry => ({
     id: String(index),
     fileName: file.fileName,
     choice: 'update',
     ...(file.ok === true
-      ? { profile: file.parsed.profile, notes: describeNotes(file.parsed), targetId }
+      ? { profile: file.parsed.profile, notes: describeNotes(file.parsed), targetId: targetId ?? file.targetId }
       : { error: file.error, notes: [] }),
   }));
 }

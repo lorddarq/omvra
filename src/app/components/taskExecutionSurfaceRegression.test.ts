@@ -35,7 +35,7 @@ test('[Task Execution] a blocked task keeps its primary action visible and disab
   const source = readComponent('TaskExecutionAction.tsx');
   assert.match(
     source,
-    /blockers\.length > 0 && <div className="mb-3"><ExecutionHint tone=\{taskAlreadyComplete \? 'warning' : 'danger'\} title=\{taskAlreadyComplete \? 'Task already complete' : 'Action needed before work starts'\}/,
+    /blockers\.length > 0 && !turnInFlight && <ExecutionNotice tone=\{taskAlreadyComplete \? 'warning' : 'danger'\} title=\{taskAlreadyComplete \? 'Task already complete' : 'Action needed before work starts'\}/,
     'Task Execution must surface a named blocking reason (task-already-complete vs. generic blocker) rather than a silent disabled control',
   );
   assert.match(
@@ -54,7 +54,7 @@ test('[Task Execution] a failed run surfaces an explicit danger notice naming th
   const source = readComponent('TaskExecutionAction.tsx');
   assert.match(
     source,
-    /\{error && <div className="mb-3"><ExecutionNotice tone="danger" title=\{getAttentionState\('failed'\)\.label\} nextStep=\{getAttentionState\('failed'\)\.nextStep\}>\{error\}<\/ExecutionNotice><\/div>\}/,
+    /\{error && <div><ExecutionNotice tone="danger" title=\{getAttentionState\('failed'\)\.label\} nextStep=\{getAttentionState\('failed'\)\.nextStep\}>\{error\}<\/ExecutionNotice><\/div>\}/,
     'A failed execution must render a danger ExecutionNotice carrying both the failure label and an explicit next step, not just the raw error',
   );
 });
@@ -62,8 +62,8 @@ test('[Task Execution] a failed run surfaces an explicit danger notice naming th
 test('[Task Execution] the simplified modal retains diagnostics and anchors requests above the composer', () => {
   const source = readComponent('TaskExecutionAction.tsx');
   assert.match(source, /title=\{task.title\}>\{task.title\}/);
-  assert.match(source, /<div hidden>/);
-  assert.match(source, /getTaskExecutionPresentation/);
-  assert.ok(source.indexOf('<RuntimePermissionCard') < source.indexOf('<TaskSessionComposer'));
-  assert.match(source, /pendingRequests.length === 0/);
+  assert.match(source, /<dt>Connection<\/dt>/);
+  assert.match(source, /<dt>Folder<\/dt>/);
+  assert.ok(source.indexOf('<TerminalRequest') < source.indexOf('<TaskSessionComposer'));
+  assert.match(source, /messagesOff = [^;]*pendingRequests\.length > 0/);
 });

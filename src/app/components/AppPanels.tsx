@@ -1,6 +1,5 @@
 import type { Appearance } from '../utils/appearance';
 import type { SkillFallback, SkillRoot } from '../utils/skillRoots';
-import type { PersonUpdates } from '../hooks/usePeopleActions';
 import type { AutoArchivePolicy } from '../types';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import {
@@ -22,6 +21,7 @@ import type { McpPreferencesShape } from '../utils/mcpPreferences';
 
 const TaskDialog = lazy(() => import('./dialogs/TaskDialog').then(module => ({ default: module.TaskDialog })));
 const TaskDetailsDialog = lazy(() => import('./dialogs/TaskDetailsDialog').then(module => ({ default: module.TaskDetailsDialog })));
+import type { SettingsPageId } from './settings/settingsPages';
 const loadMilestoneDialog = () => import('./dialogs/MilestoneDialog').then(module => ({ default: module.MilestoneDialog }));
 const loadMilestoneDetailsDialog = () => import('./dialogs/MilestoneDetailsDialog').then(module => ({ default: module.MilestoneDetailsDialog }));
 const loadSwimlaneDialog = () => import('./dialogs/SwimlaneDialog').then(module => ({ default: module.SwimlaneDialog }));
@@ -32,7 +32,7 @@ export interface AppPanelDialogState {
   isTaskDetailsOpen: boolean;
   isSwimlaneDialogOpen: boolean;
   isPreferencesOpen: boolean;
-  preferencesInitialAnchor?: string;
+  settingsPage: SettingsPageId;
   selectedTask: Task | null;
   detailsTask: Task | null;
   selectedMilestone: ProjectMilestone | null;
@@ -65,8 +65,6 @@ export interface PreferencesPanelState {
   condensedUI: boolean;
   appearance: Appearance;
   goalPolicy: GoalPolicyV1;
-  executionLoadStatusIds: TaskStatus[];
-  pipelineLoadStatusIds: TaskStatus[];
   updateChannel: 'stable' | 'rc';
   markdownAppearance: MarkdownAppearance;
   showCompletedTimelineTasks: boolean;
@@ -122,10 +120,8 @@ export interface WorkspaceAdminActions {
   onCloseSwimlaneDialog: () => void;
   onSaveSwimlane: (swimlaneData: Partial<TimelineSwimlane>) => void;
   onDeleteSwimlane: (swimlaneId: string) => void;
-  onAddPerson: (personData: Omit<Person, 'id'>) => void;
-  onUpdatePerson: (personId: string, updates: PersonUpdates) => void;
-  onDeletePerson: (personId: string) => void;
   onClosePreferences: () => void;
+  onSettingsPageChange: (page: SettingsPageId) => void;
   onNukeLocalData: () => void;
   onExportWorkspaceBackup: () => Promise<boolean>;
   onExportGoalPolicyBackup: () => Promise<boolean>;
@@ -261,9 +257,9 @@ export function AppPanels({
         isOpen: dialogs.isSwimlaneDialogOpen, onClose: adminActions.onCloseSwimlaneDialog, onSave: adminActions.onSaveSwimlane, onDelete: adminActions.onDeleteSwimlane, swimlane: dialogs.selectedSwimlane, tasks: workspace.tasks, milestones: workspace.milestones,
       }} />}
 
-      {shouldRenderPreferences && <DeferredSurface load={loadPreferencesPanel} errorLabel="Preferences" fallback={<div role="status" className="p-6 text-sm text-[var(--omvra-color-text-secondary)]">Loading preferences...</div>} componentProps={{
+      {shouldRenderPreferences && <DeferredSurface load={loadPreferencesPanel} errorLabel="Settings" fallback={<div role="status" className="p-6 text-sm text-[var(--omvra-color-text-secondary)]">Loading settings…</div>} componentProps={{
         isOpen: dialogs.isPreferencesOpen, onClose: adminActions.onClosePreferences,
-        initialAnchor: dialogs.preferencesInitialAnchor,
+        page: dialogs.settingsPage, onPageChange: adminActions.onSettingsPageChange,
         statusColumns: workspace.statusColumns,
         cleanupGoalArtifacts: preferences.cleanupGoalArtifacts,
         goalAuditArchiveDirectory: preferences.goalAuditArchiveDirectory,
@@ -273,12 +269,9 @@ export function AppPanels({
         condensedUI: preferences.condensedUI,
         appearance: preferences.appearance,
         goalPolicy: preferences.goalPolicy,
-        executionLoadStatusIds: preferences.executionLoadStatusIds,
-        pipelineLoadStatusIds: preferences.pipelineLoadStatusIds,
         updateChannel: preferences.updateChannel,
         markdownAppearance: preferences.markdownAppearance,
         showCompletedTimelineTasks: preferences.showCompletedTimelineTasks,
-        people: workspace.people,
         tasks: workspace.tasks,
         milestones: workspace.milestones,
         timelineSwimlanes: workspace.timelineSwimlanes,
@@ -307,9 +300,6 @@ export function AppPanels({
         onGoalPolicyChange: adminActions.onGoalPolicyChange,
         onResetGoalPolicy: adminActions.onResetGoalPolicy,
         onUpdateStatusColumn: adminActions.onUpdateStatusColumn,
-        onAddPerson: adminActions.onAddPerson,
-        onUpdatePerson: adminActions.onUpdatePerson,
-        onDeletePerson: adminActions.onDeletePerson,
         mcpAgentAccessEnabled: preferences.mcpAgentAccessEnabled,
         mcpAddress: preferences.mcpAddress,
         mcpBindHost: preferences.mcpBindHost,

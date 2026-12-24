@@ -203,7 +203,7 @@ The smallest useful release extends existing task and agent editing surfaces:
 - `TaskDialog` replaces its single **Assignee** select with one **Assignment** popover.
 - `TaskDetailsDialog` adds a **Collaboration** section and derives aggregate-review availability from contribution state.
 - `TaskCard` adds one compact ownership row; it does not become a lifecycle inspector.
-- `PeopleSettingsSections` adds delegation eligibility to the existing agent add/edit content.
+- `AgentsView` adds delegation eligibility to the agent add/edit content.
 - Existing task footer, status, person, checkbox, select, popover, chip/badge, and confirmation primitives remain the interaction foundation.
 
 No collaboration-only page, wizard, second task editor, or recursive agent browser is required.

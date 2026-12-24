@@ -5,13 +5,14 @@ import { AppStatusBar } from './components/statuses/AppStatusBar';
 import { DeleteConfirmDialog } from './components/dialogs/DeleteConfirmDialog';
 import { UpdateAvailablePopup } from './components/UpdateAvailablePopup';
 import { useAppShell } from './hooks/useAppShell.ts';
-import { UiLayoutStoreProvider } from './store/uiLayoutStore.tsx';
+import { UiLayoutStoreProvider, useUiLayoutStore } from './store/uiLayoutStore.tsx';
 import { WorkspaceStoreProvider, useWorkspaceSelector } from './store/workspaceStore.tsx';
 import { Toaster } from './components/ui/sonner';
 import { DataFolderDialogs } from './components/dialogs/DataFolderDialogs';
 import { OnboardingDialog } from './components/OnboardingDialog.tsx';
 import { hasCompletedOnboarding } from './utils/onboarding.ts';
-import { Profiler, useCallback, useEffect, useRef, useState } from 'react';
+import { Profiler, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import type { Person, ProjectMilestone, Task, TimelineSwimlane } from './types.ts';
 import { AgentSessionSupervisorProvider } from './components/AgentSessionSupervisor';
 import { usePerformanceLogging } from './hooks/usePerformanceLogging.ts';
 import { recordReactCommit } from './services/performanceLogging.ts';
@@ -133,6 +134,11 @@ function AppContent({ performanceLoggingEnabled }: { performanceLoggingEnabled: 
   );
 }
 
+function AppSessions(props: { children: ReactNode; tasks: Task[]; projects: TimelineSwimlane[]; people: Person[]; milestones: ProjectMilestone[] }) {
+  const { openPreferences } = useUiLayoutStore();
+  return <AgentSessionSupervisorProvider {...props} onOpenMcpSettings={() => openPreferences('mcp')} />;
+}
+
 function AppStoreShell() {
   const {
     hasHydratedCanonicalWorkspace,
@@ -159,9 +165,9 @@ function AppStoreShell() {
       tasks={tasks}
       milestones={milestones}
     >
-      <AgentSessionSupervisorProvider tasks={tasks} projects={timelineSwimlanes}>
+      <AppSessions tasks={tasks} projects={timelineSwimlanes} people={people} milestones={milestones}>
         <AppContent performanceLoggingEnabled={performanceLoggingEnabled} />
-      </AgentSessionSupervisorProvider>
+      </AppSessions>
     </UiLayoutStoreProvider>
   );
 }

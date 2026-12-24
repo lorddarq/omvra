@@ -112,7 +112,7 @@ A `__mcpRevision` field on governed records enforces optimistic concurrency for 
 - **`TaskExecutionAction.tsx`** is the central component for starting/supervising an agent session against a task: preflight checks (agent connection, working directory, model resolution), session lifecycle (start / resume / steer / cancel / close), a live activity feed, and permission-request handling.
 - **`AgentSessionSupervisor.tsx`** is the app-level, singleton session supervisor (see `docs/architecture/agent-session-supervisor-and-concurrency.md`). Launch surfaces (Kanban, Roadmap, Timeline, Task Details, Goals) send an open/start *request*; they do not own the session's lifecycle, and closing a launch surface must not kill the session. Only one active agent session is allowed workspace-wide in the current release, enforced in the main process.
 - **`RuntimePermissionCard.tsx`** / **`runtimePermissionResponse.ts`**: renders and answers structured permission/elicitation requests from a running agent (Codex-style `{decision}` vs ACP-style `{action, content}` responses differ — see `buildPermissionResponse`).
-- Runtime profiles (`AgentRuntimeSettings.tsx`) configure exact executable path, fixed args, integration mode (`acp-local-stdio | codex-app-server-stdio | claude-stream-json-stdio | external-handoff`), and per-runtime options (Codex `approvalPolicy`, Claude `permissionMode`).
+- Runtime profiles (`settings/AcpSettings.tsx`) configure exact executable path, fixed args, integration mode (`acp-local-stdio | codex-app-server-stdio | claude-stream-json-stdio | external-handoff`), and per-runtime options (Codex `approvalPolicy`, Claude `permissionMode`).
 
 ### shadcn/ui and Styling
 
@@ -189,7 +189,7 @@ Authoritative contracts:
 3. **Runtime/session vs. task/Goal state are separate authorities**: never infer task completion, contribution acceptance, or Goal completion from ACP session/turn state alone — see the session lifecycle contract.
 4. **One active agent session workspace-wide** in the current release; enforce and surface this, don't silently allow a second concurrent start.
 5. **MCP configuration is provider-owned**: never inject `mcp_servers`/`--mcp-config`/credentials into a runtime launch beyond Omvra's own scoped endpoint grant.
-6. **No provider credentials, raw prompts/responses, transcripts, or hidden reasoning** persist anywhere in workspace records, audit, or backup — only bounded, redacted summaries.
+6. **No provider credentials, raw prompts/responses, transcripts, or hidden reasoning** persist anywhere in workspace records, audit, or backup — only bounded, redacted summaries. One exception: the agent's last message of each run is kept in the local agent history (`electron/domain/agent-closing-message.cjs`: secrets removed, at most 4 KB), never in task records, audit, notifications or backup.
 7. **Task visibility**: `swimlaneOnly` controls whether a task appears only in Swimlanes or in both views; `swimlaneId` optionally links a task to a timeline swimlane.
 8. **Status colors**: Tailwind classes defined in constants; always pair with `getReadableTextClassFor()`.
 9. **Error handling**: `electron/main.cjs` catches renderer crashes/load failures and surfaces them via dialog boxes.

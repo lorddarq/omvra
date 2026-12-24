@@ -279,8 +279,8 @@ function complete(input) {
   const at = Date.now();
   const g = JSON.parse(session(s.id).governance_json);
   delete g.pendingAttention;
-  const summary = `Turn ${input.outcome}; ${JSON.parse(current.governance_json).toolCalls} tool observations. Model content not retained.`;
-  run('UPDATE agent_turns SET outcome=?,final_summary=?,final_summary_version=final_summary_version+1,governance_json=? WHERE id=?', input.outcome, summary, json({ ...JSON.parse(current.governance_json), completionKey: input.idempotencyKey }), input.turnId);
+  const summary = `Turn ${input.outcome}; ${JSON.parse(current.governance_json).toolCalls} tool observations. The agent left no message.`;
+  run('UPDATE agent_turns SET outcome=?,final_summary=?,final_summary_version=final_summary_version+1,governance_json=? WHERE id=?', input.outcome, input.closingMessage || summary, json({ ...JSON.parse(current.governance_json), completionKey: input.idempotencyKey, ...(input.closingMessage ? { agentMessage: true } : {}) }), input.turnId);
   run('UPDATE agent_sessions SET governance_json=?,attention_state=?,snapshot_version=snapshot_version+1 WHERE id=?', json(g), input.outcome, s.id);
   project(s.id);
   notify(s.id, input.turnId, input.idempotencyKey, summary, at);

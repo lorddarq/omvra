@@ -12,7 +12,7 @@ import { Label } from '../ui/label';
 import { Switch } from '../ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { taskEditSelectClassName } from '../taskFormStyles';
-import { CopySettingField, LABEL_CLASS, ReadOnlyCopyField } from '../settings/McpAccessSettingsSection';
+import { CopyField } from '../settings/CopyField';
 import { swimlanes } from '../../constants/swimlanes';
 import { getAttentionState } from '../../utils/attention';
 import { getStatusVisual } from '../../utils/statusVisual';
@@ -331,11 +331,9 @@ export function ConnectMcpScene({ playKey, freezeAt }: SceneProps) {
       </svg>
       <StoryPulse t={t} d={toDesktop} a={1100} b={1650} />
       <div className="omvra-scene-surface omvra-scene-mcp absolute space-y-5" style={{ left: 0, top: 0, width: panelRight, padding: '16px 18px' }}>
-        <div className="flex items-center justify-between gap-4"><div className={LABEL_CLASS}>Allow connected agents</div><Switch checked onCheckedChange={noop} /></div>
-        <ReadOnlyCopyField id="ob-mcp-local" label="Connect Claude Code" description="Run this once in Terminal, then start a new session."
-          value="claude mcp add --scope user --transport http omvra http://127.0.0.1:3456/mcp" copied={t >= 900 && t < 2800} onCopy={noop} />
-        <CopySettingField id="ob-mcp-url" label="Public URL" description="Use this URL when configuring external agents/tunnels."
-          value="http://127.0.0.1:3456/mcp" copied={false} onChange={noop} onCopy={noop} />
+        <div className="flex items-center justify-between gap-4"><div className="omvra-label">Allow connected agents</div><Switch checked onCheckedChange={noop} /></div>
+        <SceneCopyField id="ob-mcp-local" label="Connect Claude Code" description="Run this once in Terminal, then start a new session." value="claude mcp add --scope user --transport http omvra http://127.0.0.1:3456/mcp" />
+        <SceneCopyField id="ob-mcp-url" label="Public URL" description="Use this URL when configuring external agents/tunnels." value="http://127.0.0.1:3456/mcp" />
       </div>
       {CLIENTS.map((client, i) => {
         const active = client.id === 'desktop';
@@ -502,6 +500,16 @@ export function ReviewScene({ playKey, freezeAt }: SceneProps) {
           <p className="text-[13px] leading-5 text-[#52525b]">Brief drafted with 3 open decisions and 6 tasks, each with acceptance checks.</p>
         </div>
       </div>
+    </div>
+  );
+}
+
+function SceneCopyField({ id, label, description, value }: { id: string; label: string; description: string; value: string }) {
+  return (
+    <div className="space-y-3">
+      <label htmlFor={id} className="omvra-label">{label}</label>
+      <p className="text-xs leading-5 text-[var(--omvra-color-text-muted)]">{description}</p>
+      <CopyField id={id} label={label} value={value} />
     </div>
   );
 }

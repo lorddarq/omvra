@@ -30,7 +30,7 @@ Agent-runtime and MCP transports are independent. ACP, Codex app-server, or Clau
 
 - Preserve legacy/direct task execution when no runtime or session record exists.
 - Preserve `__mcpRevision`, collaboration attempt identity, Goal revisions, public MCP contracts, and current storage keys.
-- Store no provider credentials, raw prompts, raw responses, raw tool payloads, hidden reasoning, or full transcripts.
+- Store no provider credentials, raw prompts, raw responses, raw tool payloads, hidden reasoning, or full transcripts. One exception: when a turn ends, for any reason, the last message people saw is kept with that turn in the local agent history, with secrets removed and at most 4 KB. It follows the retention set for work summaries, and is never copied to task records, audit, notifications, exports or backup. The live terminal's lines (commands, edits, steps) exist in memory only.
 - Do not place MCP credentials in prompts, task records, launch arguments, general audit, or provider-owned session metadata.
 - Do not infer unsupported ACP capabilities or missing token/cost values.
 
@@ -331,7 +331,13 @@ Binding and turn invariants:
 | Runner | in-flight | `cancelling` | explicit cancellation |
 | Runner | in-flight | `completed`/`failed`/`interrupted` | one matching terminal outcome, cancellation settlement, timeout, or provider loss |
 
-Current policy is one in-flight turn across the workspace, one in-flight turn per runtime session, and one in-flight turn per task/Goal execution scope. Idle `ready` sessions do not consume that capacity. Before duplicate-start validation, the runner reconciles persisted bindings against its live client/process registry. Rejection identifies the exact blocking binding, task/Goal scope, and turn ID before another prompt or process is spawned.
+Current policy is one in-flight turn across the workspace, one in-flight turn per runtime session, and one in-flight turn per task/Goal execution scope. Idle `ready` sessions do not consume that capacity. Before duplicate-start validation, the runner reconciles persisted bindings against its live client/process registry. Rejection identifies the exact blocking binding, task/Goal scope, and turn ID before another prompt or process is spawned. Start, Goal launch, resume, continue and prompt share one launch gate: only one may check for a running turn and claim the next at a time. A refused resume changes nothing, so it can be tried again later.
+
+Turn outcomes belong to one turn:
+
+- A provider report, stop request or stop timer that names an earlier turn is ignored.
+- When the provider ends a turn, the turn ends even if a request is still unanswered; that request is discarded.
+- A prompt counts as accepted when the provider replies or after one second, whichever is first. A refusal at any time makes the turn `failed`.
 
 Durable task context appended during a turn is queued for the next task turn by default because every new prompt rebuilds the bounded authoritative context pack. Explicit live guidance uses `steer` only when the negotiated provider capability supports it; otherwise the UI leaves the guidance unsent and requires a follow-up turn. Omvra does not inject changing task records into an active provider turn implicitly.
 

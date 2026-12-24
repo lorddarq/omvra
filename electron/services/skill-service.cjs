@@ -10,6 +10,8 @@ const CONFIGURED_SOURCE = 'omvra-configured';
 // Where a project folder keeps the skills written for its own code.
 const CODEBASE_SKILL_FOLDERS = ['.agents/skills', '.claude/skills', '.codex/skills'];
 const IGNORED_FOLDERS = new Set(['.git', 'node_modules']);
+// Skills that are still being copied wait in a folder with this name, and are not skills yet.
+const STAGING_PREFIX = '.omvra-adding-';
 
 function getBundledSkillsRoot({ isPackaged = false, appPath = process.cwd(), resourcesPath = process.resourcesPath } = {}) {
   if (typeof arguments[0]?.skillsRoot === 'string' && arguments[0].skillsRoot.trim()) return path.resolve(arguments[0].skillsRoot);
@@ -99,7 +101,7 @@ function discoverUserSkills(options = {}, source = 'omvra-user') {
     for (const entry of entries) {
       const entryPath = path.join(directory, entry.name);
       if (skillFolder && !isSkillFile(entry)) continue;
-      if (entry.isDirectory()) { if (!IGNORED_FOLDERS.has(entry.name)) walk(entryPath, depth + 1); continue; }
+      if (entry.isDirectory()) { if (!IGNORED_FOLDERS.has(entry.name) && !entry.name.startsWith(STAGING_PREFIX)) walk(entryPath, depth + 1); continue; }
       if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.md') || entry.name.toLowerCase() === 'readme.md') continue;
       const skillId = normalizeSkillId(entry.name.toLowerCase() === 'skill.md' ? path.basename(directory) : entry.name);
       if (skillId) skills.push(normalizeSkill({ skillId, path: path.relative(root, entryPath), stages: [], personas: [], trustStatus: options.trustStatus }, { root, source }));
@@ -205,6 +207,29 @@ function listAvailableSkills(options = {}) {
 
 function readSkillFile(skill, root) {
   return fs.readFileSync(resolveSkillPath(skill, root), 'utf8');
+}
+
+// The first sentence of the description at the top of a skill file.
+function describeSkillText(text) {
+  const header = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? '';
+  const match = /^description:[ \t]*(.*(?:\r?\n[ \t]+.*)*)/m.exec(header);
+  const value = (match?.[1] ?? '').replace(/^[>|][+-]?\s*/, '').replace(/\s+/g, ' ').trim().replace(/^(["'])(.*)\1$/, '$2');
+  return (/^.*?[.!?](?=\s|$)/.exec(value)?.[0] ?? value).replace(/\.$/, '').slice(0, 200);
+}
+
+/** Every skill Omvra can see, for people to choose from, with the same checks a workflow gets. */
+function listSkillCatalog(options = {}) {
+  return listAvailableSkills(options).map(skill => {
+    const { ok, blockingResults } = resolveRequiredSkills([{ skillId: skill.skillId }], options);
+    let summary = skill.summary;
+    try {
+      summary ||= describeSkillText(readSkillFile(skill, skill.root));
+    } catch {
+      // The problem below already says that the file cannot be read.
+    }
+    return { skillId: skill.skillId, summary, source: skill.source, root: skill.root, problem: ok ? null : blockingResults[0]?.code || 'MISSING_SKILL' };
+    // Nobody can repair one of Omvra's own skills from the app, so a broken one is not offered.
+  }).filter(skill => !skill.problem || skill.source !== 'omvra-bundled').sort((first, second) => first.skillId.localeCompare(second.skillId));
 }
 
 function getAvailableSkill(skillId, options = {}) {
@@ -451,4 +476,4 @@ function collectSkillRequirements(goal) {
   return sources.flatMap(value => Array.isArray(value) ? value : value ? [value] : []).filter(item => item && typeof item === 'object' && item.skillId);
 }
 
-module.exports = { getBundledSkillsRoot, getUserSkillsRoot, listBundledSkills, discoverUserSkills, listAvailableSkills, getAvailableSkill, resolveRequiredSkills, resolveInstructionSkills, inspectSkillRoots, extractInstructionSkillIds, collectSkillRequirements, normalizeSkill };
+module.exports = { MAX_INSTRUCTION_SKILL_BYTES, MANIFEST_NAME, STAGING_PREFIX, IGNORED_FOLDERS, normalizeSkillId, configuredSkillRoots, listSkillCatalog, getBundledSkillsRoot, getUserSkillsRoot, listBundledSkills, discoverUserSkills, listAvailableSkills, getAvailableSkill, resolveRequiredSkills, resolveInstructionSkills, inspectSkillRoots, extractInstructionSkillIds, collectSkillRequirements, normalizeSkill };

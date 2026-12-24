@@ -142,7 +142,7 @@ export function McpSetupWizard({ connections, startWith = 'claude', onApply, onC
     checks.push(portProblem
       ? { id: 'port', status: 'failed', title: `Another app is using port ${preferences.mcpPort}`, detail: problem.freePort
         ? `Omvra can use port ${problem.freePort} instead. Apps you connected before will need the new address.`
-        : 'Omvra found no free port nearby. Close the other app, or choose a port in Settings.' }
+        : 'Omvra found no free port nearby. Close the other app, or choose a port in Settings → MCP.' }
       : { id: 'service', status: 'failed', title: 'The connection service did not start', detail: problem.error || 'Try again.' });
   } else if (connected) {
     checks.push(
@@ -231,7 +231,7 @@ export function McpSetupWizard({ connections, startWith = 'claude', onApply, onC
         </>}
 
         {screen === 'access' && <>
-          <p className="text-[13px] leading-5 text-[var(--omvra-color-text-body)]">This applies to every app you connect. You can change it later in Settings.{preferences.mcpAgentAccessEnabled ? '' : ' Continuing also turns on connected agents.'}</p>
+          <p className="text-[13px] leading-5 text-[var(--omvra-color-text-body)]">This applies to every app you connect. You can change it later in Settings → MCP.{preferences.mcpAgentAccessEnabled ? '' : ' Continuing also turns on connected agents.'}</p>
           <AccessChoices value={access} onChange={setAccess} mark={{ read_only: 'Suggested' }} />
           <div className="space-y-2 px-3.5">
             <div className="flex items-center justify-between gap-4">

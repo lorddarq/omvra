@@ -57,7 +57,7 @@ export function WorkspaceFolderSettings() {
   return (
     <section aria-labelledby="data-folder-title" data-focus-home tabIndex={-1} className="omvra-data-folder">
       <div className="space-y-2 text-[13px] leading-5 text-[var(--omvra-color-text-body)]">
-        <h4 id="data-folder-title" className="flex items-center gap-2 font-medium">
+        <h4 id="data-folder-title" className="flex items-center gap-2 text-[13px] leading-5 font-medium">
           Data folder
           <span className="rounded-full border border-ink/10 px-1.5 text-[11px] leading-4 text-[var(--omvra-color-text-secondary)]">Beta</span>
         </h4>

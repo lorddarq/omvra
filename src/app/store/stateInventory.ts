@@ -36,7 +36,7 @@ export const APP_STATE_INVENTORY: AppStateInventoryEntry[] = [
   { stateKey: 'detailsMilestoneId', bucket: 'ui', persistence: 'runtime-only', owner: 'uiLayoutStore' },
   { stateKey: 'detailsMilestone', bucket: 'ui', persistence: 'derived', owner: 'derived' },
   { stateKey: 'isMilestoneDialogOpen', bucket: 'ui', persistence: 'runtime-only', owner: 'uiLayoutStore' },
-  { stateKey: 'preferencesInitialAnchor', bucket: 'ui', persistence: 'runtime-only', owner: 'uiLayoutStore' },
+  { stateKey: 'settingsPage', bucket: 'ui', persistence: 'runtime-only', owner: 'uiLayoutStore' },
   { stateKey: 'resetLocalDataConfirmOpen', bucket: 'ui', persistence: 'runtime-only', owner: 'uiLayoutStore' },
   { stateKey: 'viewRefreshKey', bucket: 'ui', persistence: 'runtime-only', owner: 'uiLayoutStore' },
   { stateKey: 'timelineScrollStateRef', bucket: 'layout', persistence: 'runtime-only', owner: 'uiLayoutStore' },

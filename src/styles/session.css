@@ -1,0 +1,72 @@
+/* The agent session: status bar and terminal. */
+@layer components {
+  .omvra-session-bar { display: flex; flex-shrink: 0; flex-direction: column; gap: 0.75rem; padding: 0.75rem 0.75rem 0.75rem 0.875rem; border-radius: 0.75rem; background: var(--omvra-color-surface-hover); --session-color: var(--omvra-color-indicator-neutral); }
+  .omvra-session-bar[data-state='working'], .omvra-session-bar[data-state='connecting'], .omvra-session-bar[data-state='batch-finished'] { --session-color: var(--omvra-color-indicator-active); }
+  .omvra-session-bar[data-state='needs-you'], .omvra-session-bar[data-state='interrupted'], .omvra-session-bar[data-state='review'], .omvra-session-bar[data-state='blocked'] { --session-color: var(--omvra-color-indicator-attention); }
+  .omvra-session-bar[data-state='failed'] { --session-color: var(--omvra-color-indicator-danger); }
+  .omvra-session-bar[data-state='complete'] { --session-color: var(--omvra-color-indicator-positive); }
+  .omvra-session-icon { width: 1.125rem; height: 1.125rem; flex-shrink: 0; color: var(--session-color); }
+  .omvra-session-spinner { width: 0.875rem; height: 0.875rem; flex-shrink: 0; margin: 0.125rem; border: 1.5px solid var(--omvra-color-surface-control); border-top-color: var(--session-color); border-radius: 50%; animation: spin 1s linear infinite; }
+  .omvra-session-title { overflow: hidden; color: var(--omvra-color-text-body); font: var(--omvra-font-weight-medium) var(--omvra-text-body-small) var(--omvra-font-family); text-overflow: ellipsis; white-space: nowrap; }
+  .omvra-session-detail { display: flex; color: var(--omvra-color-text-secondary); font: var(--omvra-font-weight-medium) var(--omvra-text-description) var(--omvra-font-family); white-space: pre; }
+  .omvra-session-step { height: 4px; min-width: 2px; flex: 1; border-radius: 2px; background: var(--omvra-color-surface-control); }
+  .omvra-session-step[data-step='done'] { background: var(--omvra-color-indicator-positive); }
+  .omvra-session-step[data-step='current'] { background: var(--session-color); }
+  .omvra-session-bar[data-state='batch-finished'] .omvra-session-step[data-step='current'], .omvra-session-bar[data-state='ready'] .omvra-session-step[data-step='current'] { background: var(--omvra-color-surface-control); }
+
+  .omvra-session-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.5rem 1.25rem; font: var(--omvra-font-weight-regular) var(--omvra-text-body-small) var(--omvra-font-family); overflow-wrap: anywhere; }
+  .omvra-session-facts > dt { color: var(--omvra-color-text-secondary); }
+  .omvra-session-facts > dd { margin: 0; color: var(--omvra-color-text-body); }
+  .omvra-session-run { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.75rem 0.875rem; border-radius: 0.75rem; background: var(--omvra-color-surface-hover); }
+
+  /* Dark in both themes, like a terminal. */
+  .omvra-terminal { display: flex; min-height: 0; flex: 1; flex-direction: column; overflow: hidden; border-radius: 0.875rem; background: #1c1c20; color: var(--omvra-color-terminal-text); font: var(--omvra-font-weight-regular) var(--omvra-text-terminal) var(--omvra-font-family-mono); color-scheme: dark; }
+  .dark .omvra-terminal { outline: 1px solid var(--omvra-color-terminal-border); outline-offset: -1px; }
+  .omvra-terminal-header { display: flex; flex-shrink: 0; align-items: center; gap: 0.5rem; padding: 0.625rem 0.875rem 0.625rem 0.75rem; background: rgba(255, 255, 255, 0.04); color: var(--omvra-color-terminal-text-muted); }
+  .omvra-terminal-provider { display: grid; width: 1.25rem; height: 1.25rem; flex-shrink: 0; place-items: center; border-radius: 0.375rem; background: #fff; color: #1c1c20; }
+  .omvra-terminal-output { display: flex; height: 100%; flex-direction: column; gap: 0.75rem; overflow-y: auto; padding: 0.875rem; outline: none; overflow-wrap: anywhere; overscroll-behavior: contain; user-select: text; }
+  .omvra-terminal-output > * { flex-shrink: 0; }
+  .omvra-terminal-output:focus-visible { box-shadow: inset 0 0 0 2px var(--omvra-color-focus); }
+  .omvra-terminal-line { display: flex; align-items: flex-start; gap: 0.5rem; white-space: pre-wrap; }
+  .omvra-terminal-mark { width: 0.625rem; flex-shrink: 0; color: var(--omvra-color-terminal-accent); }
+  .omvra-terminal-mark[data-tone='muted'], .omvra-terminal-muted { color: var(--omvra-color-terminal-text-muted); }
+  .omvra-terminal-mark[data-tone='info'], .omvra-terminal-info { color: var(--omvra-color-terminal-info); }
+  .omvra-terminal-mark[data-tone='warning'], .omvra-terminal-warning { color: var(--omvra-color-terminal-warning); }
+  .omvra-terminal-mark[data-tone='danger'], .omvra-terminal-danger { color: var(--omvra-color-terminal-danger); }
+  .omvra-terminal-positive { color: var(--omvra-color-terminal-positive); }
+  .omvra-terminal-accent { color: var(--omvra-color-terminal-accent); }
+  .omvra-terminal-divider { display: flex; align-items: center; gap: 0.625rem; color: var(--omvra-color-terminal-text-muted); font: var(--omvra-font-weight-regular) var(--omvra-text-terminal-small) var(--omvra-font-family-mono); }
+  .omvra-terminal-divider::before, .omvra-terminal-divider::after { height: 1px; flex: 1; background: rgba(255, 255, 255, 0.14); content: ''; }
+  .omvra-terminal-prompt-row { padding: 0.375rem 0.5rem; border-radius: 0.375rem; background: rgba(255, 255, 255, 0.07); }
+  .omvra-terminal-diff { margin: 0.375rem 0; overflow: hidden; border-radius: 0.375rem; }
+  .omvra-terminal-diff > div { display: flex; gap: 0.625rem; padding: 1px 0.5rem; }
+  .omvra-terminal-diff > [data-sign='+'] { background: rgba(127, 207, 138, 0.13); }
+  .omvra-terminal-diff > [data-sign='-'] { background: rgba(245, 154, 146, 0.13); }
+  .omvra-terminal-number { min-width: 3ch; color: var(--omvra-color-terminal-text-muted); text-align: right; }
+  .omvra-terminal-steps { display: flex; flex-direction: column; color: var(--omvra-color-terminal-text-muted); }
+  .omvra-terminal-steps [data-step='done'] > span:first-child { color: var(--omvra-color-terminal-positive); }
+  .omvra-terminal-steps [data-step='current'] { color: var(--omvra-color-terminal-text); font-weight: var(--omvra-font-weight-medium); }
+  .omvra-terminal-steps [data-step='current'] > span:first-child { color: var(--omvra-color-terminal-accent); }
+
+  .omvra-terminal-request { padding: 0.625rem 0.75rem; border: 1px solid color-mix(in srgb, var(--omvra-color-terminal-accent) 60%, transparent); border-radius: 0.5rem; background: rgba(255, 255, 255, 0.04); }
+  .omvra-terminal-request > p + p { margin-top: 0.25rem; }
+  .omvra-terminal-choice { font: inherit; padding: 0.25rem 0.5rem 0.25rem 1.375rem; border-radius: 0.375rem; outline: none; text-align: left; position: relative; }
+  .omvra-terminal-choice:hover, .omvra-terminal-choice:focus-visible { background: rgba(255, 255, 255, 0.1); color: #fff; }
+  .omvra-terminal-choice:hover::before, .omvra-terminal-choice:focus-visible::before { position: absolute; left: 0.5rem; color: var(--omvra-color-terminal-accent); content: '›'; }
+  .omvra-terminal-choice:focus-visible { box-shadow: 0 0 0 2px var(--omvra-color-focus); }
+  .omvra-terminal-choice:disabled { opacity: 0.5; }
+  .omvra-terminal-field { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; margin-top: 0.5rem; }
+  .omvra-terminal-field > input:not([type='checkbox']), .omvra-terminal-field > select { width: 100%; padding: 0.25rem 0.5rem; border: 1px solid var(--omvra-color-terminal-border); border-radius: 0.375rem; background: #1c1c20; color: inherit; font: inherit; }
+  .omvra-terminal-field > :focus-visible { outline: 2px solid var(--omvra-color-focus); }
+
+  .omvra-terminal-composer { font: inherit; display: flex; flex-shrink: 0; align-items: flex-start; gap: 0.5rem; padding: 0.75rem 0.875rem; border-top: 1px solid var(--omvra-color-terminal-border); color: #fff; cursor: text; }
+  .omvra-terminal-composer > textarea { min-width: 0; max-height: 6.75rem; flex: 1; resize: none; outline: none; background: transparent; color: var(--omvra-color-terminal-text); font: inherit; caret-color: var(--omvra-color-terminal-text); field-sizing: content; }
+  .omvra-terminal-composer > textarea::placeholder { color: var(--omvra-color-terminal-text-muted); opacity: 1; }
+  /* The block cursor of an empty line; the normal caret takes over with the first character. */
+  .omvra-terminal-composer[data-empty]:not([data-disabled]) > textarea { padding-left: 0.875rem; background: linear-gradient(var(--omvra-color-terminal-text), var(--omvra-color-terminal-text)) 0 0.1rem / 7px 15px no-repeat; caret-color: transparent; }
+  .omvra-terminal-composer[data-disabled] { color: var(--omvra-color-terminal-text-muted); cursor: not-allowed; }
+  .omvra-terminal-composer:has(textarea:focus-visible) { box-shadow: inset 0 0 0 2px var(--omvra-color-focus); border-radius: 0 0 0.875rem 0.875rem; }
+  .omvra-terminal-hint { flex-shrink: 0; color: var(--omvra-color-terminal-text-muted); font: var(--omvra-font-weight-regular) var(--omvra-text-terminal-small) var(--omvra-font-family-mono); line-height: 1.125rem; }
+
+  @media (prefers-reduced-motion: reduce) { .omvra-session-spinner { animation-duration: 3s; } }
+}

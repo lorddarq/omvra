@@ -1,3 +1,4 @@
+const { closingMessage } = require('../domain/agent-closing-message.cjs');
 const { createAgentRuntimeSessionService } = require('../domain/agent-runtime-session-service.cjs');
 
 const DAY = 86_400_000;
@@ -99,9 +100,9 @@ function normalizeCommand(method, input = {}) {
     return { ...normalized.event, idempotencyKey: clean.idempotencyKey, seq: clean.seq };
   }
   if (method === 'completeTurn') {
-    object(input, ['bindingId', 'expectedRevision', 'turnId', 'outcome', 'idempotencyKey']);
+    object(input, ['bindingId', 'expectedRevision', 'turnId', 'outcome', 'idempotencyKey', 'closingMessage']);
     if (!['completed', 'failed', 'interrupted'].includes(input.outcome)) fail('INVALID_ACP_TURN_TRANSITION');
-    return { bindingId: identifier(input.bindingId), expectedRevision: integer(input.expectedRevision), turnId: identifier(input.turnId), outcome: input.outcome, idempotencyKey: identifier(input.idempotencyKey) };
+    return { bindingId: identifier(input.bindingId), expectedRevision: integer(input.expectedRevision), turnId: identifier(input.turnId), outcome: input.outcome, idempotencyKey: identifier(input.idempotencyKey), closingMessage: closingMessage(input.closingMessage) };
   }
   if (method === 'governance') { object(input,['bindingId']);return {bindingId:identifier(input.bindingId)}; }
   if (method === 'snapshot') {

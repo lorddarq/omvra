@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 const STORE_DID_CHANGE_CHANNEL = 'store/did-change';
 const UPDATE_STATE_CHANNEL = 'updates/state-changed';
 const GOAL_RUNTIME_CHANGED_CHANNEL = 'goals/runtime-changed';
@@ -133,6 +133,12 @@ contextBridge.exposeInMainWorld('electron', {
 
   skills: {
     pickDirectory: () => ipcRenderer.invoke('skills/pick-directory'),
+    catalog: () => ipcRenderer.invoke('skills/catalog'),
+    pickFiles: (kind) => ipcRenderer.invoke('skills/pick-files', kind),
+    pathOf: (file) => webUtils.getPathForFile(file),
+    inspectFiles: (paths) => ipcRenderer.invoke('skills/inspect-files', paths),
+    importFiles: (items) => ipcRenderer.invoke('skills/import-files', items),
+    picksFoldersWithFiles: process.platform === 'darwin',
     describe: (instructions) => ipcRenderer.invoke('skills/describe', instructions),
     inspectRoots: (skillRoots) => ipcRenderer.invoke('skills/inspect-roots', skillRoots),
     resolveForGoal: (payload) => ipcRenderer.invoke('skills/resolve-for-goal', payload),

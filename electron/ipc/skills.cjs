@@ -1,4 +1,5 @@
-const { extractInstructionSkillIds, inspectSkillRoots, listAvailableSkills } = require('../services/skill-service.cjs');
+const { extractInstructionSkillIds, inspectSkillRoots, listAvailableSkills, listSkillCatalog } = require('../services/skill-service.cjs');
+const { importSkillFiles, inspectSkillFiles, MAX_DROPPED, readSaveFolder } = require('../services/skill-import-service.cjs');
 
 const MAX_REQUIREMENTS = 100;
 const REQUIREMENT_FIELDS = ['skillId', 'version', 'source', 'stage', 'persona'];
@@ -9,7 +10,26 @@ function readRequirements(value) {
     .filter(item => item.skillId);
 }
 
-function registerSkillIpcHandlers({ ipcMain, getOptions, resolveGoalSkills }) {
+const readPaths = value => (Array.isArray(value) ? value : []).filter(item => typeof item === 'string').slice(0, MAX_DROPPED + 1);
+
+function registerSkillIpcHandlers({ ipcMain, getOptions, resolveGoalSkills, dialog, discard }) {
+  // Read again on every call, so a skill someone put in the folder by hand shows up.
+  ipcMain.handle('skills/catalog', () => {
+    const options = getOptions();
+    const { root, label, isNew, problem } = readSaveFolder(options);
+    return { skills: listSkillCatalog(options), folder: { root, label, isNew, problem } };
+  });
+  ipcMain.handle('skills/pick-files', async (_, kind) => {
+    // Only macOS can offer files and folders in one window.
+    const properties = process.platform === 'darwin' ? ['openFile', 'openDirectory'] : [kind === 'folders' ? 'openDirectory' : 'openFile'];
+    const result = await dialog.showOpenDialog({ properties: [...properties, 'multiSelections'] });
+    return result.canceled ? [] : result.filePaths;
+  });
+  ipcMain.handle('skills/inspect-files', (_, paths) => inspectSkillFiles(readPaths(paths), getOptions()));
+  ipcMain.handle('skills/import-files', (_, items) => importSkillFiles(
+    (Array.isArray(items) ? items : []).slice(0, MAX_DROPPED).map(item => ({ path: String(item?.path ?? ''), replace: item?.replace === true })),
+    { ...getOptions(), discard },
+  ));
   // Tells the agent editor which skills Omvra knows, and which ones an agent's instructions name.
   ipcMain.handle('skills/describe', (_, instructions) => {
     let known = [];

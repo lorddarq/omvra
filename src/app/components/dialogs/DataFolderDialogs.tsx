@@ -36,7 +36,7 @@ function LinkFolderDialog({ picked }: { picked: WorkspaceFolderCheck }) {
       let result = await bridge.link({ path: picked.path, replaceWorkspaceId: picked.workspaceId });
       if (result.code === 'ALREADY_LINKED') {
         const unlinked = await bridge.unlink();
-        if (!unlinked.ok) { setError(`${unlinked.message ?? ''} Unlink the current folder in Settings first.`.trim()); return; }
+        if (!unlinked.ok) { setError(`${unlinked.message ?? ''} Unlink the current folder in Settings → Data & backup first.`.trim()); return; }
         result = await bridge.link({ path: picked.path, replaceWorkspaceId: picked.workspaceId });
       }
       showDataFolderStatus(result.status);

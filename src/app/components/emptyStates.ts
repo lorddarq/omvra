@@ -54,7 +54,7 @@ export const EMPTY_STATES = {
   milestonesFiltered: {
     picture: 'milestones',
     title: 'No milestones found',
-    description: 'Adjust the roadmap filters or enable completed work in Settings to bring milestones back into view.',
+    description: 'Adjust the roadmap filters or turn on completed work in Settings → Tasks to bring milestones back into view.',
     actionLabel: 'Reset Filters',
     resets: true,
   },

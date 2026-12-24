@@ -364,6 +364,13 @@ declare global {
       };
       skills: {
         pickDirectory: () => Promise<string | null>;
+        catalog: () => Promise<import('./app/utils/skillPicker').SkillCatalog>;
+        pickFiles: (kind: 'files' | 'folders') => Promise<string[]>;
+        pathOf: (file: File) => string;
+        inspectFiles: (paths: string[]) => Promise<import('./app/utils/skillPicker').DroppedSkill[]>;
+        importFiles: (items: Array<{ path: string; replace: boolean }>) => Promise<{ ok: true; root: string; saved: string[] } | { ok: false; message: string }>;
+        /** Whether one window can pick both files and folders. */
+        picksFoldersWithFiles: boolean;
         describe: (instructions: string) => Promise<{ known: string[]; named: string[] }>;
         inspectRoots: (skillRoots: import('./app/utils/skillRoots').SkillRoot[]) => Promise<import('./app/utils/skillRoots').SkillRootReport[]>;
         resolveForGoal: (payload: { goalId: string; requirements: import('./app/utils/skillRoots').GoalSkillRequirement[] }) => Promise<import('./app/utils/skillRoots').SkillResolution[]>;

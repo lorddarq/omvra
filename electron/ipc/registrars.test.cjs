@@ -347,3 +347,20 @@ test('skill registrar answers each requirement in order and passes on only known
   assert.deepEqual(handlers.get('skills/resolve-for-goal')(null, undefined), []);
   assert.deepEqual(handlers.get('skills/inspect-roots')(null, 'nonsense'), []);
 });
+
+test('skill registrar lists skills for picking and passes only plain values to the importer', async () => {
+  const { handlers, ipcMain } = createIpcHarness();
+  const path = require('node:path');
+  registerSkillIpcHandlers({
+    ipcMain,
+    getOptions: () => ({ skillsRoot: path.join(__dirname, '../../src/skills'), documentsPath: path.join(__dirname, 'nowhere'), homePath: __dirname }),
+    dialog: { showOpenDialog: async () => ({ canceled: true, filePaths: ['/ignored'] }) },
+  });
+  const { skills, folder } = handlers.get('skills/catalog')();
+  assert.ok(skills.length > 0);
+  assert.ok(skills.every(skill => skill.summary && skill.problem === null));
+  assert.deepEqual([folder.label, folder.isNew], ['nowhere/skills', true]);
+  assert.deepEqual(await handlers.get('skills/pick-files')(null, 'files'), []);
+  assert.deepEqual(handlers.get('skills/inspect-files')(null, [null, 5, 'relative.md']), []);
+  assert.deepEqual((await handlers.get('skills/import-files')(null, 'nonsense')).saved, []);
+});

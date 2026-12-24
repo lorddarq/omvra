@@ -2,8 +2,8 @@ import { useId, useMemo, useRef, useState, type DragEvent } from 'react';
 import { FileText } from 'lucide-react';
 import type { PersonUpdates } from '../../hooks/usePeopleActions';
 import type { Person } from '../../types';
-import { createImportEntries, reviewImport, type ImportEntry, type ReviewedEntry } from '../../utils/agentImport';
-import { AGENT_TEMPLATE, MAX_PROFILE_FILES, readProfileFile, type AgentProfileDraft } from '../../utils/agentMarkdown';
+import { createImportEntries, readAgentFiles, reviewImport, type ImportEntry, type ReviewedEntry } from '../../utils/agentImport';
+import { AGENT_TEMPLATE, MAX_PROFILE_FILES, type AgentProfileDraft } from '../../utils/agentMarkdown';
 import { saveMarkdownFile } from '../../utils/saveMarkdownFile';
 import { countOf } from '../../domain/allocationReport';
 import { Button } from '../ui/button';
@@ -42,7 +42,7 @@ export function ImportAgentsDialog({ people, target, workingIds, onImport, onClo
       setMessage(target ? 'Choose one file.' : `Choose up to ${MAX_PROFILE_FILES} files at a time.`);
       return;
     }
-    const next = createImportEntries(await Promise.all(files.map(readProfileFile)), target?.id);
+    const next = createImportEntries(await readAgentFiles(files), target?.id);
     setMessage('');
     setEntries(next);
     setSelectedId('0');
@@ -91,7 +91,7 @@ export function ImportAgentsDialog({ people, target, workingIds, onImport, onClo
         <DialogSurface className="w-[35rem]">
           <DialogSurfaceHeader
             title={target ? `Replace ${target.name} from Markdown` : 'Import agents'}
-            description={target ? 'Add a Markdown file. You review every change before anything is saved.' : 'Add one or more Markdown files. You review every profile before anything is saved.'}
+            description={target ? 'Add a Markdown file. You review every change before anything is saved.' : 'Add Markdown files, or a JSON file from Export profiles. You review every profile before anything is saved.'}
             onClose={onClose}
           />
           <DialogSurfaceBody className="pb-6">
@@ -103,15 +103,15 @@ export function ImportAgentsDialog({ people, target, workingIds, onImport, onClo
               onDrop={drop}
             >
               <FileText className="size-4" strokeWidth={1.5} aria-hidden="true" />
-              <p>Drop {target ? 'an .md file' : '.md files'} here</p>
+              <p>Drop {target ? 'an .md file' : '.md or .json files'} here</p>
               <Button type="button" variant="tertiary" autoFocus onClick={() => inputRef.current?.click()}>Choose {target ? 'a file' : 'files'}</Button>
               <input
                 ref={inputRef}
                 type="file"
-                accept=".md,.markdown,text/markdown"
+                accept={target ? '.md,.markdown,text/markdown' : '.md,.markdown,.json,text/markdown,application/json'}
                 multiple={!target}
                 className="hidden"
-                aria-label="Markdown files"
+                aria-label="Agent profile files"
                 onChange={event => { void read(event.target.files); event.target.value = ''; }}
               />
             </div>

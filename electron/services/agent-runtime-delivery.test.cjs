@@ -288,6 +288,27 @@ test('word-shaped whole messages join like the renderer and boundaries reset the
   assert.equal(f.delivery.accept(output('x')).ordinaryOutput, true);
 });
 
+test('a finished response stays readable during a tool and after the run', async () => {
+  const f = fixture();
+  f.delivery.accept({ kind: 'binding', binding: binding() });
+  const sub = await f.subscribe({ visible: false });
+  const text = () => f.delivery.snapshot({ ownerId: 1, subscriptionId: sub.subscriptionId, requestId: f.nextRequestId() }).snapshot.output.text;
+  const item = (id, type, nativeEventType) => f.delivery.accept({ kind: 'event', binding: binding(), event: { id, bindingId: 'b', turnId: 'turn-1', type, nativeEventType } });
+  item('1', 'session-state', 'item/started');
+  f.delivery.accept(output('I will run the tests.'));
+  item('2', 'session-state', 'item/completed');
+  assert.equal(text(), 'I will run the tests.');
+  item('3', 'tool-state', 'item/started');
+  item('4', 'session-state', 'item/completed');
+  assert.equal(text(), 'I will run the tests.');
+  item('5', 'session-state', 'item/started');
+  f.delivery.accept(output('They pass.'));
+  item('6', 'session-state', 'item/completed');
+  assert.equal(text(), 'They pass.');
+  f.delivery.accept({ kind: 'binding', binding: binding({ revision: 2, turn: { id: 'turn-1', state: 'completed' } }) });
+  assert.equal(text(), 'They pass.');
+});
+
 test('runner emissions stream through bounded delivery with completion after final output and clean close', async () => {
   const { createAgentRuntimeSessionRunner } = require('./agent-runtime-session-runner.cjs');
   const f = fixture();

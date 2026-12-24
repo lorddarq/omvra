@@ -42,7 +42,7 @@ function createAgentWorkSessionService({repository,store,attachBindingToAttempt,
     const task=b.scope.kind==='task'?(tasks ?? readTasks(store)).find(task=>task?.id===b.scope.taskId):null;
     const turnState=b.turn?.state;
     const state=task?.status==='done'?'complete':task?.status==='under-review'?'ready-for-review':b.state==='interrupted'?'interrupted':({queued:'starting',starting:'starting',active:'working','waiting-input':'waiting',cancelling:'stopping',completed:'batch-finished',failed:'failed',interrupted:'interrupted'}[turnState]||({closed:'stopped',failed:'failed',interrupted:'interrupted',ready:'ready',starting:'starting'}[b.state]));
-    return {...b,attentionState:snapshot.session.attention_state,latestSummary:snapshot.turn?.final_summary||snapshot.projection?.latest_summary||null,snapshotVersion:snapshot.session.snapshot_version,historyIncomplete:Boolean(JSON.parse(snapshot.session.governance_json).historyIncomplete),recoveryRequired:Boolean(snapshot.session.recovery_required),...(b.scope.kind==='task'?{taskAvailable:Boolean(task),unscheduled:task? !hasScheduledDateRange(task) : null,taskExecution:{schemaVersion:1,state,updatedAt:b.updatedAt,...(b.turn?{turnId:b.turn.id,turnState}: {})}}:{})};
+    return {...b,attentionState:snapshot.session.attention_state,latestSummary:snapshot.turn?.final_summary||snapshot.projection?.latest_summary||null,latestSummaryIsMessage:Boolean(snapshot.turn?.final_summary&&JSON.parse(snapshot.turn.governance_json||'{}').agentMessage),snapshotVersion:snapshot.session.snapshot_version,historyIncomplete:Boolean(JSON.parse(snapshot.session.governance_json).historyIncomplete),recoveryRequired:Boolean(snapshot.session.recovery_required),...(b.scope.kind==='task'?{taskAvailable:Boolean(task),unscheduled:task? !hasScheduledDateRange(task) : null,taskExecution:{schemaVersion:1,state,updatedAt:b.updatedAt,...(b.turn?{turnId:b.turn.id,turnState}: {})}}:{})};
   };
   const load=async id=>project(await repository.snapshot({bindingId:id,limit:1}));
   async function list(_store,input={}) {
@@ -72,10 +72,11 @@ function createAgentWorkSessionService({repository,store,attachBindingToAttempt,
   }
   async function updateBinding(_store,input) {
     if(['completed','failed','interrupted'].includes(input.turn?.state)) {
-      const result=await repository.completeTurn({bindingId:input.bindingId,expectedRevision:input.expectedRevision,turnId:input.turn.id,outcome:input.turn.state,idempotencyKey:`completion:${input.turn.id}:${input.turn.state}`});
+      const result=await repository.completeTurn({bindingId:input.bindingId,expectedRevision:input.expectedRevision,turnId:input.turn.id,outcome:input.turn.state,idempotencyKey:`completion:${input.turn.id}:${input.turn.state}`,closingMessage:input.closingMessage});
       return {ok:true,binding:project(result.snapshot),notification:result.notification};
     }
-    const result=await repository.updateSession({...input,...(['closed','failed'].includes(input.state)?{recoveryRequired:false}:{})});
+    const {closingMessage:_closingMessage,...changes}=input;
+    const result=await repository.updateSession({...changes,...(['closed','failed'].includes(input.state)?{recoveryRequired:false}:{})});
     return {...result,binding:await load(input.bindingId)};
   }
   async function completeTurn(_store,input) {

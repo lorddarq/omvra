@@ -1,3 +1,4 @@
+import type { SettingsPageId } from '../components/settings/settingsPages.ts';
 import {
   createContext,
   type RefObject,
@@ -48,7 +49,7 @@ interface UiLayoutStoreValue {
   isTaskDetailsOpen: boolean;
   isSwimlaneDialogOpen: boolean;
   isPreferencesOpen: boolean;
-  preferencesInitialAnchor: string;
+  settingsPage: SettingsPageId;
   selectedTask: Task | null;
   detailsTask: Task | null;
   selectedSwimlane: TimelineSwimlane | null;
@@ -89,9 +90,9 @@ interface UiLayoutStoreValue {
   viewRefreshKey: number;
   bumpViewRefreshKey: () => void;
   setResetLocalDataConfirmOpen: Dispatch<SetStateAction<boolean>>;
-  openPreferences: () => void;
+  openPreferences: (page?: SettingsPageId) => void;
+  setSettingsPage: (page: SettingsPageId) => void;
   closePreferences: () => void;
-  openAgentsPanel: () => void;
   closeTaskDetails: () => void;
   /** Starts with this project chosen, or the first one. */
   addMilestone: (projectId?: string) => void;
@@ -138,7 +139,7 @@ export function UiLayoutStoreProvider({
   const [sidebarCollapsed, setSidebarCollapsedState] = useState<boolean | null>(null);
   const [hasHydratedUiState, setHasHydratedUiState] = useState(false);
   const [viewRefreshKey, setViewRefreshKey] = useState(0);
-  const [preferencesInitialAnchor, setPreferencesInitialAnchor] = useState('general');
+  const [settingsPage, setSettingsPage] = useState<SettingsPageId>('general');
   const [selectedMilestone, setSelectedMilestone] = useState<ProjectMilestone | null>(null);
   const [detailsMilestoneId, setDetailsMilestoneId] = useState<string | null>(null);
   const [defaultMilestoneProjectId, setDefaultMilestoneProjectId] = useState<string | undefined>(undefined);
@@ -152,18 +153,13 @@ export function UiLayoutStoreProvider({
     ? milestones.find(milestone => milestone.id === detailsMilestoneId) ?? null
     : null;
 
-  const openPreferences = useCallback(() => {
-    setPreferencesInitialAnchor('general');
+  const openPreferences = useCallback((page: SettingsPageId = 'general') => {
+    setSettingsPage(page);
     dialogs.setIsPreferencesOpen(true);
   }, [dialogs]);
 
   const closePreferences = useCallback(() => {
     dialogs.setIsPreferencesOpen(false);
-  }, [dialogs]);
-
-  const openAgentsPanel = useCallback(() => {
-    setPreferencesInitialAnchor('agents');
-    dialogs.setIsPreferencesOpen(true);
   }, [dialogs]);
 
   const closeTaskDetails = useCallback(() => {
@@ -340,7 +336,7 @@ export function UiLayoutStoreProvider({
     kanbanScrollStateRef.current = DEFAULT_SCROLL_STATE;
     viewState.resetViewState();
     viewState.switchView('timeline');
-    setPreferencesInitialAnchor('general');
+    setSettingsPage('general');
     setSidebarCollapsedState(null);
     setSelectedMilestone(null);
     setDetailsMilestoneId(null);
@@ -401,7 +397,8 @@ export function UiLayoutStoreProvider({
     isTaskDetailsOpen: dialogs.isTaskDetailsOpen,
     isSwimlaneDialogOpen: dialogs.isSwimlaneDialogOpen,
     isPreferencesOpen: dialogs.isPreferencesOpen,
-    preferencesInitialAnchor,
+    settingsPage,
+    setSettingsPage,
     selectedTask: dialogs.selectedTask,
     detailsTask: dialogs.detailsTask,
     selectedSwimlane: dialogs.selectedSwimlane,
@@ -433,7 +430,6 @@ export function UiLayoutStoreProvider({
     setResetLocalDataConfirmOpen,
     openPreferences,
     closePreferences,
-    openAgentsPanel,
     closeTaskDetails,
     addMilestone,
     openMilestoneDetails,
@@ -494,10 +490,10 @@ export function UiLayoutStoreProvider({
     hydratedViewStates,
     isMilestoneDialogOpen,
     defaultMilestoneProjectId,
-    openAgentsPanel,
     openMilestoneDetails,
     openPreferences,
-    preferencesInitialAnchor,
+    settingsPage,
+    setSettingsPage,
     resetLocalDataConfirmOpen,
     restoreImportedUiState,
     restoreKanbanScroll,

@@ -141,7 +141,7 @@ test('text before and after a tool step keeps its order, spaces and line breaks'
   assert.deepEqual(order, ['One', ' ', 'two', '\n\n', 'three ', 'tool-state', 'four']);
 });
 
-// History allows one active session at a time, so this uses in-memory history for two.
+// Only one session may work at a time. This in-memory history hides that, to test the text handling with two.
 test('two sessions streaming at once never mix text', async () => {
   const bindings = new Map(['a', 'b'].map(id => [id, { id, revision: 1, runtimeProfileId: 'runtime-1', state: 'interrupted', opaqueSessionRef: id, scope: { kind: 'goal-node' } }]));
   const seen = { a: '', b: '' };
@@ -150,7 +150,7 @@ test('two sessions streaming at once never mix text', async () => {
   const runner = createAgentRuntimeSessionRunner({
     store: {},
     resolveProfile: () => ({ ok: true, profile: { id: 'runtime-1' } }),
-    listSessions: (_store, { bindingId }) => ({ bindings: bindingId ? [bindings.get(bindingId)] : [...bindings.values()] }),
+    listSessions: (_store, { bindingId, activeOnly }) => ({ bindings: activeOnly ? [] : bindingId ? [bindings.get(bindingId)] : [...bindings.values()] }),
     updateBinding: (_store, input) => {
       const binding = { ...bindings.get(input.bindingId), ...input, revision: input.expectedRevision + 1 };
       bindings.set(input.bindingId, binding);

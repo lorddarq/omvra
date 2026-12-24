@@ -11,6 +11,7 @@ import type { GoalRecord, Person, ProjectMilestone, StatusColumn, Task, Timeline
 import { buildAgentMarkdown } from '../../utils/agentMarkdown';
 import { agentReportSetup } from '../../utils/agentPdfExport';
 import { AGENT_PROVIDER_LABELS, readAgentPreferences } from '../../utils/agentPreferences';
+import { exportAgentProfiles } from '../../utils/exportAgentProfiles';
 import { saveMarkdownFile } from '../../utils/saveMarkdownFile';
 import { AgentInstructionFields } from '../AgentInstructionFields';
 import { AgentPreferenceFields } from '../AgentPreferenceFields';
@@ -148,6 +149,7 @@ export function AgentsView({
         <header className="people-toolbar agents-toolbar">
           <h1>Agents</h1>
           {selected && <Button type="button" variant="tertiary" disabled={history === 'loading'} onClick={() => setDialog({ kind: 'report' })}>Export report</Button>}
+          {selected && window.electron?.agentConfigurations && <Button type="button" variant="tertiary" onClick={() => { void exportAgentProfiles(people); }}>Export profiles</Button>}
           <Button type="button" variant="tertiary" onClick={() => setDialog({ kind: 'import' })}>Import</Button>
           <RoundAddButton label="Add an agent" onClick={() => setDialog({ kind: 'add' })} />
         </header>
@@ -401,6 +403,7 @@ function EditAgentForm({ agent, draft, isWorking, onChange, onReplace, onCancel,
       </div>
       <AgentPreferenceFields
         idPrefix="agent"
+        agentName={name}
         value={readAgentPreferences(draft)}
         operationalInstructions={draft.agentOperationalInstructions ?? ''}
         onChange={({ modelPreference, providerPreference, preferredSkills }) => set({ modelPreference, providerPreference, preferredSkills })}

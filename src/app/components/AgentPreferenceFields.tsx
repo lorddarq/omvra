@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import type { AgentProvider } from '../types';
 import { AGENT_PROVIDER_LABELS, sanitizePreferredSkills, skillKey, type AgentPreferences } from '../utils/agentPreferences';
+import { AddSkillsDialog } from './dialogs/AddSkillsDialog';
+import { SkillTag } from './SkillTag';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
@@ -9,6 +10,8 @@ import { NativeSelect } from './ui/native-select';
 
 interface AgentPreferenceFieldsProps {
   idPrefix: string;
+  /** Left out while a new agent has no name yet. */
+  agentName?: string;
   value: AgentPreferences;
   operationalInstructions: string;
   onChange: (value: AgentPreferences) => void;
@@ -20,10 +23,13 @@ const PROVIDER_MODES: Record<AgentProvider, AgentRuntimeProfile['integrationMode
   acp: 'acp-local-stdio',
 };
 
-export function AgentPreferenceFields({ idPrefix, value, operationalInstructions, onChange }: AgentPreferenceFieldsProps) {
+export function AgentPreferenceFields({ idPrefix, agentName, value, operationalInstructions, onChange }: AgentPreferenceFieldsProps) {
   const [runtimeState, setRuntimeState] = useState<AgentRuntimeState | null>(null);
   const [skillInfo, setSkillInfo] = useState<{ known: string[]; named: string[] }>({ known: [], named: [] });
-  const [skillDraft, setSkillDraft] = useState('');
+  const [isChecked, setIsChecked] = useState(false);
+  const [checks, setChecks] = useState(0);
+  const [isAdding, setIsAdding] = useState(false);
+  const addButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -37,11 +43,13 @@ export function AgentPreferenceFields({ idPrefix, value, operationalInstructions
     let cancelled = false;
     const timer = window.setTimeout(() => {
       void window.electron?.skills?.describe?.(operationalInstructions).then(result => {
-        if (!cancelled && result) setSkillInfo(result);
+        if (cancelled || !result) return;
+        setSkillInfo(result);
+        setIsChecked(true);
       }).catch(() => {});
     }, 200);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [operationalInstructions]);
+  }, [operationalInstructions, checks]);
 
   const provider = value.providerPreference;
   const models = [...new Set((runtimeState?.profiles || [])
@@ -51,11 +59,7 @@ export function AgentPreferenceFields({ idPrefix, value, operationalInstructions
   const fromInstructions = value.preferredSkills === undefined;
   const skills = value.preferredSkills ?? skillInfo.named;
   const setSkills = (next: string[]) => onChange({ ...value, preferredSkills: sanitizePreferredSkills(next) });
-  const addSkill = () => {
-    if (!skillDraft.trim()) return;
-    setSkills([...skills, skillDraft]);
-    setSkillDraft('');
-  };
+  const hasByName = isChecked && skills.some(skill => !skillInfo.known.includes(skillKey(skill)));
 
   return (
     <div className="space-y-4">
@@ -90,46 +94,37 @@ export function AgentPreferenceFields({ idPrefix, value, operationalInstructions
         </p>
       </div>
 
-      <div className="space-y-1">
-        <Label htmlFor={`${idPrefix}-skill`}>Preferred skills</Label>
-        {skills.length > 0 && (
-          <ul className="flex flex-wrap gap-1.5 pb-1">
-            {skills.map(skill => (
-              <li key={skill} className="omvra-pill omvra-tone-neutral max-w-full">
-                <span className="truncate">{skill}</span>
-                {!skillInfo.known.includes(skillKey(skill)) && <span className="shrink-0 opacity-80">· not checked</span>}
-                <button
-                  type="button"
-                  aria-label={`Remove ${skill}`}
-                  className="-my-1 -mr-1.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-[var(--omvra-color-focus)]"
-                  onClick={() => setSkills(skills.filter(item => item !== skill))}
-                >
-                  <X aria-hidden="true" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <div className="flex items-center gap-2">
-          <Input
-            id={`${idPrefix}-skill`}
-            value={skillDraft}
-            placeholder="Skill name"
-            aria-describedby={`${idPrefix}-skill-hint`}
-            onChange={event => setSkillDraft(event.target.value)}
-            onKeyDown={event => {
-              if (event.key !== 'Enter') return;
-              event.preventDefault();
-              addSkill();
-            }}
-          />
-          <Button type="button" variant="tertiary" onClick={addSkill} disabled={!skillDraft.trim()}>Add</Button>
-        </div>
-        <p id={`${idPrefix}-skill-hint`} className="omvra-hint">
+      <div className="space-y-1" role="group" aria-labelledby={`${idPrefix}-skills`}>
+        <p id={`${idPrefix}-skills`} className="omvra-label">Preferred skills</p>
+        <ul className="flex flex-wrap items-center gap-1.5 py-1">
+          <li><Button ref={addButton} type="button" variant="link" onClick={() => setIsAdding(true)}>Add skill</Button></li>
+          {skills.map(skill => (
+            <SkillTag
+              key={skill}
+              name={skill}
+              provider={provider}
+              isByName={isChecked && !skillInfo.known.includes(skillKey(skill))}
+              onRemove={() => {
+                setSkills(skills.filter(item => item !== skill));
+                addButton.current?.focus();
+              }}
+            />
+          ))}
+        </ul>
+        <p className="omvra-hint">
           {fromInstructions && skills.length > 0 ? 'Found in the operational instructions. ' : 'Skills named in the instructions are used too. '}
-          “Not checked” means only the provider can tell if it has the skill.
+          {hasByName && `Skills with an icon come from ${provider && provider !== 'acp' ? AGENT_PROVIDER_LABELS[provider] : 'the provider'}, if it has them.`}
         </p>
       </div>
+      {isAdding && (
+        <AddSkillsDialog
+          agentName={agentName}
+          provider={provider}
+          skills={skills}
+          onAdd={names => { setSkills([...skills, ...names]); setIsAdding(false); setChecks(count => count + 1); }}
+          onClose={() => setIsAdding(false)}
+        />
+      )}
     </div>
   );
 }

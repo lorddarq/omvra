@@ -1,3 +1,4 @@
+import { getSessionState } from '../utils/sessionView.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -63,7 +64,6 @@ test('the supervisor owns a live session registry and a reopenable active-sessio
   assert.match(execution, /showClose=\{false\}/);
   assert.match(execution, /Minimize supervision/);
   assert.match(execution, /Preparing your work session/);
-  assert.match(execution, /Ready to start/);
   assert.ok(execution.indexOf('{error && <div') < execution.indexOf('<TaskSessionComposer'), 'Errors remain above the anchored composer');
   assert.match(execution, /TASK_ALREADY_COMPLETE/);
   assert.match(execution, /Reopen it or move it back to In progress before starting new work/);
@@ -81,7 +81,7 @@ test('the supervisor owns a live session registry and a reopenable active-sessio
   assert.match(milestone, /disabled=\{row\.attention\.kind === 'blocked'\}/);
   assert.match(source, /startOnRequest: false/);
   assert.match(source, /'interrupted', 'failed'/);
-  assert.match(source, /HISTORY_SESSION_STATES/);
+  assert.match(source, /historyBinding = newestFirst\(bindings\.filter\(binding => HISTORY_SESSION_STATES/, 'the status bar features the latest ended session');
   assert.match(source, /sessionDock/);
   const statusBar = readComponent('statuses/AppStatusBar.tsx');
   assert.match(statusBar, /useAgentSessionSupervisor/);
@@ -99,15 +99,23 @@ test('the supervisor owns a live session registry and a reopenable active-sessio
   assert.match(statusBar, /Open supervision:/);
   assert.match(statusBar, /ShieldAlert/);
   assert.match(statusBar, /CircleStop/);
-  const activityIndex = execution.indexOf('Agent activity');
+  const activityIndex = execution.indexOf('<SessionTerminal');
   const pendingActionsIndex = execution.indexOf("onRespond={(request, action, optionId) => void respondToRequest(request, action, optionId)}");
   assert.ok(pendingActionsIndex > activityIndex, 'Pending request actions must remain beside the anchored composer area');
+  const terminalRequest = readComponent('session/TerminalRequest.tsx');
+  assert.match(terminalRequest, /'Deny', disabled: false, choose: \(\) => onRespond\(request, 'decline'\)/);
   const permissionCard = readComponent('RuntimePermissionCard.tsx');
   assert.match(permissionCard, />Deny<\/Button>/);
   assert.match(permissionCard, /onRespond\(request, 'decline'\)/);
   assert.match(execution, /requestFieldIsMissing/);
   assert.match(execution, /Restart task/);
-  assert.match(execution, /onBlockedByBinding\(result\.binding/);
+  assert.equal(execution.match(/showBlockingTurn\(result\.binding/g)?.length, 3, 'start, resume and continue all open the blocking turn');
+  assert.match(execution, /if \(!isAgentRuntimeTurnInFlight\(nextBinding\)\) \{\s*setPendingRequests\(\[\]\)/, 'a finished turn leaves no request to answer');
+  assert.match(execution, /canStop = [^;]*turnInFlight/, 'an ended session offers no Stop');
+  const running = { state: 'ready', turn: { state: 'active' } };
+  assert.equal(getSessionState({ binding: running, taskStatus: 'done', loading: false, blocked: false }), 'working', 'a run in progress wins over the task status');
+  assert.equal(getSessionState({ binding: { state: 'closed', turn: { state: 'completed' } }, taskStatus: 'in-progress', loading: false, blocked: false }), 'closed', 'an ended session is not shown as working');
+  assert.equal(getSessionState({ binding: { state: 'ready', turn: { state: 'completed' } }, taskStatus: 'in-progress', loading: false, blocked: false }), 'batch-finished', 'a finished batch never completes the task');
   assert.match(source, /onBlockedByBinding=\{openBinding\}/);
 });
 
@@ -156,7 +164,7 @@ test('hiding supervision never ends the session and cancel stays an explicit com
   const hook = readFileSync(resolve(componentsDirectory, '../hooks/useAgentRuntimeDelivery.ts'), 'utf8');
   assert.match(execution, /onOpenChange=\{nextOpen => \{ setOpen\(nextOpen\); if \(!nextOpen\) setStartRequested\(false\); \}\}/);
   assert.equal(execution.match(/sessions\?\.cancel\?\./g)?.length, 1, 'cancel is only reachable from the explicit Stop control');
-  assert.match(execution, /onStop=\{\(\) => void runSessionOperation\('cancel'\)\}/);
+  assert.match(execution, /onClick=\{\(\) => void runSessionOperation\('cancel'\)\}/);
   assert.doesNotMatch(hook, /sessions\.(cancel|close)/);
   assert.match(hook, /setDeliveryOutputSuppressed\(cursorRef\.current, !visible\)/);
   // Subscription lifetime follows the binding, not visibility, so hidden supervision still receives attention.

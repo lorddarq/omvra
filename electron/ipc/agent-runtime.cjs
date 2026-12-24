@@ -25,6 +25,7 @@ function registerAgentRuntimeIpcHandlers({
   confirmAgentExecutionStart,
   createAgentRuntimeSessionBinding,
   evaluateAgentRuntimeGovernance,
+  readAgentWorkHistory,
   listAgentRuntimeSessions,
   prepareAgentExecution,
   recoverOrphanedTaskExecution = null,
@@ -117,6 +118,7 @@ function registerAgentRuntimeIpcHandlers({
   handle('agent-runtime/sessions/update-binding', (_, payload) => updateAgentRuntimeSessionBinding(payload));
   handle('agent-runtime/sessions/append-event', (_, payload) => appendAgentRuntimeEvent(payload));
   handle('agent-runtime/sessions/evaluate-governance', (_, payload) => evaluateAgentRuntimeGovernance(payload));
+  handle('agent-runtime/sessions/work-history', () => readAgentWorkHistory());
   handle('agent-runtime/sessions/append-outcome', (_, payload) => appendAgentRuntimeOutcome(payload));
   handle('agent-runtime/sessions/prepare-archive', (_, bindingId) => prepareAgentRuntimeSessionArchive(bindingId));
   handle('agent-runtime/sessions/start', async (_, payload = {}) => logged('session-start', { taskId: payload.taskId || null }, () => startAgentRuntimeSession(payload)));

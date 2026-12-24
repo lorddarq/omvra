@@ -1081,6 +1081,18 @@ test('tasks.list returns a successful Not found result for an empty filtered res
   assert.equal(response.result.content[0].text, 'Not found: no tasks matched the supplied filters.');
 });
 
+test('tasks.list points a search at archived tasks and returns them as summaries', () => {
+  const store = makeStoreFromFixture('workspace-basic');
+  store.set(TASKS_KEY, [...store.get(TASKS_KEY), { id: 'past', title: 'Earlier work', notes: 'Notes', status: 'done', archived: true, archivedAt: '2026-09-21T00:00:00.000Z', comments: [{ id: 'c', author: 'A', content: 'Decided on CNS', createdAt: '2026-09-20T00:00:00.000Z' }] }]);
+  const dispatch = createRequestDispatcher(store);
+  const call = args => dispatch({ jsonrpc: '2.0', id: 'archive-hint', method: 'tools/call', params: { name: 'tasks_list', arguments: args } }, makeReq()).result;
+  const hint = call({ search: 'CNS' });
+  assert.equal(hint.structuredContent.archivedMatches, 1);
+  assert.match(hint.content[0].text, /^No active tasks matched.*1 archived task also matches/);
+  const [past] = call({ search: 'CNS', archiveVisibility: 'archived' }).structuredContent.tasks;
+  assert.deepEqual([past.id, past.outcome, past.outcomeSource, past.matchedIn, past.notes], ['past', 'Decided on CNS', 'lastComment', ['comments'], undefined]);
+});
+
 test('underscore goals_update_artifacts alias dispatches to the canonical handler', () => {
   const store = makeStoreFromFixture('workspace-basic', {
     [GOALS_KEY]: [{

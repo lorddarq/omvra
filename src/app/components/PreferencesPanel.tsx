@@ -1,3 +1,4 @@
+import type { PersonUpdates } from '../hooks/usePeopleActions';
 import { Input } from './ui/input';
 import type { AutoArchivePolicy } from '../types';
 import { useState } from 'react';
@@ -62,7 +63,7 @@ interface PreferencesPanelProps {
   onResetGoalPolicy: () => void;
   onUpdateStatusColumn: (columnId: string, updates: Partial<Omit<StatusColumn, 'id'>>) => void;
   onAddPerson: (person: Omit<Person, 'id'>) => void;
-  onUpdatePerson: (personId: string, updates: Pick<Person, 'name' | 'role' | 'kind' | 'agentInstructions' | 'agentOperationalInstructions' | 'availableForSubagentDelegation'>) => void;
+  onUpdatePerson: (personId: string, updates: PersonUpdates) => void;
   onDeletePerson: (personId: string) => void;
   onNukeLocalData: () => void;
   onExportWorkspaceBackup: () => Promise<boolean>;

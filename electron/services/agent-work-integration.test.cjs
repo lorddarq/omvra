@@ -176,6 +176,30 @@ test('workspace facade cuts over together and keeps a ready session attached to 
     assert.equal(closed.binding.opaqueSessionRef,undefined);
   } finally {await owner.close();}
 });
+test('work history gives each session its reported tokens, its agent, and names removed sessions as unreported',async t=>{
+  const f=await fixture(t);await f.repo.close();
+  const workspace=require('./workspace-service.cjs');
+  f.store.set('omvra.tasks.v1',[{id:'task-1',title:'Shared',status:'in-progress',assigneeId:'edgar',collaboration:{schemaVersion:1,orchestratorId:'edgar',contributions:[{id:'contribution-1',personId:'iris',role:'subagent',scope:'tests',state:'working'}]}}]);
+  f.store.set(workspace.TASK_CONTRIBUTION_ATTEMPTS_KEY,[
+    {id:'attempt-1',taskId:'task-1',executionContract:{assigneeId:'edgar'}},
+    {id:'attempt-2',taskId:'task-1',contributionId:'contribution-1'},
+    {id:'attempt-3',taskId:'task-1',sessionBindingId:'pruned-session',executionContract:{assigneeId:'edgar'}},
+  ]);
+  const owner=await workspace.initializeAgentWorkStorage(f.store);
+  try {
+    const session=async attempt=>(await owner.createBinding(f.store,{runtimeProfileId:'runtime-1',scope:{kind:'task',taskId:'task-1',executionAttemptId:attempt,taskRevision:0},idempotencyKey:attempt})).binding;
+    const report=(binding,key,usage)=>owner.appendEvent(f.store,{bindingId:binding.id,runtimeProfileId:'runtime-1',kind:'usage',idempotencyKey:key,...usage});
+    const steps=await session('attempt-1');
+    await report(steps,'step-1',{usageAggregation:'delta',totalTokens:100});
+    await report(steps,'step-2',{usageAggregation:'delta',totalTokens:50});
+    const running=await session('attempt-2');
+    await report(running,'total-1',{usageAggregation:'cumulative',totalTokens:100});
+    await report(running,'total-2',{usageAggregation:'cumulative',totalTokens:150});
+    const history=await workspace.readAgentWorkHistory(f.store);
+    assert.deepEqual(history.sessions.map(item=>[item.attemptId,item.tokens]).sort(),[['attempt-1',150],['attempt-2',150],['attempt-3',null]]);
+    assert.deepEqual(history.attempts.map(item=>item.personId),['edgar','iris','edgar']);
+  } finally {await owner.close();}
+});
 test('task cache reset clears all runtime history for that task and protects live work',async t=>{
   const f=await fixture(t);
   const service=createAgentWorkSessionService({repository:f.repo,store:f.store,readTasks:()=>[],attachBindingToAttempt:()=>({ok:true}),appendTaskContext:()=>({ok:true})});

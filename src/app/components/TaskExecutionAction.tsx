@@ -37,11 +37,15 @@ interface RuntimeResolution {
   error?: string;
 }
 
+const MODEL_SOURCE_LABELS = { task: 'chosen for this task', agent: 'from the agent', connection: 'from the connection' };
+// The agent's own model will not be used, so the person decides before anything starts.
+const MODEL_FALLBACK_CODES = ['ACP_AGENT_PROVIDER_MISMATCH', 'ACP_PERSONA_MODEL_UNAVAILABLE'];
+
 interface ExecutionPreflight {
   ok?: boolean;
   blockers?: Array<{ code?: string; message: string }>;
   warnings?: Array<{ code?: string; message: string }>;
-  model?: { requested?: string | null; effective?: string | null };
+  model?: { requested?: string | null; effective?: string | null; source?: keyof typeof MODEL_SOURCE_LABELS };
   contractDigest?: string;
   contractSnapshot?: { taskRevision?: number; contributionId?: string | null };
   connection?: { ok?: boolean; error?: string; state?: string };
@@ -120,6 +124,7 @@ function ExecutionHint({ tone, title, body }: { tone: 'info' | 'warning' | 'dang
 export function TaskExecutionAction({ task, repositoryFolder, trigger, openRequest, onOpenRequestHandled, onVisibilityChange, onBindingChange, delivery, onBlockedByBinding, startOnTrigger = false, startOnOpenRequest = true, onOpen }: TaskExecutionActionProps) {
   const [open, setOpen] = useState(false);
   const [startRequested, setStartRequested] = useState(false);
+  const [modelDifference, setModelDifference] = useState<{ expected: string; actual: string } | null>(null);
   const [sessionLoaded, setSessionLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
   const [runtimeState, setRuntimeState] = useState<RuntimeState | null>(null);
@@ -280,6 +285,8 @@ export function TaskExecutionAction({ task, repositoryFolder, trigger, openReque
     ...(preflight?.blockers || []).map(blocker => blocker.message),
   ])];
   const warnings = preflight?.warnings || [];
+  const modelFallbacks = warnings.filter(warning => MODEL_FALLBACK_CODES.includes(warning.code || ''));
+  const modelLabel = preflight?.model?.effective || 'The connection’s default model';
   const hasCapability = (id: string) => binding?.capabilities?.some(capability => capability.id === id && capability.support === 'supported') ?? false;
   const taskExecutionState = binding?.taskExecution?.state;
   const latestTurnCompleted = deliveryAttention?.category === 'completed' || binding?.turn?.state === 'completed';
@@ -422,6 +429,7 @@ export function TaskExecutionAction({ task, repositoryFolder, trigger, openReque
 
   const startWork = async (replaceBinding = false) => {
     if (!resolvedRepositoryFolder || !resolution?.profile || (!replaceBinding && blockers.length > 0) || operationBusy) return;
+    setModelDifference(null);
     setOperationBusy(true);
     setError(null);
     console.info('[agent-runtime:ui] session-start.requested', { taskId: task.id, executionProfileId: resolution.profile.id });
@@ -478,8 +486,9 @@ export function TaskExecutionAction({ task, repositoryFolder, trigger, openReque
         throw new Error(result?.message || result?.blockers?.[0]?.message || result?.error || 'The work session could not be started.');
       }
       setBinding(result.binding as SessionBinding);
+      setModelDifference(result.modelDifference || null);
       await refreshSession();
-      toast.success('Agent started working', { description: task.title });
+      toast.success('Agent started working', { description: `${task.title} · ${result.modelDifference?.actual || currentPreflight?.model?.effective || 'default model'}` });
       console.info('[agent-runtime:ui] session-start.completed', { taskId: task.id, bindingId: result.binding?.id || null });
     } catch (caught) {
       reportRuntimeError('session-start', caught, 'The work session could not be started.');
@@ -629,7 +638,7 @@ export function TaskExecutionAction({ task, repositoryFolder, trigger, openReque
     }
     if (!preflight || !resolution?.profile || !workspace) return;
     setStartRequested(false);
-    if (blockers.length > 0) {
+    if (blockers.length > 0 || modelFallbacks.length > 0) {
       return;
     }
     void startWork();
@@ -695,6 +704,18 @@ export function TaskExecutionAction({ task, repositoryFolder, trigger, openReque
               <div>Omvra no longer has an answerable request for this session. The unanswered turn cannot continue.</div>
               {resolvedRepositoryFolder && resolution?.profile && <Button variant="tertiary" size="sm" className="mt-3" type="button" onClick={() => void startWork(true)} disabled={operationBusy || loading}>Restart task</Button>}
             </ExecutionNotice>}
+            {!binding && !loading && preflight?.model && blockers.length === 0 && (
+              <ExecutionNotice tone={modelFallbacks.length ? 'warning' : 'info'} title={modelFallbacks.length ? 'The agent’s model is not available here' : 'Model'} nextStep={modelFallbacks.length ? 'Choose Start task to go ahead, or change the agent or its connection.' : undefined}>
+                {modelFallbacks.length
+                  ? modelFallbacks.map(warning => warning.message).join(' ')
+                  : `${modelLabel} · ${MODEL_SOURCE_LABELS[preflight.model.source || 'connection']}`}
+              </ExecutionNotice>
+            )}
+            {modelDifference && (
+              <ExecutionNotice tone="warning" title="A different model is running">
+                The connection started {modelDifference.actual} instead of {modelDifference.expected}.
+              </ExecutionNotice>
+            )}
             {/* Retained diagnostics for a future detail view; no underlying task/session data is removed. */}
             <div hidden>
             {!binding && <div className="grid gap-2 sm:grid-cols-2">
@@ -713,11 +734,6 @@ export function TaskExecutionAction({ task, repositoryFolder, trigger, openReque
               <ExecutionNotice tone={observation.error ? 'warning' : 'info'} title="Connection details">
                 <span>{observation.availability || 'unknown'} · sign-in {observation.authentication || 'unknown'} · {observation.state || 'unknown'}.</span>
                 {observation.error && <span className="mt-1 block text-rose-700">Last connection check: {observation.error}</span>}
-              </ExecutionNotice>
-            )}
-            {!binding && preflight?.model && (preflight.model.requested || preflight.model.effective) && (
-              <ExecutionNotice tone="info" title="Model">
-                {preflight.model.effective || preflight.model.requested || 'Agent default'}{preflight.model.requested && preflight.model.effective && preflight.model.requested !== preflight.model.effective ? ` · requested ${preflight.model.requested}` : ''}.
               </ExecutionNotice>
             )}
             {!binding && warnings.length > 0 && (

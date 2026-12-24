@@ -1,4 +1,5 @@
 const crypto = require('node:crypto');
+const { chooseModel } = require('./agent-model-choice.cjs');
 
 const TERMINAL_ATTEMPT_STATES = new Set(['submitted', 'completed', 'stopped', 'failed']);
 const MAX_REQUIRED_CAPABILITIES = 20;
@@ -101,20 +102,15 @@ function createAgentExecutionPreflightService({
     if (input.budgetAllowed === false) blockers.push(issue('ACP_BUDGET_EXCEEDED', 'The applicable execution budget does not permit this start.'));
     if (input.permissionsAllowed === false) blockers.push(issue('ACP_PERMISSION_DENIED', 'The execution permission policy does not permit this start.'));
 
-    const requestedModel = normalizeString(input.requestedModel) || null;
-    const personaModel = normalizeString(context.assignee?.modelPreference || context.assignee?.preferredModel) || null;
-    const advertisedModels = Array.isArray(observation?.models) ? observation.models : [];
-    let effectiveModel = observation?.modelOrMode || null;
-    if (requestedModel) {
-      const supported = advertisedModels.some(model => [model?.id, model?.model].includes(requestedModel));
-      if (input.deferConnection !== true && advertisedModels.length && !supported) blockers.push(issue('ACP_MODEL_UNSUPPORTED', `Requested model "${requestedModel}" is not advertised by the selected runtime.`));
-      else if (!advertisedModels.length) warnings.push(issue('ACP_MODEL_UNVERIFIED', 'The runtime did not advertise a model list; the requested model will be verified at session configuration.'));
-      effectiveModel = requestedModel;
-    } else if (personaModel) {
-      const supported = advertisedModels.some(model => [model?.id, model?.model].includes(personaModel));
-      if (supported) effectiveModel = personaModel;
-      else warnings.push(issue('ACP_PERSONA_MODEL_UNAVAILABLE', `Persona model preference "${personaModel}" is not advertised; the runtime default remains effective.`));
-    }
+    const model = chooseModel({
+      requestedModel: input.requestedModel,
+      assignee: context.assignee,
+      profile,
+      observation,
+      connectionChecked: input.deferConnection !== true,
+    });
+    blockers.push(...model.blockers);
+    warnings.push(...model.warnings);
 
     const snapshot = {
       schemaVersion: 1,
@@ -133,9 +129,9 @@ function createAgentExecutionPreflightService({
       runtimeProfileId: profile?.id || null,
       runtimeResolutionSource: runtime.source || null,
       integrationMode: profile?.integrationMode || null,
-      requestedModel,
-      personaModelPreference: personaModel,
-      effectiveModel,
+      requestedModel: model.requested,
+      personaModelPreference: model.preferred,
+      effectiveModel: model.effective,
       requiredCapabilities,
       runtimeObservation: observation ? {
         observedAt: observation.observedAt || null,
@@ -155,7 +151,7 @@ function createAgentExecutionPreflightService({
       blockers,
       warnings,
       runtime: profile ? { profileId: profile.id, name: profile.name, source: runtime.source, integrationMode: profile.integrationMode } : null,
-      model: { requested: requestedModel, effective: effectiveModel },
+      model: { requested: model.requested, effective: model.effective, source: model.source, selected: model.selected },
       context,
       contractSnapshot: snapshot,
       contractDigest: hash(snapshot),
@@ -195,7 +191,17 @@ function createAgentExecutionPreflightService({
     return { ...prepared, ok: true, canStart: true, attempt: started.attempt, task: started.task, idempotent: started.idempotent };
   }
 
-  return { prepare, confirmStart };
+  // A continued session follows the agent's current settings, not those it started with.
+  function resolveSessionModel(store, { taskId, executionProfileId } = {}) {
+    const profile = resolveRuntimeProfile(store, { executionProfileId }).profile || null;
+    return chooseModel({
+      assignee: resolveTaskContext(store, taskId)?.assignee,
+      profile,
+      observation: profile ? readObservations(store)[profile.id] : null,
+    }).selected;
+  }
+
+  return { prepare, confirmStart, resolveSessionModel };
 }
 
 module.exports = { createAgentExecutionPreflightService };

@@ -1,3 +1,6 @@
+import { AgentPreferenceFields } from '../AgentPreferenceFields';
+import { readAgentPreferences, type AgentPreferences } from '../../utils/agentPreferences';
+import type { PersonUpdates } from '../../hooks/usePeopleActions';
 import { NativeCheckbox } from '../ui/native-checkbox';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -33,7 +36,7 @@ interface PeopleManagementSectionsProps {
   executionLoadStatusIds: TaskStatus[];
   pipelineLoadStatusIds: TaskStatus[];
   onAddPerson: (person: Omit<Person, 'id'>) => void;
-  onUpdatePerson: (personId: string, updates: Pick<Person, 'name' | 'role' | 'kind' | 'agentInstructions' | 'agentOperationalInstructions' | 'availableForSubagentDelegation'>) => void;
+  onUpdatePerson: (personId: string, updates: PersonUpdates) => void;
   onDeletePerson: (personId: string) => void;
 }
 
@@ -59,6 +62,7 @@ export function PeopleManagementSections({
   const [newAgentInstructions, setNewAgentInstructions] = useState('');
   const [newAgentOperationalInstructions, setNewAgentOperationalInstructions] = useState('');
   const [newAvailableForSubagentDelegation, setNewAvailableForSubagentDelegation] = useState(false);
+  const [newAgentPreferences, setNewAgentPreferences] = useState<AgentPreferences>({});
   const [editingPersonId, setEditingPersonId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
   const [editRole, setEditRole] = useState('');
@@ -66,6 +70,7 @@ export function PeopleManagementSections({
   const [editAgentInstructions, setEditAgentInstructions] = useState('');
   const [editAgentOperationalInstructions, setEditAgentOperationalInstructions] = useState('');
   const [editAvailableForSubagentDelegation, setEditAvailableForSubagentDelegation] = useState(false);
+  const [editAgentPreferences, setEditAgentPreferences] = useState<AgentPreferences>({});
   const [pendingDeletePerson, setPendingDeletePerson] = useState<Person | null>(null);
   const [pendingDeleteImpact, setPendingDeleteImpact] = useState<{ taskCount: number; goalCount: number; goalNodeCount: number; goalTitles: string[]; loading: boolean } | null>(null);
   const [activeActionPersonId, setActiveActionPersonId] = useState<string | null>(null);
@@ -207,6 +212,7 @@ export function PeopleManagementSections({
     setNewAgentInstructions('');
     setNewAgentOperationalInstructions('');
     setNewAvailableForSubagentDelegation(false);
+    setNewAgentPreferences({});
   }
 
   function startAdd(section: AddSection) {
@@ -236,6 +242,7 @@ export function PeopleManagementSections({
       agentInstructions: newKind === 'agentic' ? newAgentInstructions.trim() || undefined : undefined,
       agentOperationalInstructions: newKind === 'agentic' ? newAgentOperationalInstructions.trim() || undefined : undefined,
       availableForSubagentDelegation: newKind === 'agentic' && newAvailableForSubagentDelegation,
+      ...newAgentPreferences,
     });
     cancelAdd();
   }
@@ -248,6 +255,7 @@ export function PeopleManagementSections({
     setEditAgentInstructions(person.agentInstructions || '');
     setEditAgentOperationalInstructions(person.agentOperationalInstructions || '');
     setEditAvailableForSubagentDelegation(person.kind === 'agentic' && person.availableForSubagentDelegation === true);
+    setEditAgentPreferences(readAgentPreferences(person));
   }
 
   function cancelEditPerson() {
@@ -258,6 +266,7 @@ export function PeopleManagementSections({
     setEditAgentInstructions('');
     setEditAgentOperationalInstructions('');
     setEditAvailableForSubagentDelegation(false);
+    setEditAgentPreferences({});
   }
 
   function saveEditedPerson(personId: string) {
@@ -269,6 +278,7 @@ export function PeopleManagementSections({
       agentInstructions: editKind === 'agentic' ? editAgentInstructions.trim() || undefined : undefined,
       agentOperationalInstructions: editKind === 'agentic' ? editAgentOperationalInstructions.trim() || undefined : undefined,
       availableForSubagentDelegation: editKind === 'agentic' && editAvailableForSubagentDelegation,
+      ...editAgentPreferences,
     });
     cancelEditPerson();
   }
@@ -321,6 +331,7 @@ export function PeopleManagementSections({
         agentInstructions={editAgentInstructions}
         agentOperationalInstructions={editAgentOperationalInstructions}
         availableForSubagentDelegation={editAvailableForSubagentDelegation}
+        agentPreferences={editAgentPreferences}
         agentInstructionsInputId={editInstructionsId}
         agentOperationalInstructionsInputId={editOperationalInstructionsId}
         onOpenChange={(open) => {
@@ -344,6 +355,7 @@ export function PeopleManagementSections({
         onAgentInstructionsChange={setEditAgentInstructions}
         onAgentOperationalInstructionsChange={setEditAgentOperationalInstructions}
         onAvailableForSubagentDelegationChange={setEditAvailableForSubagentDelegation}
+        onAgentPreferencesChange={setEditAgentPreferences}
         onCancel={cancelEditPerson}
         onSubmit={() => saveEditedPerson(person.id)}
         onDelete={() => {
@@ -413,12 +425,14 @@ export function PeopleManagementSections({
             agentInstructions={newAgentInstructions}
             agentOperationalInstructions={newAgentOperationalInstructions}
             availableForSubagentDelegation={newAvailableForSubagentDelegation}
+            agentPreferences={newAgentPreferences}
             onOpenChange={(open) => setAddOpen('agents', open)}
             onNameChange={setNewName}
             onRoleChange={setNewRole}
             onAgentInstructionsChange={setNewAgentInstructions}
             onAgentOperationalInstructionsChange={setNewAgentOperationalInstructions}
             onAvailableForSubagentDelegationChange={setNewAvailableForSubagentDelegation}
+            onAgentPreferencesChange={setNewAgentPreferences}
             onCancel={cancelAdd}
             onSubmit={handleAddPerson}
           />
@@ -551,12 +565,14 @@ interface AddAgentPopoverProps {
   agentInstructions: string;
   agentOperationalInstructions: string;
   availableForSubagentDelegation: boolean;
+  agentPreferences: AgentPreferences;
   onOpenChange: (open: boolean) => void;
   onNameChange: (name: string) => void;
   onRoleChange: (role: string) => void;
   onAgentInstructionsChange: (instructions: string) => void;
   onAgentOperationalInstructionsChange: (instructions: string) => void;
   onAvailableForSubagentDelegationChange: (available: boolean) => void;
+  onAgentPreferencesChange: (preferences: AgentPreferences) => void;
   onCancel: () => void;
   onSubmit: () => void;
 }
@@ -568,12 +584,14 @@ function AddAgentPopover({
   agentInstructions,
   agentOperationalInstructions,
   availableForSubagentDelegation,
+  agentPreferences,
   onOpenChange,
   onNameChange,
   onRoleChange,
   onAgentInstructionsChange,
   onAgentOperationalInstructionsChange,
   onAvailableForSubagentDelegationChange,
+  onAgentPreferencesChange,
   onCancel,
   onSubmit,
 }: AddAgentPopoverProps) {
@@ -621,6 +639,14 @@ function AddAgentPopover({
           />
         </div>
         <div className="px-4 pb-5">
+          <AgentPreferenceFields
+            idPrefix="settings-agent-preferences"
+            value={agentPreferences}
+            operationalInstructions={agentOperationalInstructions}
+            onChange={onAgentPreferencesChange}
+          />
+        </div>
+        <div className="px-4 pb-5">
           <DelegationEligibilityField
             id="settings-agent-delegation-eligibility"
             checked={availableForSubagentDelegation}
@@ -659,6 +685,7 @@ interface EditPersonPopoverProps {
   agentInstructions: string;
   agentOperationalInstructions: string;
   availableForSubagentDelegation: boolean;
+  agentPreferences: AgentPreferences;
   agentInstructionsInputId: string;
   agentOperationalInstructionsInputId: string;
   onOpenChange: (open: boolean) => void;
@@ -668,6 +695,7 @@ interface EditPersonPopoverProps {
   onAgentInstructionsChange: (instructions: string) => void;
   onAgentOperationalInstructionsChange: (instructions: string) => void;
   onAvailableForSubagentDelegationChange: (available: boolean) => void;
+  onAgentPreferencesChange: (preferences: AgentPreferences) => void;
   onCancel: () => void;
   onSubmit: () => void;
   hideTrigger?: boolean;
@@ -682,6 +710,7 @@ function EditPersonPopover({
   agentInstructions,
   agentOperationalInstructions,
   availableForSubagentDelegation,
+  agentPreferences,
   agentInstructionsInputId,
   agentOperationalInstructionsInputId,
   onOpenChange,
@@ -691,6 +720,7 @@ function EditPersonPopover({
   onAgentInstructionsChange,
   onAgentOperationalInstructionsChange,
   onAvailableForSubagentDelegationChange,
+  onAgentPreferencesChange,
   onCancel,
   onSubmit,
   hideTrigger = false,
@@ -717,6 +747,7 @@ function EditPersonPopover({
           agentInstructions={agentInstructions}
           agentOperationalInstructions={agentOperationalInstructions}
           availableForSubagentDelegation={availableForSubagentDelegation}
+          agentPreferences={agentPreferences}
           agentInstructionsInputId={agentInstructionsInputId}
           agentOperationalInstructionsInputId={agentOperationalInstructionsInputId}
           onNameChange={onNameChange}
@@ -725,6 +756,7 @@ function EditPersonPopover({
           onAgentInstructionsChange={onAgentInstructionsChange}
           onAgentOperationalInstructionsChange={onAgentOperationalInstructionsChange}
           onAvailableForSubagentDelegationChange={onAvailableForSubagentDelegationChange}
+          onAgentPreferencesChange={onAgentPreferencesChange}
           onCancel={onCancel}
           onSubmit={onSubmit}
         />
@@ -741,6 +773,7 @@ function EditPersonPopoverContent({
   agentInstructions,
   agentOperationalInstructions,
   availableForSubagentDelegation,
+  agentPreferences,
   agentInstructionsInputId,
   agentOperationalInstructionsInputId,
   onNameChange,
@@ -749,6 +782,7 @@ function EditPersonPopoverContent({
   onAgentInstructionsChange,
   onAgentOperationalInstructionsChange,
   onAvailableForSubagentDelegationChange,
+  onAgentPreferencesChange,
   onCancel,
   onSubmit,
 }: Omit<EditPersonPopoverProps, 'open' | 'onOpenChange' | 'hideTrigger'>) {
@@ -793,6 +827,14 @@ function EditPersonPopoverContent({
       </div>
       {kind === 'agentic' && (
         <>
+          <div className="px-4 pb-5">
+            <AgentPreferenceFields
+              idPrefix={`settings-edit-agent-preferences-${person.id}`}
+              value={agentPreferences}
+              operationalInstructions={agentOperationalInstructions}
+              onChange={onAgentPreferencesChange}
+            />
+          </div>
           <div className="px-4 pb-5">
             <DelegationEligibilityField
               id={`settings-edit-person-delegation-eligibility-${person.id}`}
@@ -841,6 +883,7 @@ function PersonCardActions({
   agentInstructions,
   agentOperationalInstructions,
   availableForSubagentDelegation,
+  agentPreferences,
   agentInstructionsInputId,
   agentOperationalInstructionsInputId,
   onOpenChange,
@@ -851,6 +894,7 @@ function PersonCardActions({
   onAgentInstructionsChange,
   onAgentOperationalInstructionsChange,
   onAvailableForSubagentDelegationChange,
+  onAgentPreferencesChange,
   onCancel,
   onSubmit,
   onDelete,
@@ -925,6 +969,7 @@ function PersonCardActions({
           agentInstructions={agentInstructions}
           agentOperationalInstructions={agentOperationalInstructions}
           availableForSubagentDelegation={availableForSubagentDelegation}
+          agentPreferences={agentPreferences}
           agentInstructionsInputId={agentInstructionsInputId}
           agentOperationalInstructionsInputId={agentOperationalInstructionsInputId}
           onNameChange={onNameChange}
@@ -933,6 +978,7 @@ function PersonCardActions({
           onAgentInstructionsChange={onAgentInstructionsChange}
           onAgentOperationalInstructionsChange={onAgentOperationalInstructionsChange}
           onAvailableForSubagentDelegationChange={onAvailableForSubagentDelegationChange}
+          onAgentPreferencesChange={onAgentPreferencesChange}
           onCancel={onCancel}
           onSubmit={onSubmit}
         />

@@ -31,7 +31,8 @@ function registerStoreIpcHandlers({ ipcMain, store, preferencesKey, onPreference
         return undefined;
       }
     }
-    return store.get(key);
+    // The reply is copied on its way to the interface, so shared memory is safe to pass on.
+    return typeof store.read === 'function' ? store.read(key) : store.get(key);
   };
   ipcMain.handle('store/get', (_, key) => read(key));
   ipcMain.handle('store/get-many', (_, keys) => {
@@ -55,26 +56,7 @@ function registerStoreIpcHandlers({ ipcMain, store, preferencesKey, onPreference
     if (entries.length === 0) return { count: 0 };
     if (typeof onStoreMutation === 'function') onStoreMutation(entries.map(([key]) => key));
 
-    const storedSnapshot = store.store;
-    const current = storedSnapshot && typeof storedSnapshot === 'object' ? storedSnapshot : {};
-    const next = { ...current };
-    entries.forEach(([key, value]) => setNestedValue(next, key, value));
-
-    let storeDescriptor;
-    let storePrototype = store;
-    while (storePrototype && !storeDescriptor) {
-      storeDescriptor = Object.getOwnPropertyDescriptor(storePrototype, 'store');
-      storePrototype = Object.getPrototypeOf(storePrototype);
-    }
-    if (storeDescriptor?.set) {
-      try {
-        store.store = next;
-      } catch {
-        entries.forEach(([key, value]) => store.set(key, value));
-      }
-    } else {
-      entries.forEach(([key, value]) => store.set(key, value));
-    }
+    storage.setMany(Object.fromEntries(entries));
 
     const preferenceEntry = entries.find(([key]) => key === preferencesKey);
     if (preferenceEntry && typeof onPreferencesSet === 'function') {

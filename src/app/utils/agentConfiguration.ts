@@ -1,9 +1,10 @@
 import type { Person } from '../types.ts';
+import { readAgentPreferences, type AgentPreferences } from './agentPreferences.ts';
 
 export const AGENT_CONFIGURATION_KIND = 'omvra-agent-configurations';
 export const AGENT_CONFIGURATION_VERSION = 1;
 
-export interface PortableAgentConfiguration {
+export interface PortableAgentConfiguration extends AgentPreferences {
   id?: string;
   name: string;
   role: string;
@@ -24,13 +25,14 @@ export function buildAgentConfigurationFile(people: Person[], exportedAt = new D
     kind: AGENT_CONFIGURATION_KIND,
     version: AGENT_CONFIGURATION_VERSION,
     exportedAt,
-    agents: people.filter(person => person.kind === 'agentic').map(({ id, name, role, agentInstructions, agentOperationalInstructions, availableForSubagentDelegation }) => ({
+    agents: people.filter(person => person.kind === 'agentic').map(({ id, name, role, agentInstructions, agentOperationalInstructions, availableForSubagentDelegation, ...rest }) => ({
       id,
       name,
       role,
       ...(agentInstructions ? { agentInstructions } : {}),
       ...(agentOperationalInstructions ? { agentOperationalInstructions } : {}),
       ...(availableForSubagentDelegation ? { availableForSubagentDelegation: true } : {}),
+      ...readAgentPreferences(rest),
     })),
   };
 }
@@ -80,6 +82,7 @@ export function parseAgentConfigurationFile(value: unknown): { ok: true; agents:
       ...(typeof agent.agentInstructions === 'string' && agent.agentInstructions.trim() ? { agentInstructions: agent.agentInstructions.trim() } : {}),
       ...(typeof agent.agentOperationalInstructions === 'string' && agent.agentOperationalInstructions.trim() ? { agentOperationalInstructions: agent.agentOperationalInstructions.trim() } : {}),
       ...(agent.availableForSubagentDelegation === true ? { availableForSubagentDelegation: true } : {}),
+      ...readAgentPreferences(agent),
     });
   }
 

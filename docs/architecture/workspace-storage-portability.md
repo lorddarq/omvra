@@ -1,6 +1,6 @@
 # Workspace storage: portability, switching computers and performance
 
-**Status:** Proposed. No code has changed. Sorin accepts the design with task 3 of the plan, before the database and folder work starts.
+**Status:** The local database is built and tested on made-up data (see [The local database](#the-local-database-as-built)). It is off until Sorin approves moving a real workspace. Folders and switching computers are still a proposal.
 **Date:** 2026-12-24
 **Product plan:** [UI 2.0 redesign gaps](../plans/UI-2.0-REDESIGN-GAP-PRD.md)
 **Builds on:** [Storage architecture review](storage-architecture-review.md), [Agent-work SQLite storage](agent-work-sqlite-storage.md)
@@ -183,3 +183,79 @@ Open: 10.2 ms median today, 114.8 ms at 10×.
 The first baseline, taken before any code changed, was slower and noisier for the full list: 23.9 ms (p95 34.6) today and 281.3 ms (p95 521.2) at 10×.
 
 The whole JSON file is still read and written on every save, so bytes written to disk have not changed and most of the blocked time remains. SQLite is what removes it.
+
+## The local database, as built
+
+Built on 24 December 2026. Until Sorin approves, a workspace moves only when Omvra starts with `OMVRA_WORKSPACE_DATABASE=1`. Everyone else keeps the JSON file, through the same code. A workspace that has moved always opens from its database.
+
+### Where things are
+
+| What | Place |
+| --- | --- |
+| Tasks, projects, people, milestones, columns, contributions, context, Goals, MCP audit | `<data folder>/<store name>/workspace-v1.sqlite` |
+| Preferences, window layout, agent app settings | `<store name>-settings.json` |
+| The old file, unchanged | `<store name>/before-move-<hash>.json` |
+| Agent sessions | Their own database, unchanged |
+
+`electron/services/workspace-keys.cjs` lists every key. A test fails if the code uses one that is not listed.
+
+### Records and fields
+
+Each task, person or other record is one row holding its complete JSON, with its list, ID and position next to it. A save writes only the rows that changed.
+
+| 1.0 task field | 2.0 place |
+| --- | --- |
+| Comments, time entries, attachments, dependencies, milestone link, revision, archive state, every other field | In the task's own row, unchanged |
+| Contributions | In the task's own row. Attempts and events are rows in their own lists. |
+| A field Omvra does not know | Stays in the row, unchanged |
+
+Separate tables for comments or time entries would need a second place for unknown fields and are not needed for the speed targets.
+
+Reads and writes happen in the main process, not in a worker. More than a hundred places read straight after writing, and a save takes under 1 ms today, so a worker would add risk without a visible gain.
+
+### Moving and going back
+
+1. Claim the workspace, so no other Omvra process can use it.
+2. Copy the old file to the backup and check the copy.
+3. Import into a new database file.
+4. Read everything back and compare every record and field.
+5. Write the settings file.
+6. Replace the old file with a short note. This is the switch: before it the JSON file is in charge, after it the database is.
+
+The note is not JSON, so an older Omvra stops with an error and leaves it alone. Running the move twice changes nothing. Tests stop the process with `SIGKILL` at each step; every time, one complete store is in charge.
+
+```bash
+npm run workspace:storage -- status --folder "<data folder>"
+```
+
+`move` and `undo` take the same option. Quit Omvra first. `undo` writes the current workspace back to JSON, including later changes, and sets the database aside without deleting it.
+
+The stdio MCP script uses the same storage. If Omvra is open, it sends its request to the app instead of opening the workspace itself.
+
+### What a backup contains
+
+Contains: tasks, projects, people, milestones, columns, contributions, context, Goals with their history, and preferences. Preferences can include the MCP access token, as in 1.0, so keep the file private.
+
+Does not contain: agent sessions, or attached files themselves, only their paths.
+
+A 1.0 backup restores into the database with the same result as moving that workspace in place. Restoring clears the lists and then writes them, as in 1.0. It is not one single step, so keep the backup file until the workspace looks right.
+
+### Measurements
+
+`node scripts/workspace-storage/benchmark.cjs`, Node 26.13.1, macOS arm64, made-up data, one task title changed per save.
+
+| | JSON, 650 tasks | Database, 650 tasks | JSON, 6,500 tasks | Database, 6,500 tasks |
+| --- | --- | --- | --- | --- |
+| Save one edit, median / p95 | 21.9 / 24.1 ms | 0.3 / 0.5 ms | 183.7 / 192.7 ms | 2.9 / 3.8 ms |
+| Written to disk per edit | 5.31 MB | 16.5 KB | 53.1 MB | 16.5 KB |
+| Save the whole list, median / p95 | 28.2 / 33.2 ms | 2.8 / 5.3 ms | 238 / 277 ms | 33.9 / 55.4 ms |
+| Open, median / p95 | 10.8 / 12.1 ms | 8.5 / 14.4 ms | 123 / 143 ms | 97.7 / 115.5 ms |
+| Move, once | – | 145 ms | – | 1,034 ms |
+
+Every target is met. The database file is about 45% larger than the JSON file (7.7 MB instead of 5.3 MB).
+
+### Not done
+
+- **Loading archived tasks on demand.** They cost about 4 ms when opening today and 49 ms at ten times the size, and no longer slow down saves. Dependency checks, archive views and backups need them. Recommendation: drop it.
+- **Windows and Linux** are not tested.
+- Abandoned `.tmp-` copies of the old file are not removed by the move.

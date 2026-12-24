@@ -735,3 +735,46 @@ test('storage notification failures retain the client and reconciliation restore
   assert.equal(runner.hasLiveSessions(), true);
   await runner.dispose();
 });
+
+test('the chosen model reaches the session, and a different running model is reported', async () => {
+  const calls = [];
+  let binding = null;
+  let running = 'gpt-5-mini';
+  const runner = createAgentRuntimeSessionRunner({
+    store: { get: () => [], set: () => {} },
+    resolveProfile: () => ({ ok: true, profile: { id: 'runtime-1', integrationMode: 'codex-app-server-stdio' } }),
+    confirmStart: () => ({
+      ok: true, canStart: true, task: { __mcpRevision: 1 }, context: {},
+      model: { requested: null, effective: 'gpt-5-mini', source: 'agent', selected: 'gpt-5-mini' },
+      contractSnapshot: { taskId: 'task-1', taskRevision: 1, contributionId: null, contextEntryIds: [] },
+    }),
+    resolveSessionModel: (_store, input) => { calls.push(['resolve', input]); return 'gpt-5'; },
+    transitionContribution: () => ({ ok: true }),
+    createBinding: (_store, input) => { binding = { id: 'binding-1', revision: 0, runtimeProfileId: 'runtime-1', state: 'starting', scope: input.scope, turn: input.turn }; return { ok: true, binding }; },
+    updateBinding: (_store, input) => { binding = { ...binding, ...input, id: 'binding-1', revision: input.expectedRevision + 1 }; return { ok: true, binding }; },
+    appendEvent: () => ({ ok: true }),
+    listSessions: () => ({ bindings: binding ? [binding] : [], events: [] }),
+    createClient: () => ({
+      initialize: async () => ({ capabilities: { prompt: true } }),
+      onNotification: () => {}, onLifecycle: () => {},
+      startSession: async input => { calls.push(['start', input]); return { sessionId: 'thread-1', configuration: { model: running } }; },
+      resumeSession: async (_id, input) => { calls.push(['resume', input]); return { sessionId: 'thread-1' }; },
+      prompt: async () => ({ accepted: true }), closeSession: async () => {}, close: () => {},
+    }),
+  });
+  const start = key => runner.start({ confirmed: true, taskId: 'task-1', workspacePath: '/tmp/workspace', idempotencyKey: key });
+  const same = await start('one');
+  assert.equal(same.ok, true, JSON.stringify(same));
+  assert.equal(same.modelDifference, undefined);
+  assert.deepEqual(calls[0], ['start', { model: 'gpt-5-mini' }]);
+
+  await runner.close('binding-1');
+  running = 'gpt-5';
+  const different = await start('two');
+  assert.deepEqual(different.modelDifference, { expected: 'gpt-5-mini', actual: 'gpt-5' });
+
+  binding = { ...binding, state: 'interrupted', turn: { id: 'turn', state: 'interrupted' } };
+  assert.equal((await runner.resume('binding-1', { workspacePath: '/tmp/workspace' })).ok, true);
+  assert.deepEqual(calls.at(-2), ['resolve', { taskId: 'task-1', executionProfileId: 'runtime-1' }]);
+  assert.deepEqual(calls.at(-1), ['resume', { model: 'gpt-5' }]);
+});

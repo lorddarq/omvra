@@ -4,6 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const Store = require('electron-store');
+const { openWorkspaceForReading } = require('../services/workspace-open.cjs');
 const { resolveWorkspaceUserDataPath } = require('../services/workspace-paths.cjs');
 
 const APP_NAME = 'Omvra';
@@ -48,11 +49,11 @@ async function main() {
   const exportStoreIndex = args.indexOf('--export-store');
   const endpoint = endpointIndex >= 0 ? args[endpointIndex + 1] : 'http://127.0.0.1:3456/mcp';
   const userDataPath = resolveWorkspaceUserDataPath({ appDataPath: appDataPath(), appName: APP_NAME, isDev }) || path.join(appDataPath(), APP_NAME);
-  const store = new Store({ name: storeName, cwd: userDataPath });
+  const { store, storage } = openWorkspaceForReading({ Store, directory: userDataPath, name: storeName });
   const report = {
     generatedAt: new Date().toISOString(),
     process: { cwd: process.cwd(), node: process.version, isDev },
-    localStore: { name: storeName, userDataPath, filePath: store.path, goals: readGoals(store) },
+    localStore: { name: storeName, storage, userDataPath, filePath: store.databasePath || store.path, goals: readGoals(store) },
     mcp: null,
   };
   try { report.mcp = await readMcpGoals(endpoint); } catch (error) { report.mcp = { endpoint, status: null, goals: [], error: error?.message || String(error) }; }

@@ -3,6 +3,8 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const Store = require('electron-store');
+const { createWorkspaceStorageService } = require('./workspace-storage-service.cjs');
 const { createGoalLifecycleService, EVENTS_KEY, EXECUTIONS_KEY, EVIDENCE_KEY, HANDOFFS_KEY } = require('./goal-lifecycle-service.cjs');
 
 function makeStore() {
@@ -58,32 +60,29 @@ test('lifecycle transitions require evidence, acceptance, and revisions', () => 
   assert.equal(store.get(EXECUTIONS_KEY)[0].state, 'complete');
 });
 
-test('lifecycle execution and event state share one Electron-store write', () => {
-  const values = new Map([
-    ['omvra.goals.v1', [{ id: 'goal-1', title: 'Ship it' }]],
-  ]);
-  let snapshotWrites = 0;
-  const store = {
-    get: key => values.get(key),
-    set: (key, value) => values.set(key, value),
-  };
-  Object.defineProperty(store, 'store', {
-    get: () => Object.fromEntries(values),
-    set: next => {
-      snapshotWrites += 1;
-      values.clear();
-      Object.entries(next).forEach(([key, value]) => values.set(key, value));
-    },
-    configurable: true,
-  });
+test('lifecycle execution and event state share one write that can be read back', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'omvra-goal-write-'));
+  try {
+    const file = new Store({ name: 'goals', cwd });
+    file.set('omvra.goals.v1', [{ id: 'goal-1', title: 'Ship it' }]);
+    file.set(EXECUTIONS_KEY, []);
+    const store = createWorkspaceStorageService(file);
+    let halfWritten = 0;
+    file.onDidAnyChange(next => {
+      if (next.omvra.goalExecutions.v1.length !== (next.omvra.goalExecutionEvents?.v1 || []).length) halfWritten += 1;
+    });
 
-  const lifecycle = createGoalLifecycleService({ store, now: makeClock(), cleanup: () => ({ status: 'skipped', ok: true }) });
-  const started = lifecycle.execute({ goalId: 'goal-1', command: 'start', expectedRevision: 0, commandId: 'batch-start' });
+    const lifecycle = createGoalLifecycleService({ store, now: makeClock(), cleanup: () => ({ status: 'skipped', ok: true }) });
+    const started = lifecycle.execute({ goalId: 'goal-1', command: 'start', expectedRevision: 0, commandId: 'batch-start' });
 
-  assert.equal(started.ok, true);
-  assert.equal(snapshotWrites, 1);
-  assert.equal(values.get(EXECUTIONS_KEY).length, 1);
-  assert.equal(values.get(EVENTS_KEY).length, 1);
+    assert.equal(started.ok, true);
+    assert.equal(store.get(EXECUTIONS_KEY).length, 1);
+    assert.equal(store.get(EVENTS_KEY).length, 1);
+    assert.deepEqual(Object.keys(file.store), ['omvra'], 'keys must stay nested, or later reads miss them');
+    assert.equal(halfWritten, 0);
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true });
+  }
 });
 
 test('projectless Goals carry typed requirements into the contract packet', () => {

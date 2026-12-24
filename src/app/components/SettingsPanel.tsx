@@ -710,7 +710,7 @@ export function DataSettingsSection({
         <div className="space-y-3">
           <div className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">Backup and restore</div>
           <p className="break-words text-xs leading-4 text-[var(--omvra-color-text-secondary)] [overflow-wrap:anywhere]">
-            Export the full workspace backup, including UI preferences, people, projects, task allocation, and board metadata.
+            A backup holds your tasks, projects, people, milestones, Goals and preferences, including the MCP access token, so keep it private. Attached files and agent sessions are not included.
           </p>
           <div className="flex flex-wrap gap-3">
             <Button

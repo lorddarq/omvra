@@ -3,6 +3,7 @@ import { normalizeAutoArchivePolicy } from '../../../electron/domain/auto-archiv
 import type { LoadClassification, ProjectMilestone, RoadmapStage, Task, TaskAttachment, TaskStatus, TimelineSwimlane, Person, StatusColumn } from '../types.ts';
 import { buildLocalMcpAddress, normalizeMcpBindHost, normalizeMcpPort, normalizeMcpServerAddress } from '../constants/mcp.ts';
 import { getTaskProjectIds } from './roadmap.ts';
+import { withAgentPreferences } from './agentPreferences.ts';
 import { normalizeTaskCollaboration } from './taskCollaboration.ts';
 import {
   DEFAULT_MARKDOWN_APPEARANCE,
@@ -320,7 +321,7 @@ export function sanitizePeople(value: unknown, fallback: Person[] = []): Person[
         return null;
       }
 
-      return {
+      return withAgentPreferences({
         ...item,
         id: item.id,
         name: item.name,
@@ -335,7 +336,7 @@ export function sanitizePeople(value: unknown, fallback: Person[] = []): Person[
         agentOperationalInstructions: item.kind === 'agentic' && typeof item.agentOperationalInstructions === 'string'
           ? item.agentOperationalInstructions.trim() || undefined
           : undefined,
-      };
+      }, item);
     })
     .filter(item => item !== null) as Person[];
 

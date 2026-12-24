@@ -549,6 +549,7 @@ test('usePeopleActions deletes assignees and clears task assignments', async () 
 
   const harness = await renderHook(
     () => usePeopleActions({
+      people,
       setPeople,
       setTasks,
     }),
@@ -558,6 +559,7 @@ test('usePeopleActions deletes assignees and clears task assignments', async () 
   harness.result().deletePerson('person-2');
   assert.deepEqual(people.map(person => person.id), ['person-1']);
   assert.equal(tasks[0].assigneeId, undefined);
+  assert.deepEqual(tasks[0].formerContributors, [{ id: 'person-2', name: 'Edgar', role: 'Agent', kind: 'agentic', led: true }]);
 
   await harness.unmount();
 });
@@ -573,6 +575,7 @@ test('usePeopleActions persists delegation eligibility only for agentic profiles
   };
   const harness = await renderHook(
     () => usePeopleActions({
+      people,
       setPeople,
       setTasks: () => undefined,
     }),
@@ -586,8 +589,11 @@ test('usePeopleActions persists delegation eligibility only for agentic profiles
     agentInstructions: undefined,
     agentOperationalInstructions: undefined,
     availableForSubagentDelegation: true,
+    modelPreference: ' gpt-5 ',
+    preferredSkills: ['tdd'],
   });
   assert.equal(people[0].availableForSubagentDelegation, true);
+  assert.deepEqual([people[0].modelPreference, people[0].preferredSkills], ['gpt-5', ['tdd']]);
 
   harness.result().updatePerson('agent-1', {
     name: 'Ted',
@@ -598,6 +604,10 @@ test('usePeopleActions persists delegation eligibility only for agentic profiles
     availableForSubagentDelegation: true,
   });
   assert.equal(people[0].availableForSubagentDelegation, false);
+  assert.equal(Object.hasOwn(people[0], 'modelPreference'), false);
+
+  harness.result().addPerson({ name: 'Nora', role: 'Writer', kind: 'agentic', modelPreference: 'opus', providerPreference: 'claude' });
+  assert.deepEqual([people[1].modelPreference, people[1].providerPreference], ['opus', 'claude']);
 
   await harness.unmount();
 });

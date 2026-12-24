@@ -12,6 +12,7 @@ const {
   TASK_CONTEXT_SCHEMA_VERSION,
   createTaskContextLedgerService,
 } = require('../domain/task-context-ledger-service.cjs');
+const { readAgentPreferences } = require('../domain/agent-model-choice.cjs');
 const { createAgentExecutionPreflightService } = require('../domain/agent-execution-preflight-service.cjs');
 const { createAgentRuntimeContextPack } = require('../domain/agent-runtime-context-pack.cjs');
 const {
@@ -79,6 +80,9 @@ function buildAgentInstructionsFieldSemantics() {
     people: {
       agentInstructions: AGENT_BEHAVIOR_FIELD_GUIDANCE,
       agentOperationalInstructions: AGENT_OPERATIONAL_FIELD_GUIDANCE,
+      modelPreference: 'preferred model for this agent; a preference only, because Omvra cannot change the model of a chat that connects over MCP',
+      providerPreference: 'provider the preferred model belongs to: claude, codex, or acp for another ACP agent',
+      preferredSkills: 'skill names this agent should use when available; a name Omvra does not know is not checked, not missing',
     },
   };
 }
@@ -1414,6 +1418,7 @@ function buildMcpTaskExecutionSchema() {
     ],
     lookupHints: [
       'Use tasks.list with assigneeId to find assigned work.',
+      'For earlier work and past decisions, use tasks.list with a search and archiveVisibility "archived", then tasks.get for the full record.',
       'Use omvra://agents/{personId}/assigned to read agentic person metadata. agentInstructions shape role/persona and agentOperationalInstructions shape the preferred work method unless they conflict with higher-priority instructions, security boundaries, or tool/sandbox controls.',
       'During task execution, prefer task.assigneeId -> omvra://agents/{personId}/assigned as the deterministic assignee-context preflight.',
       'Call agent.resolve_task_context with the exact taskId before implementation work; use standard agentic operation when ok=false and canStart=true, and stop only when canStart=false.',
@@ -1784,6 +1789,13 @@ function resolveTimelineProjectExecutionContext(store, task) {
   };
 }
 
+// Quoted names are how the skill reader recognises a request, so the stored text stays untouched.
+function withPreferredSkills(instructions, skills) {
+  if (!skills.length) return instructions;
+  const names = skills.map(skill => `\`${skill.replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '')}\``);
+  return `${names.join(' ')}\n${instructions}`;
+}
+
 function resolveTaskExecutionContext(store, taskId, options = {}) {
   const preflight = resolvePersonTaskExecutionContext(store, taskId);
   if (!preflight.task) return preflight;
@@ -1791,8 +1803,9 @@ function resolveTaskExecutionContext(store, taskId, options = {}) {
   const projection = taskContextLedgerService.project(store, { taskId });
   const taskContext = projection.ok ? projection.taskContext : null;
   const preferences = store.get(PREFERENCES_KEY) || {};
+  const agentPreferences = readAgentPreferences(preflight.assignee);
   const skillResolution = preflight.context
-    ? resolveInstructionSkills(preflight.context.agentOperationalInstructions, {
+    ? resolveInstructionSkills(withPreferredSkills(preflight.context.agentOperationalInstructions, agentPreferences.skills), {
         skillsRoot: options.skillsRoot || preferences.skillsRoot,
         skillRoots: options.skillRoots || preferences.skillRoots,
         userDataPath: options.userDataPath || options.userSkillsRoot || preferences.userDataPath,
@@ -1815,6 +1828,8 @@ function resolveTaskExecutionContext(store, taskId, options = {}) {
     } : null,
     personaInstructions: preflight.context?.agentInstructions || '',
     operationalInstructions: preflight.context?.agentOperationalInstructions || '',
+    ...(agentPreferences.model ? { modelPreference: agentPreferences.model } : {}),
+    ...(agentPreferences.provider ? { providerPreference: agentPreferences.provider } : {}),
     requestedSkillIds: skillResolution.requestedSkillIds,
     skills: skillResolution.skills,
     unavailableSkills: skillResolution.unavailable,
@@ -1947,12 +1962,30 @@ const {
 const {
   prepare: prepareAgentExecution,
   confirmStart: confirmAgentExecutionStart,
+  resolveSessionModel: resolveAgentSessionModel,
 } = agentExecutionPreflightService;
 
 const appendAgentRuntimeOutcome = (store, ...args) => runtimeServiceCall('appendDurableOutcome',store,...args);
 const appendAgentRuntimeEvent = (store, ...args) => runtimeServiceCall('appendEvent',store,...args);
 const createAgentRuntimeSessionBinding = (store, ...args) => runtimeServiceCall('createBinding',store,...args);
 const evaluateAgentRuntimeGovernance = (store, ...args) => runtimeServiceCall('evaluateGovernance',store,...args);
+/** What each agent session used and who ran it. Sessions already removed from the history count as "not reported". */
+async function readAgentWorkHistory(store) {
+  const tasks = new Map(readArray(store, TASKS_KEY).map(task => [task.id, task]));
+  const records = readArray(store, TASK_CONTRIBUTION_ATTEMPTS_KEY);
+  const attempts = records.map(record => {
+    const contract = record.executionContract || {};
+    const contributionId = record.contributionId || contract.contributionId || null;
+    const contribution = tasks.get(record.taskId)?.collaboration?.contributions?.find(item => item.id === contributionId);
+    return { id: record.id, taskId: record.taskId, contributionId, personId: contract.contributorPersonId || contribution?.personId || contract.assigneeId || null };
+  });
+  const sessions = agentWorkServices.has(store) ? await runtimeServiceCall('usageTotals', store) : [];
+  const known = new Set(sessions.map(session => session.sessionId));
+  const removed = records.filter(record => record.sessionBindingId && !known.has(record.sessionBindingId)).map(record => ({
+    sessionId: record.sessionBindingId, taskId: record.taskId, contributionId: record.contributionId || null, attemptId: record.id, tokens: null,
+  }));
+  return { ok: true, sessions: [...sessions, ...removed], attempts };
+}
 const listAgentRuntimeSessions = (store, ...args) => runtimeServiceCall('list',store,...args);
 const prepareAgentRuntimeSessionArchive = (store, ...args) => runtimeServiceCall('prepareArchive',store,...args);
 const reconcileInterruptedAgentRuntimeSessions = (store, ...args) => runtimeServiceCall('reconcileInterrupted',store,...args);
@@ -2065,6 +2098,7 @@ module.exports = {
   resolveTaskExecutionContext,
   prepareAgentExecution,
   confirmAgentExecutionStart,
+  resolveAgentSessionModel,
   createAgentRuntimeSessionBinding,
   updateAgentRuntimeSessionBinding,
   appendAgentRuntimeEvent,
@@ -2072,6 +2106,7 @@ module.exports = {
   finalizeAgentRuntimeAttempt,
   appendAgentRuntimeOutcome,
   evaluateAgentRuntimeGovernance,
+  readAgentWorkHistory,
   listAgentRuntimeSessions: listAgentRuntimeSessionsWithTaskExecution,
   prepareAgentRuntimeSessionArchive,
   reconcileInterruptedAgentRuntimeSessions,

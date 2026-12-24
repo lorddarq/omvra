@@ -110,6 +110,9 @@ export interface McpWorkspaceSnapshot {
       people?: {
         agentInstructions?: string;
         agentOperationalInstructions?: string;
+        modelPreference?: string;
+        providerPreference?: string;
+        preferredSkills?: string;
       };
     };
     [key: string]: unknown;

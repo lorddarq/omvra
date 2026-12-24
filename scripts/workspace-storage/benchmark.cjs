@@ -6,16 +6,19 @@
 // "full-list" is what the interface sent before record-level saves: every task.
 // "record" is what it sends now: the changed fields of one task.
 // Blocking time covers what the main process does synchronously for one save:
-// decode the IPC message, read the store, apply the change, write the file.
+// decode the IPC message, read the store, apply the change, write it, and tell
+// listeners which keys changed.
+//
+// Each size runs on the JSON file and on the database.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const v8 = require('node:v8');
 const { performance } = require('node:perf_hooks');
-const StoreModule = require('electron-store');
+const Store = require('electron-store');
 const { registerStoreIpcHandlers } = require('../../electron/ipc/store.cjs');
+const { openWorkspace } = require('../../electron/services/workspace-open.cjs');
 
-const Store = StoreModule.default || StoreModule;
 const TASKS_KEY = 'omvra.tasks.v1';
 const PREFERENCES_KEY = 'omvra.preferences.v1';
 const TODAY_TASKS = 650;
@@ -50,11 +53,29 @@ function summarize(samples) {
   return { medianMs: at(0.5), p95Ms: at(0.95) };
 }
 
-function measure(scale) {
+function measure(scale, storage = 'json') {
+  const quiet = { log() {}, warn() {}, error() {} };
+  const open = cwd => openWorkspace({ Store, directory: cwd, name: 'benchmark', allowMove: storage === 'database', logger: quiet });
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'omvra-storage-benchmark-'));
   try {
-    const store = new Store({ name: 'benchmark', cwd });
-    Object.entries(makeWorkspace(scale)).forEach(([key, value]) => store.set(key, value));
+    const seed = new Store({ name: 'benchmark', cwd });
+    Object.entries(makeWorkspace(scale)).forEach(([key, value]) => seed.set(key, value));
+    const moveStarted = performance.now();
+    let workspace = open(cwd);
+    const moveMs = Number((performance.now() - moveStarted).toFixed(0));
+    const { store } = workspace;
+    store.onDidChangeKeys(change => void change.changedKeys);
+    const walFile = `${store.databasePath}-wal`;
+    // SQLite reuses its log file, so count what one save adds after emptying it.
+    const writtenBytes = save => {
+      if (storage === 'json') { save(); return fs.statSync(store.path).size; }
+      const { DatabaseSync } = require('node:sqlite');
+      const other = new DatabaseSync(store.databasePath);
+      other.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+      other.close();
+      save();
+      return fs.statSync(walFile).size;
+    };
     const handlers = new Map();
     registerStoreIpcHandlers({ ipcMain: { handle: (name, handler) => handlers.set(name, handler), on: () => {} }, store, preferencesKey: PREFERENCES_KEY });
     const tasks = store.get(TASKS_KEY);
@@ -70,7 +91,7 @@ function measure(scale) {
         return ['store/apply-changes', { changes: [change] }];
       };
     }
-    const result = { tasks: tasks.length, fileBytes: fs.statSync(store.path).size };
+    const result = { storage, tasks: tasks.length, fileBytes: store.getUsage().workspaceBytes, ...(storage === 'database' ? { moveMs } : {}) };
     for (const [mode, build] of Object.entries(modes)) {
       if (mode === 'record') store.set(TASKS_KEY, tasks);
       const blocked = [];
@@ -83,15 +104,19 @@ function measure(scale) {
         handlers.get(channel)({}, v8.deserialize(message));
         blocked.push(performance.now() - started);
       }
-      result[mode] = { ipcBytes, diskBytes: fs.statSync(store.path).size, ...summarize(blocked) };
+      const [channel, payload] = build(`${mode} size check`);
+      const diskBytes = writtenBytes(() => handlers.get(channel)({}, structuredClone(payload)));
+      result[mode] = { ipcBytes, diskBytes, ...summarize(blocked) };
     }
     const startup = [];
     for (let run = 0; run < RUNS[scale]; run += 1) {
+      workspace.close();
       const started = performance.now();
-      const reopened = new Store({ name: 'benchmark', cwd });
-      v8.deserialize(v8.serialize(reopened.get(TASKS_KEY)));
+      workspace = open(cwd);
+      v8.deserialize(v8.serialize(workspace.store.read(TASKS_KEY)));
       startup.push(performance.now() - started);
     }
+    workspace.close();
     result.openWorkspace = summarize(startup);
     return result;
   } finally {
@@ -100,7 +125,7 @@ function measure(scale) {
 }
 
 if (require.main === module) {
-  console.log(JSON.stringify({ node: process.version, platform: `${process.platform}-${process.arch}`, today: measure(1), tenTimes: measure(10) }, null, 2));
+  console.log(JSON.stringify({ node: process.version, platform: `${process.platform}-${process.arch}`, runs: ['json', 'database'].flatMap(storage => [measure(1, storage), measure(10, storage)]) }, null, 2));
 }
 
 module.exports = { makeWorkspace, measure };

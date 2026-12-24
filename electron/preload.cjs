@@ -108,6 +108,7 @@ contextBridge.exposeInMainWorld('electron', {
 
   skills: {
     pickDirectory: () => ipcRenderer.invoke('skills/pick-directory'),
+    describe: (instructions) => ipcRenderer.invoke('skills/describe', instructions),
   },
 
   // Open external (validated in main)
@@ -157,6 +158,7 @@ contextBridge.exposeInMainWorld('electron', {
       updateBinding: (payload) => ipcRenderer.invoke('agent-runtime/sessions/update-binding', payload),
       appendEvent: (payload) => ipcRenderer.invoke('agent-runtime/sessions/append-event', payload),
       evaluateGovernance: (payload) => ipcRenderer.invoke('agent-runtime/sessions/evaluate-governance', payload),
+      workHistory: () => ipcRenderer.invoke('agent-runtime/sessions/work-history'),
       appendOutcome: (payload) => ipcRenderer.invoke('agent-runtime/sessions/append-outcome', payload),
       prepareArchive: (bindingId) => ipcRenderer.invoke('agent-runtime/sessions/prepare-archive', bindingId),
       start: (payload) => ipcRenderer.invoke('agent-runtime/sessions/start', payload),

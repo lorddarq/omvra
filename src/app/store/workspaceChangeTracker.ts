@@ -42,7 +42,7 @@ const KNOWN_FIELDS: Record<string, Record<string, true>> = {
     completedAt: true, autoArchiveSuppressed: true, id: true, __mcpRevision: true, title: true, createdAt: true,
     status: true, notes: true, startDate: true, endDate: true, color: true, size: true, complexity: true,
     blocked: true, priority: true, swimlaneOnly: true, swimlaneId: true, projectIds: true, assigneeId: true,
-    collaboration: true, project: true, milestoneId: true, dependencyIds: true, parentTaskId: true,
+    collaboration: true, formerContributors: true, project: true, milestoneId: true, dependencyIds: true, parentTaskId: true,
     timeSpentMinutes: true, timeSpentNote: true, timeEntries: true, attachments: true, comments: true,
     repositoryFolder: true, mcpUpdatedAt: true, mcpLastActor: true, archived: true, archivedAt: true,
   } satisfies Record<keyof Task, true>,
@@ -51,7 +51,8 @@ const KNOWN_FIELDS: Record<string, Record<string, true>> = {
   } satisfies Record<keyof TimelineSwimlane, true>,
   [PEOPLE_KEY]: {
     id: true, name: true, role: true, kind: true, avatar: true, color: true, agentInstructions: true,
-    agentOperationalInstructions: true, availableForSubagentDelegation: true,
+    agentOperationalInstructions: true, availableForSubagentDelegation: true, modelPreference: true,
+    providerPreference: true, preferredSkills: true,
   } satisfies Record<keyof Person, true>,
   [MILESTONES_KEY]: {
     id: true, convexId: true, title: true, projectIds: true, projectId: true, startDate: true, endDate: true,

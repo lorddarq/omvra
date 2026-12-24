@@ -49,7 +49,14 @@ export interface Person {
   agentInstructions?: string;
   agentOperationalInstructions?: string;
   availableForSubagentDelegation?: boolean;
+  /** The model this agent should run on. A connection that cannot offer it uses its own default. */
+  modelPreference?: string;
+  providerPreference?: AgentProvider;
+  /** Skill names, whether or not Omvra knows them. */
+  preferredSkills?: string[];
 }
+
+export type AgentProvider = 'claude' | 'codex' | 'acp';
 
 export type TaskContributionRole = 'contributor' | 'subagent';
 export type TaskContributionState = 'pending' | 'working' | 'submitted' | 'revision-requested' | 'accepted' | 'blocked';
@@ -118,6 +125,15 @@ export interface AutoArchivePolicy {
   enabledAt?: string;
 }
 
+/** Kept on a task when a person or agent is removed, so past figures can still name them. */
+export interface FormerContributor {
+  id: string;
+  name: string;
+  role?: string;
+  kind: PersonKind;
+  led: boolean;
+}
+
 export interface Task {
   completedAt?: string;
   autoArchiveSuppressed?: boolean;
@@ -139,6 +155,7 @@ export interface Task {
   projectIds?: string[]; // Projects this task belongs to
   assigneeId?: string; // Person assigned to this task
   collaboration?: TaskCollaborationV1;
+  formerContributors?: FormerContributor[];
   project?: string; // Project this task belongs to
   milestoneId?: string; // Primary roadmap milestone this task contributes to
   dependencyIds?: string[]; // Roadmap-only dependencies used for milestone planning arrows

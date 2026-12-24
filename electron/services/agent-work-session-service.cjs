@@ -98,6 +98,8 @@ function createAgentWorkSessionService({repository,store,attachBindingToAttempt,
     const data=await repository.governance({bindingId:input.bindingId});
     return domainService({readBindings:()=>[data.binding],readGovernance:()=>data}).evaluateGovernance(store,input);
   }
+  // Every session's reported tokens, for project figures.
+  const usageTotals=async()=>(await repository.usageTotals()).sessions;
   async function prepareArchive(_store,bindingId) {
     const binding=await load(bindingId);
     if(binding.state==='starting'||['queued','starting','active','waiting-input','cancelling'].includes(binding.turn?.state)) return {ok:false,error:'ACP_SESSION_ACTIVE'};
@@ -114,7 +116,7 @@ function createAgentWorkSessionService({repository,store,attachBindingToAttempt,
     }
   }
   const maintenance=createAgentWorkMaintenance({repository,store});
-  return {maintenance,createBinding,updateBinding,completeTurn,appendEvent,list,appendDurableOutcome,evaluateGovernance,prepareArchive,resetTaskCache,reconcileInterrupted:()=>list(store,{includeEvents:false}),close:async()=>{await maintenance.close();await repository.close();}};
+  return {maintenance,createBinding,updateBinding,completeTurn,appendEvent,list,appendDurableOutcome,evaluateGovernance,usageTotals,prepareArchive,resetTaskCache,reconcileInterrupted:()=>list(store,{includeEvents:false}),close:async()=>{await maintenance.close();await repository.close();}};
 }
 async function openAgentWorkSessionService(options) {
   if(options.store.get(STORAGE_KEY)) {

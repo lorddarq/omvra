@@ -1,6 +1,7 @@
 const { randomUUID } = require('node:crypto');
 const { createNativeRuntimeClient } = require('./agent-runtime-protocol-client.cjs');
 const { createAgentRuntimeContextPack } = require('../domain/agent-runtime-context-pack.cjs');
+const { isSameModel, reportedModel } = require('../domain/agent-model-choice.cjs');
 const { issueScopedMcpGrant, revokeScopedMcpGrant } = require('./agent-runtime-mcp-grant.cjs');
 
 const ACTIVE_TURN_STATES = new Set(['queued', 'starting', 'active', 'waiting-input', 'cancelling']);
@@ -39,6 +40,7 @@ function createAgentRuntimeSessionRunner({
   listSessions,
   getTaskById = null,
   resolveTaskContext = null,
+  resolveSessionModel = null,
   listTaskContext = null,
   getTaskContextEntry = null,
   ensureMcpReady = null,
@@ -795,9 +797,13 @@ function createAgentRuntimeSessionRunner({
       const negotiated = await client.initialize();
       if (disposed) throw Object.assign(new Error('The app is shutting down.'), { code: 'ACP_APP_SHUTDOWN' });
       log('info', 'runtime.initialized', { bindingId: binding.id, authentication: negotiated.authentication || 'unknown', capabilities: Object.keys(negotiated.capabilities || {}).filter(key => negotiated.capabilities[key] === true) });
-      const session = await client.startSession();
+      const selectedModel = confirmed.model?.selected;
+      const session = await (selectedModel ? client.startSession({ model: selectedModel }) : client.startSession());
       if (disposed) throw Object.assign(new Error('The app is shutting down.'), { code: 'ACP_APP_SHUTDOWN' });
-      log('info', 'session.created', { bindingId: binding.id });
+      const expectedModel = confirmed.model?.effective || null;
+      const actualModel = reportedModel(session.configuration);
+      const modelDifference = isSameModel(expectedModel, actualModel) ? null : { expected: expectedModel, actual: actualModel };
+      log(modelDifference ? 'warn' : 'info', 'session.created', { bindingId: binding.id, ...(modelDifference ? { modelDifference } : {}) });
       const ready = await updateBinding(store, {
         bindingId: binding.id,
         expectedRevision: (await bindingFor(binding.id)).revision,
@@ -817,7 +823,7 @@ function createAgentRuntimeSessionRunner({
       }
       log('info', 'session.ready', { taskId: payload.taskId, bindingId: binding.id, runtimeProfileId: profile.id });
       const current = (await bindingFor(binding.id)) || ready.binding;
-      return { ok: true, state: current.state, binding: current, attempt, task: started.task, preflight: confirmed };
+      return { ok: true, state: current.state, binding: current, attempt, task: started.task, preflight: confirmed, ...(modelDifference ? { modelDifference } : {}) };
     } catch (error) {
       releaseClient(binding.id);
       (await syncTurnState(binding.id, 'failed', { reason: error.code || 'protocol-error' }));
@@ -1000,7 +1006,8 @@ function createAgentRuntimeSessionRunner({
       attachClient(starting.binding, client);
       const negotiated = await client.initialize();
       if (disposed) throw Object.assign(new Error('The app is shutting down.'), { code: 'ACP_APP_SHUTDOWN' });
-      const session = await client.resumeSession(current.opaqueSessionRef);
+      const selectedModel = current.scope?.kind === 'task' ? resolveSessionModel?.(store, { taskId: current.scope.taskId, executionProfileId: current.runtimeProfileId }) : null;
+      const session = await (selectedModel ? client.resumeSession(current.opaqueSessionRef, { model: selectedModel }) : client.resumeSession(current.opaqueSessionRef));
       if (disposed) throw Object.assign(new Error('The app is shutting down.'), { code: 'ACP_APP_SHUTDOWN' });
       const ready = await updateBinding(store, {
         bindingId,

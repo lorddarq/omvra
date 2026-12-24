@@ -1,3 +1,4 @@
+const { searchTasks } = require('../domain/task-search.cjs');
 const {
   getMcpCapabilityProfile,
   buildMcpAuditSummary,
@@ -151,13 +152,15 @@ function handleToolCall(store, req, params, { skillsRoot, userSkillsRoot, emitRu
       return { result: makeToolResult(getWorkspaceSnapshot(store)) };
 
     case 'tasks.list': {
-      const tasks = listTasks(store, { ...args, archiveVisibility: args.archiveVisibility || 'active' });
+      const found = searchTasks(filters => listTasks(store, filters), args);
       const hasFilters = ['status', 'assigneeId', 'projectId', 'search'].some(key => typeof args[key] === 'string' && args[key].trim());
       return {
-        result: makeToolResult({ tasks }, {
-          resultText: tasks.length > 0 || !hasFilters
+        result: makeToolResult(found, {
+          resultText: found.tasks.length > 0 || !hasFilters
             ? undefined
-            : 'Not found: no tasks matched the supplied filters.',
+            : found.archivedMatches
+              ? `No active tasks matched the supplied filters. ${found.archivedHint}`
+              : 'Not found: no tasks matched the supplied filters.',
         }),
       };
     }
@@ -963,6 +966,7 @@ function handleToolCall(store, req, params, { skillsRoot, userSkillsRoot, emitRu
         note: args.note,
         expectedRevision: args.expectedRevision,
         actor: 'mcp-agent',
+        actorPersonId: args.actorPersonId,
       });
       if (!result.ok) {
         recordWriteAttempt(store, req, {

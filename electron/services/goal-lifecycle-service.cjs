@@ -65,15 +65,8 @@ function readArray(store, key) {
 }
 
 function writeExecutionState(store, executions, events) {
-  const storedSnapshot = store?.store;
-  const storeDescriptor = Object.getOwnPropertyDescriptor(store, 'store')
-    || Object.getOwnPropertyDescriptor(Object.getPrototypeOf(store) || {}, 'store');
-  if (storedSnapshot && typeof storedSnapshot === 'object' && storeDescriptor?.set) {
-    store.store = {
-      ...storedSnapshot,
-      [EXECUTIONS_KEY]: executions,
-      [EVENTS_KEY]: events,
-    };
+  if (typeof store.setMany === 'function') {
+    store.setMany({ [EXECUTIONS_KEY]: executions, [EVENTS_KEY]: events });
     return;
   }
   store.set(EXECUTIONS_KEY, executions);

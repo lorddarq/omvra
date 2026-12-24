@@ -906,6 +906,12 @@ test('logTaskTime appends approximate time and increments total minutes', () => 
   assert.equal(logged.task.timeSpentNote, 'Approximate implementation pass');
   assert.equal(logged.task.timeEntries.length, 1);
   assert.equal(logged.task.timeEntries[0].minutes, 35);
+  assert.equal(logged.task.timeEntries[0].actor, 'agent');
+
+  store.set('omvra.people.v1', [{ id: 'edgar', name: 'Edgar', kind: 'agentic' }]);
+  const byEdgar = { taskId: task.id, minutes: 10, actorPersonId: 'edgar', expectedRevision: logged.task[MCP_TASK_REV_FIELD] };
+  assert.equal(logTaskTime(store, { ...byEdgar, actorPersonId: 'nobody' }).error, 'PERSON_NOT_FOUND');
+  assert.equal(logTaskTime(store, byEdgar).task.timeEntries[1].actor, 'edgar');
   assert.equal(logged.task[MCP_TASK_REV_FIELD], revision + 1);
 });
 
@@ -1152,4 +1158,28 @@ test('workspace-service declares each shared normalization helper exactly once',
     1,
     'a second normalizeString declaration would silently override the first via function hoisting'
   );
+});
+
+test('an outside chat reads the agent model as a preference and unknown skills as unchecked', () => {
+  const service = require('./workspace-service.cjs');
+  const run = preferences => {
+    const values = new Map([
+      ['omvra.people.v1', [{ id: 'edgar', name: 'Edgar', role: 'Engineer', kind: 'agentic', agentInstructions: 'Be direct.', agentOperationalInstructions: 'Read first.', ...preferences }]],
+      [TASKS_KEY, [{ id: 'task-1', title: 'Work', status: 'open', assigneeId: 'edgar' }]],
+    ]);
+    const store = { get: key => values.get(key), set: (key, value) => values.set(key, value) };
+    return { context: service.resolveTaskExecutionContext(store, 'task-1'), assigned: service.listAssignedWorkForAgent(store, { personId: 'edgar' }) };
+  };
+  const { context, assigned } = run({ modelPreference: 'claude-opus-5-6', providerPreference: 'claude', preferredSkills: ['House style'] });
+  assert.match(context.executionContract.text, /Preferred model: claude-opus-5-6 on Claude\. This is a preference/);
+  assert.deepEqual(context.executionProfile.runtimeUnverifiedSkills.map(skill => skill.skillId), ['house-style']);
+  assert.deepEqual(context.executionProfile.unavailableSkills, []);
+  assert.equal(context.executionProfile.operationalInstructions, 'Read first.');
+  assert.equal(assigned.person.modelPreference, 'claude-opus-5-6');
+  assert.deepEqual(assigned.person.preferredSkills, ['House style']);
+
+  const plain = run({});
+  assert.doesNotMatch(plain.context.executionContract.text, /Preferred model/);
+  assert.equal(Object.hasOwn(plain.context.executionProfile, 'modelPreference'), false);
+  assert.deepEqual(plain.context.executionProfile.requestedSkillIds, []);
 });

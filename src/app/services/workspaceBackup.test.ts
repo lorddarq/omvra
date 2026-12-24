@@ -1,5 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createRequire } from 'node:module';
 import {
   buildGoalPolicyBackupPayload,
   buildWorkspaceBackupPayload,
@@ -426,4 +430,72 @@ test('workspace backup preserves deliverable contracts and separate supporting a
   const repaired = repairWorkspaceBackupPayload({ version: 2, projects: [], people: [], tasks: [], milestones: [], statusColumns: fallbackStatusColumns, preferences: {}, electronStore: { 'omvra.goals.v1': [goal] } }, { fallbackStatusColumns, fallbackPreferences: createDefaultWorkspacePreferences(fallbackStatusColumns) });
   assert.equal(repaired.ok, true);
   assert.deepEqual(repaired.electronStoreSnapshot['omvra.goals.v1'], [goal]);
+});
+
+test('workspace backup restores agent model, provider and skills', () => {
+  const preferences = { modelPreference: 'claude-opus-5-6', providerPreference: 'claude' as const, preferredSkills: ['tdd', 'House style'] };
+  const people = [{ id: 'agent-1', name: 'Edgar', role: 'Engineer', kind: 'agentic' as const, ...preferences }];
+  const saved = JSON.parse(JSON.stringify({ version: 2, tasks: [], milestones: [], projects: [], people, statusColumns: fallbackStatusColumns, preferences: {} }));
+  const { modelPreference, providerPreference, preferredSkills } = repairWorkspaceBackupPayload(saved, { fallbackStatusColumns, fallbackPreferences: createDefaultWorkspacePreferences(fallbackStatusColumns) }).people[0];
+  assert.deepEqual({ modelPreference, providerPreference, preferredSkills }, preferences);
+});
+
+test('a 1.0 backup restored into the 2.0 database equals the same workspace upgraded in place', () => {
+  const require = createRequire(import.meta.url);
+  const Store = require('electron-store');
+  const { openWorkspace } = require('../../../electron/services/workspace-open.cjs');
+  const { registerStoreIpcHandlers } = require('../../../electron/ipc/store.cjs');
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'omvra-backup-'));
+  const quiet = { log() {}, warn() {}, error() {} };
+  const open = (name: string) => openWorkspace({ Store, directory, name, allowMove: true, logger: quiet });
+  const handlersFor = (store: unknown) => {
+    const handlers = new Map<string, (...args: unknown[]) => unknown>();
+    registerStoreIpcHandlers({ ipcMain: { handle: (name: string, handler: (...args: unknown[]) => unknown) => handlers.set(name, handler), on: () => {} }, store, preferencesKey: 'omvra.preferences.v1' });
+    return handlers;
+  };
+  try {
+    const projects = [{ id: 'p', name: 'Project', color: '#3b82f6' }];
+    const task = (id: string, extra = {}) => ({
+      id, title: `Task ${id}`, status: 'open', projectIds: ['p'], project: 'Project', size: 'l', complexity: 'high', priority: 'high', blocked: false,
+      dependencyIds: [], timeSpentMinutes: 45, timeEntries: [{ id: 't', minutes: 45, loggedAt: '2026-01-01T00:00:00.000Z' }],
+      attachments: [{ id: 'f', name: 'a.txt', path: '/made-up/a.txt', uri: 'file:///made-up/a.txt', addedAt: '2026-01-01T00:00:00.000Z' }],
+      comments: [{ id: 'c', author: 'You', content: 'Kept', createdAt: '2026-01-01T00:00:00.000Z' }],
+      autoArchiveSuppressed: false, archived: false, __mcpRevision: 7, fieldFromTheFuture: { kept: true }, ...extra,
+    });
+    const saved = {
+      'omvra.tasks.v1': [task('b', { dependencyIds: ['a'], milestoneId: 'm', assigneeId: 'person' }), task('a', { archived: true, archivedAt: '2026-02-01T00:00:00.000Z' })],
+      'omvra.swimlanes.v1': projects,
+      'omvra.milestones.v1': [{ id: 'm', title: 'Milestone', projectIds: ['p'], projectId: 'p', endDate: '2026-03-01', linkedTaskIds: ['b'], archived: false, __mcpRevision: 2 }],
+      'omvra.people.v1': [{ id: 'person', name: 'Made up', role: 'Engineer', kind: 'human', availableForSubagentDelegation: false, color: '#ec4899' }],
+      'omvra.statusColumns.v1': fallbackStatusColumns,
+      'omvra.taskContributionAttempts.v1': [{ id: 'attempt', taskId: 'b' }],
+      'omvra.taskContextEntries.v1': [{ id: 'entry', taskId: 'b' }],
+      'omvra.goalEvidence.v1': [{ id: 'evidence' }],
+    };
+    const old = new Store({ name: 'upgraded', cwd: directory });
+    old.set(saved);
+    const electronStore = getPortableElectronStoreSnapshotFromExport(handlersFor(old).get('store/export')!());
+    const backup = JSON.parse(JSON.stringify(buildWorkspaceBackupPayload({
+      tasks: saved['omvra.tasks.v1'], milestones: saved['omvra.milestones.v1'], projects, people: saved['omvra.people.v1'], statusColumns: fallbackStatusColumns,
+      preferences: createDefaultWorkspacePreferences(fallbackStatusColumns), storage: {}, electronStore,
+    } as never)));
+    const repaired = repairWorkspaceBackupPayload(backup, { fallbackStatusColumns, fallbackPreferences: createDefaultWorkspacePreferences(fallbackStatusColumns), allowFallbackForMissingArrays: false } as never);
+    assert.equal(repaired.ok, true, repaired.error);
+
+    const upgraded = open('upgraded');
+    const restored = open('restored');
+    // The two writes a restore makes: the saved keys, then the lists the interface holds.
+    const handlers = handlersFor(restored.store);
+    handlers.get('store/set-many')!(null, repaired.electronStoreSnapshot);
+    const lists = { 'omvra.tasks.v1': repaired.tasks, 'omvra.milestones.v1': repaired.milestones, 'omvra.swimlanes.v1': repaired.projects, 'omvra.people.v1': repaired.people };
+    handlers.get('store/apply-changes')!(null, { changes: Object.entries(lists).map(([key, value]) => ({ type: 'replace', key, value })) });
+    for (const key of Object.keys(saved)) {
+      assert.deepEqual(restored.store.get(key), upgraded.store.get(key), key);
+      assert.deepEqual(upgraded.store.get(key), saved[key as keyof typeof saved], key);
+    }
+    upgraded.close();
+    restored.close();
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
 });

@@ -1,6 +1,7 @@
 const { randomUUID } = require("crypto");
 const fs = require("fs");
 const path = require("path");
+const { matchedFields } = require("./task-search.cjs");
 
 function createTaskService({
   activityLogMaxEntries,
@@ -190,9 +191,7 @@ function createTaskService({
       }
   
       if (search) {
-        const title = String(task.title || '').toLowerCase();
-        const notes = String(task.notes || '').toLowerCase();
-        if (!title.includes(search) && !notes.includes(search)) return false;
+        if (!matchedFields(task, search).length) return false;
       }
   
       return true;
@@ -980,10 +979,15 @@ function createTaskService({
     note,
     expectedRevision,
     actor = 'agent',
+    actorPersonId,
   } = {}) {
     const normalizedTaskId = normalizeString(taskId).trim();
     if (!normalizedTaskId) {
       return { ok: false, error: 'TASK_ID_REQUIRED', message: 'taskId is required.' };
+    }
+    const personId = normalizeString(actorPersonId).trim();
+    if (personId && !readPeople(store).some(person => person.id === personId)) {
+      return { ok: false, error: 'PERSON_NOT_FOUND', message: `Person "${personId}" was not found.` };
     }
   
     const normalizedMinutes = normalizePositiveInteger(minutes);
@@ -1002,7 +1006,7 @@ function createTaskService({
         minutes: normalizedMinutes,
         note: normalizeString(note).trim() || undefined,
         loggedAt: new Date().toISOString(),
-        actor,
+        actor: personId || actor,
       };
       const currentTotal = normalizePositiveInteger(task.timeSpentMinutes) || 0;
       return {

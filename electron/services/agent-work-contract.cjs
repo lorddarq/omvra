@@ -134,7 +134,7 @@ function normalizeCommand(method, input = {}) {
     if (input.dismiss !== undefined && typeof input.dismiss !== 'boolean') fail('INVALID_AGENT_WORK_INPUT');
     return { id: identifier(input.id), dismiss: input.dismiss === true };
   }
-  if (['metrics', 'prune', 'checkpoint', 'compact', 'close', 'migrationVerify'].includes(method)) { object(input, []); return {}; }
+  if (['metrics', 'usageTotals', 'prune', 'checkpoint', 'compact', 'close', 'migrationVerify'].includes(method)) { object(input, []); return {}; }
   fail('INVALID_AGENT_WORK_COMMAND');
 }
 // Only source fields represented by the six-table schema participate in migration verification.

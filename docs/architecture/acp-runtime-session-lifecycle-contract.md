@@ -138,6 +138,20 @@ interface AgentRuntimeDefaultsV1 {
 
 The profile contains launch configuration only. Provider name, implementation/version, model/mode, capabilities, availability, authentication state, and usage are runtime observations. Credentials, tokens, cookies, provider account IDs, and billing instruments are forbidden.
 
+### Model choice
+
+A person record may carry `modelPreference`, `providerPreference` (`claude`, `codex` or `acp`) and `preferredSkills`. The rules live in `electron/domain/agent-model-choice.cjs`.
+
+1. **Order:** the task's requested model, then the assigned agent, then the connection's preferred model, then the runtime's own default. The connection is itself resolved project first, then app default.
+2. **Another provider:** the agent's model is not sent. The connection's default is used, and automatic start waits until a person has seen the warning. A generic ACP connection counts as a match when it lists the model.
+3. **No model list (Claude):** the model is passed on only when the agent states the Claude provider.
+4. **What runs:** the chosen model is sent when a session starts. If the runtime reports a different one, the start panel says so. Claude does not report its model at start.
+5. **Continuing:** a resumed task session uses the agent's current settings. Generic ACP has no model field on resume, so the session keeps its model.
+6. **Outside chats over MCP:** MCP gives a server no control over the model of the chat that connects to it. The model is sent in the execution contract as a preference, with a request to name the model used.
+7. **Skills:** a name Omvra does not know is "not checked", never "missing". Until the list is edited it shows the names found in the operational instructions, which are never rewritten.
+
+Goal nodes do not use these preferences yet.
+
 Runtime resolution uses exactly this order:
 
 1. execution request override;

@@ -5,6 +5,7 @@ const { registerStoreIpcHandlers } = require('./store.cjs');
 const { registerGoalIpcHandlers } = require('./goals.cjs');
 const { registerDocumentIpcHandlers, sanitizePdfFileName } = require('./documents.cjs');
 const { registerAttachmentIpcHandlers } = require('./attachments.cjs');
+const { registerSkillIpcHandlers } = require('./skills.cjs');
 const { registerExternalLinkIpcHandlers } = require('./external-links.cjs');
 const { registerRuntimeIpcHandlers } = require('./runtime.cjs');
 const { registerAgentRuntimeIpcHandlers } = require('./agent-runtime.cjs');
@@ -236,6 +237,7 @@ test('agent runtime registrar validates writes and keeps custom schemes behind i
     store,
     shell: { openExternal: async url => { opened = url; } },
     evaluateAgentRuntimeGovernance: payload => ({ ok: true, bindingId: payload.bindingId, action: 'warn' }),
+    readAgentWorkHistory: async () => ({ ok: true, sessions: [], attempts: [] }),
     continueAgentRuntimeTaskSession: bindingId => ({ ok: true, bindingId }),
     resolveManagedWorkspace: taskId => ({ workspacePath: `/tmp/agent-workspaces/${taskId}`, source: 'scratch-workspace' }),
   });
@@ -253,6 +255,7 @@ test('agent runtime registrar validates writes and keeps custom schemes behind i
   assert.equal(handlers.has('agent-runtime/test-connection'), true);
   assert.deepEqual((await handlers.get('agent-runtime/resolve-managed-workspace')(null, 'task-1')).value, { workspacePath: '/tmp/agent-workspaces/task-1', source: 'scratch-workspace' });
   assert.deepEqual(await handlers.get('agent-runtime/sessions/evaluate-governance')(null, { bindingId: 'binding-1' }), { ok: true, bindingId: 'binding-1', action: 'warn' });
+  assert.deepEqual(await handlers.get('agent-runtime/sessions/work-history')(), { ok: true, sessions: [], attempts: [] });
   assert.deepEqual(await handlers.get('agent-runtime/sessions/continue-task')(null, 'binding-1'), { ok: true, bindingId: 'binding-1' });
 });
 
@@ -314,4 +317,14 @@ test('runtime request IPC preserves permission arrays and numeric zero through r
   const response={action:'accept',content:{approved:true}};
   assert.equal((await handlers.get('agent-runtime/sessions/respond')(null,{bindingId:'b',requestId:requests[0].requestId,result:response})).ok,true);
   assert.deepEqual(submitted,{bindingId:'b',requestId:0,result:response});
+});
+
+test('skill registrar lists known skills and the names an agent already uses', () => {
+  const { handlers, ipcMain } = createIpcHarness();
+  registerSkillIpcHandlers({ ipcMain, getOptions: () => ({ skillsRoot: require('node:path').join(__dirname, '../../src/skills') }) });
+  const result = handlers.get('skills/describe')(null, 'Run `npm`, then use `house-style`.');
+  assert.ok(result.known.length > 0);
+  assert.deepEqual(result.named, ['house-style']);
+  const known = handlers.get('skills/describe')(null, `Use \`${result.known[0]}\`.`);
+  assert.deepEqual(known.named, [result.known[0]]);
 });

@@ -280,6 +280,45 @@ test('Claude stream-json events become runner-compatible turn notifications', as
   client.close();
 });
 
+test('Claude running totals become what each turn added, reported before the turn ends', async () => {
+  const totals = [
+    { sonnet: { inputTokens: 10, cacheReadInputTokens: 80, cacheCreationInputTokens: 10, outputTokens: 20 } },
+    { sonnet: { inputTokens: 20, cacheReadInputTokens: 160, cacheCreationInputTokens: 20, outputTokens: 40 }, haiku: { inputTokens: 5, outputTokens: 5 } },
+    undefined,
+  ];
+  const child = createChild((message, currentChild) => {
+    if (message.type === 'user') currentChild.stdout.write(`${JSON.stringify({ type: 'result', subtype: 'success', modelUsage: totals.shift() })}\n`);
+  });
+  const client = createNativeRuntimeClient({ integrationMode: 'claude-stream-json-stdio', executablePath: '/usr/bin/claude' }, { workspacePath: '/tmp/workspace', spawnProcess: () => child });
+  const notifications = [];
+  client.onNotification(message => notifications.push(message));
+  const { sessionId } = await client.startSession();
+  for (let turn = 0; turn < 3; turn += 1) await client.prompt(sessionId, 'Go');
+  assert.deepEqual(notifications.map(message => message.method), ['turn/usage', 'turn/completed', 'turn/usage', 'turn/completed', 'turn/completed']);
+  assert.deepEqual(notifications.filter(message => message.method === 'turn/usage').map(message => message.params.usage), [
+    { aggregation: 'delta', inputTokens: 100, outputTokens: 20, totalTokens: 120 },
+    { aggregation: 'delta', inputTokens: 105, outputTokens: 25, totalTokens: 130 },
+  ]);
+  client.close();
+});
+
+test('Codex thread totals count only this session, also after resuming an older thread', async () => {
+  const child = createChild((message, currentChild) => { if (message.id !== undefined) respond(currentChild, message.id, message.method === 'turn/start' ? { turn: { id: 'turn-9' } } : { thread: { id: 'old' } }); });
+  const client = createNativeRuntimeClient({ integrationMode: 'codex-app-server-stdio', executablePath: '/usr/bin/codex' }, { workspacePath: '/tmp/workspace', spawnProcess: () => child });
+  const usage = [];
+  client.onNotification(message => { if (message.method === 'thread/tokenUsage/updated') usage.push(message.params.usage); });
+  const report = (threadId, total, last) => child.stdout.write(`${JSON.stringify({ method: 'thread/tokenUsage/updated', params: { threadId, turnId: 'turn-9', tokenUsage: { total: { inputTokens: total, outputTokens: 10, totalTokens: total + 10 }, last: { inputTokens: last, outputTokens: 0, totalTokens: last } } } })}\n`);
+  await client.resumeSession('old');
+  report('old', 5000, 200);
+  await client.prompt('old', 'Go');
+  report('old', 5300, 300);
+  report('old', 5300, 300);
+  report('old', 5400, 100);
+  assert.deepEqual(usage.map(item => item.totalTokens), [300, 100]);
+  assert.ok(usage.every(item => item.aggregation === 'delta'));
+  client.close();
+});
+
 test('Claude receives the Omvra MCP endpoint through native mcp-config', async () => {
   const launches = [];
   const client = createNativeRuntimeClient({ integrationMode: 'claude-stream-json-stdio', executablePath: '/usr/bin/claude' }, {
@@ -477,5 +516,15 @@ test('Claude permission controls preserve input privately and send allow or deny
   client.respond('permission-1',{decision:'accept'});
   assert.deepEqual(sent.at(-1),{type:'control_response',response:{subtype:'success',request_id:'permission-1',response:{behavior:'allow',updatedInput:{file_path:'/private/example'}}}});
   assert.throws(()=>client.respond('permission-1',{decision:'accept'}));
+  client.close();
+});
+
+test('a continued Claude session keeps the chosen model', async () => {
+  const launches = [];
+  const client = createNativeRuntimeClient({ integrationMode: 'claude-stream-json-stdio', executablePath: '/usr/bin/claude', modelPreference: 'sonnet' }, {
+    workspacePath: '/tmp/workspace', spawnProcess: (_command, args) => { launches.push(args); return createChild(() => {}); },
+  });
+  await client.resumeSession('00000000-0000-4000-8000-000000000001', { model: 'opus' });
+  assert.deepEqual(launches[0].slice(-2), ['--model', 'opus']);
   client.close();
 });

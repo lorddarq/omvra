@@ -1,3 +1,4 @@
+import type { PersonUpdates } from '../hooks/usePeopleActions';
 import type { AutoArchivePolicy } from '../types';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import {
@@ -115,7 +116,7 @@ export interface WorkspaceAdminActions {
   onSaveSwimlane: (swimlaneData: Partial<TimelineSwimlane>) => void;
   onDeleteSwimlane: (swimlaneId: string) => void;
   onAddPerson: (personData: Omit<Person, 'id'>) => void;
-  onUpdatePerson: (personId: string, updates: Pick<Person, 'name' | 'role' | 'kind' | 'agentInstructions' | 'agentOperationalInstructions' | 'availableForSubagentDelegation'>) => void;
+  onUpdatePerson: (personId: string, updates: PersonUpdates) => void;
   onDeletePerson: (personId: string) => void;
   onClosePreferences: () => void;
   onNukeLocalData: () => void;

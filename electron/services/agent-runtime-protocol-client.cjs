@@ -187,11 +187,10 @@ class JsonLineTransport {
         this.#fail(runtimeError('ACP_PROTOCOL_INCOMPATIBLE', 'Runtime emitted malformed JSON.'));
         return;
       }
-      const notification = typeof message.method === 'string'
-        ? message
-        : this.messageMapper?.(message);
-      if (notification && typeof notification.method === 'string') {
-        for (const listener of this.listeners) listener(notification);
+      const mapped = this.messageMapper ? this.messageMapper(message) : message;
+      const notifications = (Array.isArray(mapped) ? mapped : [mapped]).filter(item => typeof item?.method === 'string');
+      if (notifications.length) {
+        for (const notification of notifications) for (const listener of this.listeners) listener(notification);
       } else if (Object.prototype.hasOwnProperty.call(message, 'id') && this.pending.has(message.id)) {
         const pending = this.pending.get(message.id);
         this.pending.delete(message.id);
@@ -385,13 +384,45 @@ class AcpStdioClient {
   close() { this.notificationListeners.clear(); this.transport.close(); }
 }
 
+/**
+ * Turns a running total into what was added since the last report, so a resumed
+ * session never counts earlier work again. Cached input is part of the input.
+ */
+class UsageCounter {
+  constructor() { this.previous = { input: 0, output: 0 }; }
+
+  skipTo(total) { this.previous = total; }
+
+  advance(total) {
+    const previous = this.previous;
+    if (total.input + total.output <= 0) return null;
+    this.previous = total;
+    // A smaller total means the provider started counting again.
+    const restarted = total.input < previous.input || total.output < previous.output;
+    const inputTokens = total.input - (restarted ? 0 : previous.input);
+    const outputTokens = total.output - (restarted ? 0 : previous.output);
+    if (inputTokens + outputTokens === 0) return null;
+    return { aggregation: 'delta', inputTokens, outputTokens, totalTokens: inputTokens + outputTokens };
+  }
+}
+
+const tokenCount = value => Number.isSafeInteger(value) && value > 0 ? value : 0;
+const codexTotal = usage => ({ input: tokenCount(usage?.inputTokens), output: tokenCount(usage?.outputTokens) });
+function claudeTotal(modelUsage) {
+  return Object.values(modelUsage || {}).reduce((total, model) => ({
+    input: total.input + tokenCount(model?.inputTokens) + tokenCount(model?.cacheReadInputTokens) + tokenCount(model?.cacheCreationInputTokens),
+    output: total.output + tokenCount(model?.outputTokens),
+  }), { input: 0, output: 0 });
+}
+
 class CodexAppServerClient {
   constructor(profile, options) {
     this.profile = profile;
     this.transport = new JsonLineTransport(profile.executablePath, [
       ...(profile.fixedArgs || []),
       'app-server', '--stdio',
-    ], options);
+    ], { ...options, messageMapper: message => this.#mapMessage(message) });
+    this.usageByThread = new Map();
     this.workspacePath = validateWorkspacePath(options.workspacePath);
     this.approvalPolicy = profile.approvalPolicy;
     this.activeTurns = new Map();
@@ -403,6 +434,25 @@ class CodexAppServerClient {
       }
       if (message.method === 'turn/completed' && message.params?.threadId) this.activeTurns.delete(message.params.threadId);
     });
+  }
+
+  #mapMessage(message) {
+    if (message.method !== 'thread/tokenUsage/updated') return message;
+    const { threadId, turnId, tokenUsage } = message.params || {};
+    if (!threadId || !tokenUsage?.total) return null;
+    const total = codexTotal(tokenUsage.total);
+    let counter = this.usageByThread.get(threadId);
+    if (!counter) {
+      counter = new UsageCounter();
+      this.usageByThread.set(threadId, counter);
+      // The first report of a resumed thread includes what earlier sessions used.
+      const last = codexTotal(tokenUsage.last);
+      counter.skipTo({ input: Math.max(0, total.input - last.input), output: Math.max(0, total.output - last.output) });
+    }
+    // Outside a turn this only repeats the past, for example right after resuming.
+    if (!this.activeTurns.has(threadId)) { counter.skipTo(total); return null; }
+    const usage = counter.advance(total);
+    return usage && { method: message.method, params: { threadId, turnId, usage } };
   }
 
   onNotification(listener) { return this.transport.onNotification(listener); }
@@ -438,9 +488,10 @@ class CodexAppServerClient {
     return { sessionId, configuration: result };
   }
 
-  async resumeSession(sessionId) {
+  async resumeSession(sessionId, { model } = {}) {
     const id = validateSessionRef(sessionId);
-    const result = await this.transport.request('thread/resume', { ...(this.approvalPolicy ? { approvalPolicy: this.approvalPolicy } : {}), threadId: id });
+    assertAdvertisedModel(model, this.models || []);
+    const result = await this.transport.request('thread/resume', { ...(model ? { model } : {}), ...(this.approvalPolicy ? { approvalPolicy: this.approvalPolicy } : {}), threadId: id });
     const resumedSessionId = validateSessionRef(result?.thread?.id || id);
     return { sessionId: resumedSessionId, configuration: result };
   }
@@ -488,6 +539,7 @@ class ClaudeStreamJsonClient {
   }
 
   #attachTransport(transport) {
+    this.usage = new UsageCounter();
     this.transport = transport;
     for (const listener of this.notificationListeners) transport.onNotification(listener);
     for (const listener of this.lifecycleListeners) transport.onLifecycle(listener);
@@ -515,7 +567,10 @@ class ClaudeStreamJsonClient {
     }
     if (message.type === 'result') {
       const failed = message.is_error === true || message.subtype === 'error';
-      return { method: 'turn/completed', params: { status: failed ? 'failed' : 'completed', ...(failed && message.result ? { error: message.result } : {}) } };
+      const completed = { method: 'turn/completed', params: { status: failed ? 'failed' : 'completed', ...(failed && message.result ? { error: message.result } : {}) } };
+      // `modelUsage` is a running total for this process and includes Claude's own subagents.
+      const usage = this.usage.advance(claudeTotal(message.modelUsage));
+      return usage ? [{ method: 'turn/usage', params: { usage } }, completed] : completed;
     }
     return { method: `claude/${message.type}`, params: { state: 'active' } };
   }
@@ -541,12 +596,12 @@ class ClaudeStreamJsonClient {
     return Promise.resolve({ sessionId: this.sessionId });
   }
 
-  resumeSession(sessionId) {
+  resumeSession(sessionId, { model } = {}) {
     validateSessionRef(sessionId);
     // Claude snapshots MCP tools into the provider conversation. Reusing the
     // persisted ID can therefore resurrect stale tool history, so recovery
     // starts a fresh provider session and receives the current task context.
-    return this.startSession({ sessionId: randomUUID() });
+    return this.startSession({ sessionId: randomUUID(), model });
   }
 
   onNotification(listener) {

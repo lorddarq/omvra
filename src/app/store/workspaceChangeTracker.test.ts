@@ -110,3 +110,13 @@ test('every sanitizer keeps fields from a newer version', () => {
   const [change] = tracker.collect(PEOPLE_KEY, [{ id: 'x', name: 'Y', role: 'R', kind: 'human' }]);
   assert.ok(change.type === 'update' && !change.unset.includes('future'));
 });
+
+test('agent preferences are saved as single fields and can be cleared', () => {
+  const stored = [{ id: 'agent-1', name: 'Edgar', role: 'Engineer', kind: 'agentic', color: '#fff', modelPreference: 'gpt-5', preferredSkills: ['tdd'] }];
+  const tracker = new WorkspaceChangeTracker();
+  const [edgar] = tracker.applyExternal<Row[]>(PEOPLE_KEY, stored, sanitizePeople(stored) as unknown as Row[], []);
+  assert.deepEqual(tracker.collect(PEOPLE_KEY, [edgar]), []);
+  const { modelPreference: _model, ...rest } = edgar;
+  const [change] = tracker.collect(PEOPLE_KEY, [{ ...rest, preferredSkills: ['tdd', 'research'] }]);
+  assert.deepEqual(change.type === 'update' && [change.set, change.unset], [{ preferredSkills: ['tdd', 'research'] }, ['modelPreference']]);
+});

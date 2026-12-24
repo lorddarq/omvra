@@ -109,7 +109,7 @@ Discover the current tools and schemas from the connected server; capability pro
 
 Common entry points include:
 
-- `workspace_get_snapshot`, `tasks_list`, and `tasks_get` for workspace and task reads.
+- `workspace_get_snapshot`, `tasks_list`, and `tasks_get` for workspace and task reads. `tasks_list` returns active tasks, and a search says how many archived ones also match; `archiveVisibility: "archived"` returns those as short summaries.
 - `agent_resolve_task_context` for the exact task’s execution context.
 - `cards_kanban_list` and `cards_timeline_list` for view projections.
 - `milestones_list`, `milestones_get`, and `milestones_link_tasks` for milestone coordination.

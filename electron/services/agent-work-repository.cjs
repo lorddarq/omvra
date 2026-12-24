@@ -134,6 +134,7 @@ async function createAgentWorkRepository({ storePath, policy, maintenanceSuspend
     appendEvent: input=>request('appendEvent',input),
     completeTurn: input=>request('completeTurn',input),
     governance: input=>request('governance',input),
+    usageTotals: ()=>request('usageTotals'),
     snapshot: input=>request('snapshot',input),
     listSessions: async input=>{const result=await request('listSessions',input);const limit=input?.limit ?? 50;return {sessions:result.sessions.slice(0,limit),hasMore:result.sessions.length>limit};},
     saveDelivery: input=>request('saveDelivery',input),

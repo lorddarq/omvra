@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
-const { getAtPath } = require('../domain/store-diff.cjs');
+const { diffStoreSnapshots, getAtPath } = require('../domain/store-diff.cjs');
 
 // Collections hold records with an id. Documents are one object per key.
 const RECORD_KEYS = new Set([
@@ -137,8 +137,9 @@ function createWorkspaceStorageService(backend, { now = Date.now, logger = conso
     changes.forEach(validateChange);
     if (changes.length === 0) return { ok: true, changedKeys: [], conflicts: [], revisions: {}, documents: {} };
     try {
-      // One read and one write per batch: electron-store parses the file on every read.
-      const snapshot = backend.store;
+      // The database reads single keys from memory. The JSON file is parsed on every read, so read it once.
+      const snapshot = backend.read ? null : backend.store;
+      const readStored = key => (snapshot ? getAtPath(snapshot, key) : backend.read(key));
       const drafts = new Map();
       const changedKeys = new Set();
       const conflicts = [];
@@ -146,7 +147,7 @@ function createWorkspaceStorageService(backend, { now = Date.now, logger = conso
       for (const change of changes) {
         const { key, type } = change;
         if (!drafts.has(key)) {
-          const stored = getAtPath(snapshot, key);
+          const stored = readStored(key);
           drafts.set(key, RECORD_KEYS.has(key) ? (Array.isArray(stored) ? [...stored] : []) : (isObject(stored) ? stored : {}));
         }
         if (type === 'replace') {
@@ -163,9 +164,13 @@ function createWorkspaceStorageService(backend, { now = Date.now, logger = conso
         }
       }
       if (changedKeys.size > 0) {
-        for (const key of changedKeys) setAtPath(snapshot, key, drafts.get(key));
         onBeforeWrite?.([...changedKeys]);
-        backend.store = snapshot;
+        if (snapshot) {
+          for (const key of changedKeys) setAtPath(snapshot, key, drafts.get(key));
+          backend.store = snapshot;
+        } else {
+          backend.setMany(Object.fromEntries([...changedKeys].map(key => [key, drafts.get(key)])));
+        }
       }
       lastSaveError = null;
       return {
@@ -181,12 +186,40 @@ function createWorkspaceStorageService(backend, { now = Date.now, logger = conso
     }
   }
 
+  /** Saves several keys as one write. */
+  function setMany(values) {
+    if (backend.setMany) backend.setMany(values);
+    else {
+      const next = backend.store;
+      Object.entries(values).forEach(([key, value]) => setAtPath(next, key, value));
+      backend.store = next;
+    }
+  }
+
+  /** Reports each save with the keys it changed. The JSON file has to be compared to find them. */
+  function onDidChangeKeys(listener) {
+    if (backend.onDidChangeKeys) return backend.onDidChangeKeys(listener);
+    return backend.onDidAnyChange((next, previous) => {
+      let changedKeys;
+      listener({
+        get changedKeys() { return changedKeys ??= diffStoreSnapshots(previous, next, isDeepStrictEqual); },
+        read: key => getAtPath(next, key),
+        readPrevious: key => getAtPath(previous, key),
+      });
+    });
+  }
+
   function getUsage() {
     let workspaceBytes = 0;
-    try {
-      workspaceBytes = fs.statSync(backend.path).size;
-    } catch (error) {
-      if (error.code !== 'ENOENT') throw error;
+    const files = backend.databasePath
+      ? [backend.settingsPath, backend.databasePath, `${backend.databasePath}-wal`]
+      : [backend.path];
+    for (const file of files) {
+      try {
+        workspaceBytes += fs.statSync(file).size;
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+      }
     }
     let availableBytes = null;
     try {
@@ -204,10 +237,11 @@ function createWorkspaceStorageService(backend, { now = Date.now, logger = conso
    * another process, such as the stdio MCP script.
    */
   function removeAbandonedTempFiles() {
-    const directory = path.dirname(backend.path);
-    const fileName = path.basename(backend.path);
+    const file = backend.settingsPath || backend.path;
+    const directory = path.dirname(file);
+    const fileName = path.basename(file);
     try {
-      if (!isObject(JSON.parse(fs.readFileSync(backend.path, 'utf8')))) return [];
+      if (!isObject(JSON.parse(fs.readFileSync(file, 'utf8')))) return [];
     } catch {
       return []; // The copies may be the only readable data left.
     }
@@ -232,7 +266,11 @@ function createWorkspaceStorageService(backend, { now = Date.now, logger = conso
     set: (...args) => backend.set(...args),
     delete: key => backend.delete(key),
     onDidChange: (key, listener) => backend.onDidChange(key, listener),
-    onDidAnyChange: listener => backend.onDidAnyChange(listener),
+    onDidChangeKeys,
+    get databasePath() { return backend.databasePath; },
+    /** Shared memory where the backend has it: for callers that only pass the value on. */
+    read: key => (backend.read ? backend.read(key) : backend.get(key)),
+    setMany,
     get store() { return backend.store; },
     set store(value) { backend.store = value; },
     get path() { return backend.path; },

@@ -272,6 +272,7 @@ declare global {
       };
       skills: {
         pickDirectory: () => Promise<string | null>;
+        describe: (instructions: string) => Promise<{ known: string[]; named: string[] }>;
       };
       openExternal: (url: string) => Promise<{ success: boolean; error?: string }>;
       agentWork: import('../electron/services/agent-work-maintenance.cjs').AgentWorkApi;
@@ -308,6 +309,7 @@ declare global {
           updateBinding: (payload: Record<string, unknown>) => Promise<any>;
           appendEvent: (payload: Record<string, unknown>) => Promise<any>;
           evaluateGovernance: (payload: Record<string, unknown>) => Promise<any>;
+          workHistory: () => Promise<({ ok: true } & import('./app/domain/figures.ts').WorkHistory) | { ok: false; error?: string }>;
           appendOutcome: (payload: Record<string, unknown>) => Promise<any>;
           prepareArchive: (bindingId: string) => Promise<any>;
           start: (payload: Record<string, unknown>) => Promise<any>;

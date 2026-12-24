@@ -155,3 +155,19 @@ test('sanitizeTimelineSwimlanes preserves a trimmed repository folder', () => {
 
   assert.equal(swimlane.repositoryFolder, '/Users/example/omvra');
 });
+
+const agent = { id: 'agent-1', name: 'Edgar', role: 'Engineer', kind: 'agentic' as const };
+
+test('sanitizePeople keeps valid agent preferences and drops the rest', () => {
+  const [kept, cleaned, human, plain] = sanitizePeople([
+    { ...agent, modelPreference: ' claude-opus-5-6 ', providerPreference: 'claude', preferredSkills: [' tdd ', 'TDD', '', 4, 'React best practices'] },
+    { ...agent, modelPreference: 7, providerPreference: 'toString', preferredSkills: 'tdd' },
+    { ...agent, kind: 'human', modelPreference: 'gpt-5', providerPreference: 'codex', preferredSkills: ['tdd'] },
+    agent,
+  ]);
+  assert.deepEqual([kept.modelPreference, kept.providerPreference, kept.preferredSkills], ['claude-opus-5-6', 'claude', ['tdd', 'React best practices']]);
+  for (const person of [cleaned, human, plain]) {
+    for (const field of ['modelPreference', 'providerPreference', 'preferredSkills']) assert.equal(Object.hasOwn(person, field), false);
+  }
+  assert.deepEqual(sanitizePeople([{ ...agent, preferredSkills: [] }])[0].preferredSkills, []);
+});

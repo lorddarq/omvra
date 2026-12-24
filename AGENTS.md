@@ -80,7 +80,7 @@ npm run mcp:stdio                     # Run the MCP server over stdio (for local
 
 Each of the above (except the provider/action glue) has a colocated `*.test.ts`. Treat this store as the source of truth for workspace state in the renderer; `App.tsx` composes hooks (`src/app/hooks/use*.ts`, one per concern — tasks, people, projects, status columns, MCP diagnostics, etc.) on top of it rather than owning raw state itself.
 
-Persistence is **electron-store**, not raw browser `localStorage`, and it goes through the main process (`electron/services/workspace-service.cjs`) via IPC (`electron/ipc/store.cjs`), not directly from the renderer. Storage keys keep the version-suffix convention:
+Persistence is **electron-store**, not raw browser `localStorage`, and it goes through the main process (`electron/services/workspace-service.cjs`) via IPC (`electron/ipc/store.cjs`), not directly from the renderer. A workspace can also live in a local SQLite database behind the same store interface (`electron/services/workspace-{open,move,store,database}.cjs`); see `docs/architecture/workspace-storage-portability.md`. Declare every new storage key in `electron/services/workspace-keys.cjs`. The development app (`omvra-store-dev`) shares its data folder with the installed app but has its own lock and browser cache in `dev-session/`, so both can run; only one of them can use a given MCP port. Storage keys keep the version-suffix convention:
 
 - `omvra.tasks.v1`, `omvra.swimlanes.v1`, `omvra.people.v1`, `omvra.milestones.v1`, `omvra.statusColumns.v1`, `omvra.preferences.v1`
 - `omvra.taskContributionAttempts.v1`, `omvra.taskCollaborationEvents.v1`, `omvra.taskContextEntries.v1`

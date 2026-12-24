@@ -338,6 +338,7 @@ export function useAppShell(): AppShellState {
     updatePerson: handleUpdatePerson,
     reorderPeople: handleReorderPeople,
   } = usePeopleActions({
+    people,
     setPeople,
     setTasks,
   });

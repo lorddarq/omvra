@@ -24,6 +24,7 @@ import { getDefaultStatusId, syncLocalMcpServerAddress } from '../utils/mcpPrefe
 import { flattenPortableStoreEntries, normalizePortableStorageKey } from '../utils/storage.ts';
 import { LOAD_CLASSIFICATIONS, ROADMAP_STAGES, getDefaultColumnSemantics } from '../utils/statusColumnSemantics.ts';
 import { createDefaultGoalPolicy, sanitizeGoalPolicy, type GoalPolicyV1 } from '../utils/goalPolicy.ts';
+import { withAgentPreferences } from '../utils/agentPreferences.ts';
 import { normalizeTaskCollaboration } from '../utils/taskCollaboration.ts';
 
 export const WORKSPACE_BACKUP_SCHEMA_VERSION = 2;
@@ -357,7 +358,7 @@ export function sanitizePeople(value: unknown, fallback: Person[] = []): Person[
         return null;
       }
 
-      return {
+      return withAgentPreferences({
         ...candidate,
         id: candidate.id,
         name: candidate.name,
@@ -372,7 +373,7 @@ export function sanitizePeople(value: unknown, fallback: Person[] = []): Person[
         agentOperationalInstructions: candidate.kind === 'agentic' && typeof candidate.agentOperationalInstructions === 'string'
           ? candidate.agentOperationalInstructions.trim() || undefined
           : undefined,
-      };
+      }, candidate);
     })
     .filter((item): item is NonNullable<typeof item> => item !== null);
 

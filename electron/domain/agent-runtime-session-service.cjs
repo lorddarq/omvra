@@ -571,6 +571,7 @@ function createAgentRuntimeSessionService({
 }
 
 module.exports = {
+  MAX_MESSAGE_PREVIEW_LENGTH,
   ACTIVE_STATES,
   SESSION_BINDINGS_KEY,
   SESSION_EVENTS_KEY,

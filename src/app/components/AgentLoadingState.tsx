@@ -51,7 +51,7 @@ export function AgentLoadingState({ label = 'Working', variant = 'Drive' }: { la
         ))}
       </span>
       <span className="agent-loading-label">{label}</span>
-      <span className="font-mono text-[12px] tabular-nums text-slate-400">{elapsed}</span>
+      <span className="font-mono text-[12px] tabular-nums text-[var(--omvra-color-text-muted)]">{elapsed}</span>
     </div>
   );
 }

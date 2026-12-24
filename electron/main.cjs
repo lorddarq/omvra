@@ -1,7 +1,6 @@
-const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, nativeTheme, powerMonitor, shell } = require('electron');
 const { spawnSync } = require('child_process');
 const { randomUUID } = require('crypto');
-const { isDeepStrictEqual } = require('node:util');
 const path = require('path');
 const fs = require('fs');
 const Store = require('electron-store');
@@ -19,16 +18,20 @@ const { registerStoreIpcHandlers } = require('./ipc/store.cjs');
 const { registerGoalIpcHandlers } = require('./ipc/goals.cjs');
 const { registerDocumentIpcHandlers } = require('./ipc/documents.cjs');
 const { registerAttachmentIpcHandlers } = require('./ipc/attachments.cjs');
+const { registerWorkspaceFolderIpcHandlers } = require('./ipc/workspace-folder.cjs');
+const { registerSkillIpcHandlers } = require('./ipc/skills.cjs');
 const { registerExternalLinkIpcHandlers } = require('./ipc/external-links.cjs');
 const { registerRuntimeIpcHandlers } = require('./ipc/runtime.cjs');
 const { registerAgentRuntimeIpcHandlers } = require('./ipc/agent-runtime.cjs');
 const { registerPerformanceIpcHandlers } = require('./ipc/performance.cjs');
+const { applyAppearance, getWindowBackground } = require('./services/appearance.cjs');
 const { createAgentRuntimeSessionRunner } = require('./services/agent-runtime-session-runner.cjs');
 const { readDefaults: readAgentRuntimeDefaults, resolveProfile: resolveAgentRuntimeProfile } = require('./domain/agent-runtime-profile-service.cjs');
 const { registerTaskContextIpcHandlers } = require('./ipc/task-context.cjs');
 const { captureMeaningfulTaskCheckpoints } = require('./domain/task-context-checkpoint-service.cjs');
-const { getAtPath, diffStoreSnapshots, leafPathsOf } = require('./domain/store-diff.cjs');
+const { leafPathsOf } = require('./domain/store-diff.cjs');
 const { startMcpHttpServer, waitForMcpHttpServerReady } = require('./services/mcp-http-server.cjs');
+const { buildLocalCommand, createMcpConnections, findFreePort } = require('./services/mcp-connections.cjs');
 const { getMcpServerConfig, getMcpCapabilityProfile } = require('./services/workspace-service.cjs');
 const {
   createUpdateController,
@@ -50,8 +53,10 @@ const {
   finalizeAgentRuntimeAttempt,
   appendAgentRuntimeOutcome,
   confirmAgentExecutionStart,
+  resolveAgentSessionModel,
   createAgentRuntimeSessionBinding,
   evaluateAgentRuntimeGovernance,
+  readAgentWorkHistory,
   listAgentRuntimeSessions,
   prepareAgentExecution,
   recoverOrphanedTaskExecution,
@@ -65,10 +70,16 @@ const {
   resolveTaskExecutionContext,
 } = require('./services/workspace-service.cjs');
 const { recordGoalPolicyChangeImpact } = require('./services/goal-policy.cjs');
-const { createGoalLifecycleService } = require('./services/goal-lifecycle-service.cjs');
+const { createGoalLifecycleService, resolveGoalSkills } = require('./services/goal-lifecycle-service.cjs');
+const { readGoalRecords } = require('./services/goal-state-service.cjs');
 const { runDueSchedules } = require('./services/goal-schedule-service.cjs');
 const { createGoalRuntimeService } = require('./services/goal-runtime-service.cjs');
 const { getBundledSkillsRoot } = require('./services/skill-service.cjs');
+const { isMoveAllowed, openWorkspace } = require('./services/workspace-open.cjs');
+const { createWorkspaceFolderService } = require('./services/workspace-folder.cjs');
+const { createWorkspaceSyncService } = require('./services/workspace-sync.cjs');
+const { createUploadStatus, findHelper } = require('./services/workspace-upload-status.cjs');
+const { createEditingQuestion } = require('./services/workspace-editing.cjs');
 const { resolveWorkspaceUserDataPath } = require('./services/workspace-paths.cjs');
 const { createPerformanceLogService } = require('./services/performance-log.cjs');
 
@@ -82,9 +93,43 @@ const appDataPath = app.getPath('appData');
 const userDataPath = resolveWorkspaceUserDataPath({ appDataPath, appName: APP_NAME, isDev }) || app.getPath('userData');
 app.setName(APP_NAME);
 app.setPath('userData', userDataPath);
-if(!app.requestSingleInstanceLock()) app.exit(0);
+if(!claimSingleInstance()) {
+  console.log(`[omvra] Omvra is already running${isDev ? ' in development' : ''}, so this copy closed.`);
+  app.exit(0); process.exit(0);
+}
+// The lock and the browser cache follow the data folder, which development shares
+// with the installed app. Its own folder for both lets the two run side by side.
+// Each keeps its own workspace, which openWorkspace claims separately.
+function claimSingleInstance() {
+  if (!isDev) return app.requestSingleInstanceLock();
+  const sessionPath = path.join(userDataPath, 'dev-session');
+  fs.mkdirSync(sessionPath, { recursive: true });
+  app.setPath('sessionData', sessionPath);
+  app.setPath('userData', sessionPath);
+  try { return app.requestSingleInstanceLock(); } finally { app.setPath('userData', userDataPath); }
+}
 app.on('second-instance',()=>{ const window=BrowserWindow.getAllWindows()[0]; if(window){if(window.isMinimized())window.restore();window.focus();} });
-const store = new Store({ name: storeName });
+const workspace = openWorkspaceOrExit();
+const { store } = workspace;
+app.once('quit', () => workspace.close());
+function openWorkspaceOrExit() {
+  try {
+    // A script may hold the workspace for one request, so wait for it briefly.
+    return openWorkspace({ Store, directory: app.getPath('userData'), name: storeName, allowMove: isMoveAllowed(), claimTimeoutMs: 5000 });
+  } catch (error) {
+    console.error('[workspace-storage] Could not open the workspace:', error);
+    dialog.showErrorBox('Omvra could not open your workspace', `${error?.message || error}\n\nNothing was changed. Your workspace is in:\n${app.getPath('userData')}`);
+    app.exit(1);
+    return process.exit(1);
+  }
+}
+// Runs before anything can save, so no write of ours can be in progress.
+try {
+  const removed = store.removeAbandonedTempFiles();
+  if (removed.length) console.log(`[workspace-storage] Removed ${removed.length} abandoned temporary file(s)`);
+} catch (error) {
+  console.warn('[workspace-storage] Temporary file clean-up skipped:', error?.code || error?.message);
+}
 const performanceLog = createPerformanceLogService({
   logsDirectory: path.join(app.getPath('userData'), 'performance-logs'),
   shell,
@@ -147,6 +192,7 @@ app.on('browser-window-created', (_event, window) => {
 });
 const agentRuntimeSessionRunner = createAgentRuntimeSessionRunner({
   store,
+  readFinalText: (bindingId, turnId) => runtimeDelivery.finalText(bindingId, turnId),
   resolveProfile: resolveAgentRuntimeProfile,
   confirmStart: (runtimeStore, payload) => confirmAgentExecutionStart(runtimeStore, payload),
   transitionContribution: (runtimeStore, payload) => transitionTaskContribution(runtimeStore, payload),
@@ -167,6 +213,7 @@ const agentRuntimeSessionRunner = createAgentRuntimeSessionRunner({
     }),
     userDataPath: app.getPath('userData'),
   }),
+  resolveSessionModel: (runtimeStore, payload) => resolveAgentSessionModel(runtimeStore, payload),
   listTaskContext: (runtimeStore, payload) => listTaskContextEntries(runtimeStore, payload),
   getTaskContextEntry: (runtimeStore, payload) => getTaskContextEntry(runtimeStore, payload),
   ensureMcpReady: () => ensureMcpServerReady(),
@@ -189,6 +236,15 @@ const TASKS_KEY = 'omvra.tasks.v1';
 const pendingRendererStoreMutationKeys = new Set();
 const goalRuntime = createGoalRuntimeService({ store });
 let mcpHttpServer = null;
+let mcpServerRun = 0;
+const mcpConnections = createMcpConnections({
+  store,
+  onChange: () => {
+    for (const window of BrowserWindow.getAllWindows()) {
+      if (!window.isDestroyed()) window.webContents.send('mcp/connections-changed');
+    }
+  },
+});
 let updateController = null;
 let goalScheduleTimer = null;
 let agentRuntimeReconciliationTimer = null;
@@ -219,6 +275,8 @@ function shouldStartMcpServer() {
 }
 
 function restartMcpServer() {
+  // A server that is closing reports late. Only the newest one may set the state.
+  const run = ++mcpServerRun;
   if (mcpHttpServer) {
     mcpHttpServer.close();
     mcpHttpServer = null;
@@ -229,6 +287,7 @@ function restartMcpServer() {
       status: 'disabled',
       listening: false,
       error: null,
+      errorCode: null,
       boundAddress: null,
       boundUrl: null,
       restartRequired: false,
@@ -239,7 +298,8 @@ function restartMcpServer() {
   }
   mcpHttpServer = startMcpHttpServer(store, {
     logger: console,
-    onStatusChange: setMcpRuntimeState,
+    connections: mcpConnections,
+    onStatusChange: state => { if (run === mcpServerRun) setMcpRuntimeState(state); },
     skillsRoot: getBundledSkillsRoot({
       isPackaged: app.isPackaged,
       appPath: app.getAppPath(),
@@ -277,6 +337,7 @@ function startGoalScheduleRuntime() {
   });
   const tick = () => {
     try {
+      if (!workspaceSync.mayRunSchedules()) return;
       const result = runDueSchedules({ store, lifecycle, onRuntimeChange: goalRuntime.emit });
       if (result.occurrences.length) console.log(`[goals] scheduled ${result.occurrences.length} occurrence(s)`);
     } catch (error) {
@@ -321,6 +382,8 @@ function broadcastAgentRuntimeEvent(payload) {
   // Delivery publishes the committed projection first, so completion notifications can
   // never overtake the final state/output they announce.
   const delivered = runtimeDelivery.accept(payload);
+  // Terminal lines are for the open window only: no notification, no event, no storage.
+  if (payload.kind === 'terminal') return;
   if (!delivered.stale) {
     runtimeNotifications.accept(delivered.accepted && payload.binding ? { ...payload, binding: { ...payload.binding, snapshotVersion: delivered.version } } : payload);
   }
@@ -464,9 +527,11 @@ function readCurrentMacCodeSignature() {
 }
 
 function createWindow() {
+  applyAppearance(nativeTheme, store.get(PREFERENCES_KEY));
   const win = new BrowserWindow({
     width: 1200,
     height: 800,
+    backgroundColor: getWindowBackground(nativeTheme),
     icon: path.join(__dirname, 'assets', 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -555,6 +620,15 @@ function createWindow() {
     try { dialog.showErrorBox('Renderer crashed', 'The renderer process crashed.'); } catch (e) {}
   });
 
+  // The page refuses to close while it holds changes it could not save.
+  win.webContents.on('will-prevent-unload', event => {
+    if (discardUnsavedChanges || confirmDiscardUnsavedChanges(win, isQuitting ? 'Try again' : 'Keep open')) {
+      event.preventDefault();
+    } else if (isQuitting) {
+      setImmediate(() => app.quit());
+    }
+  });
+
   win.webContents.on('unresponsive', () => recordRendererFailure({ kind: 'unresponsive' }));
   win.webContents.on('responsive', () => console.log('[renderer] responsive again'));
 
@@ -596,17 +670,19 @@ app.whenReady().then(async () => {
   ));
   app.once('will-quit', stopAutoArchive);
   // Bind MCP endpoint to localhost only; no external interface exposure.
-  store.onDidAnyChange((nextStore, previousStore) => {
+  store.onDidChangeKeys(change => {
     const hintedRendererKeys = new Set(pendingRendererStoreMutationKeys);
     pendingRendererStoreMutationKeys.clear();
-    const changedKeys = hintedRendererKeys.size > 0
+    // The database knows exactly what it changed. Only the JSON file needs the interface's hint.
+    const changedKeys = !store.databasePath && hintedRendererKeys.size > 0
       ? hintedRendererKeys
-      : diffStoreSnapshots(previousStore, nextStore, isDeepStrictEqual);
-    if (changedKeys.has(TASKS_KEY)) {
+      : change.changedKeys;
+    // Work from another computer was already noted there.
+    if (changedKeys.has(TASKS_KEY) && !workspaceSync.isApplying()) {
       try {
         captureMeaningfulTaskCheckpoints(store, {
-          previousTasks: getAtPath(previousStore, TASKS_KEY),
-          nextTasks: getAtPath(nextStore, TASKS_KEY),
+          previousTasks: change.readPrevious(TASKS_KEY),
+          nextTasks: change.read(TASKS_KEY),
           appendTaskContextEntry,
         });
       } catch (error) {
@@ -640,6 +716,9 @@ app.whenReady().then(async () => {
   startGoalScheduleRuntime();
   startAgentRuntimeReconciliation();
   createWindow();
+  workspaceSync.start();
+  powerMonitor.on('suspend', () => { void workspaceSync.publishNow(); });
+  powerMonitor.on('resume', () => { void workspaceSync.sync(); });
   if (updateController && app.isPackaged) {
     void updateController.checkForUpdates();
   }
@@ -657,9 +736,32 @@ app.on('activate', () => {
   if (BrowserWindow.getAllWindows().length === 0) createWindow();
 });
 
+let isQuitting = false;
+let discardUnsavedChanges = false;
+function confirmDiscardUnsavedChanges(window, keepLabel) {
+  const options = {
+    type: 'warning',
+    buttons: [keepLabel, 'Close without saving'],
+    defaultId: 0,
+    cancelId: 0,
+    message: 'Some changes are not saved',
+    detail: 'Omvra could not save your latest changes. If you close now, they will be lost.',
+  };
+  return (window ? dialog.showMessageBoxSync(window, options) : dialog.showMessageBoxSync(options)) === 1;
+}
+
 let runtimeShutdown = null;
 let runtimeShutdownComplete = false;
 app.on('before-quit', event => {
+  // Ask before shutting services down, while staying open is still possible.
+  if (!isQuitting && store.getLastSaveError() && BrowserWindow.getAllWindows().length > 0) {
+    if (!confirmDiscardUnsavedChanges(BrowserWindow.getAllWindows()[0], 'Keep open')) {
+      event.preventDefault();
+      return;
+    }
+    discardUnsavedChanges = true;
+  }
+  isQuitting = true;
   if (goalScheduleTimer) {
     clearInterval(goalScheduleTimer);
     goalScheduleTimer = null;
@@ -697,7 +799,9 @@ registerStoreIpcHandlers({
   agentWorkManaged: true,
   preferencesKey: PREFERENCES_KEY,
   onStoreMutation: (keys) => keys.forEach(key => pendingRendererStoreMutationKeys.add(key)),
+  onStoreMutationSettled: () => pendingRendererStoreMutationKeys.clear(),
   onPreferencesSet: (value) => {
+    applyAppearance(nativeTheme, value);
     if (!value?.goalAuditArchiveDirectory) return;
     archiveMcpAuditEntries(store, store.get('omvra.mcp.audit.v1'));
     createGoalLifecycleService({
@@ -763,7 +867,52 @@ registerUpdateIpcHandlers({
 });
 
 registerDocumentIpcHandlers({ ipcMain, BrowserWindow, dialog, fs, shell });
-registerAttachmentIpcHandlers({ ipcMain, app, dialog, fs, path, shell });
+const workspaceFolder = createWorkspaceFolderService({ store, dataFolder: app.getPath('userData') });
+async function isAgentSessionActive() {
+  const sessions = await listAgentRuntimeSessions(store, { limit: 100, activeOnly: true, includeEvents: false });
+  return (sessions?.bindings || []).some(binding => ['queued', 'starting', 'active', 'waiting-input', 'cancelling'].includes(binding.turn?.state));
+}
+const workspaceSync = createWorkspaceSyncService({
+  store,
+  carrier: workspaceFolder.carrier,
+  isAgentRunning: isAgentSessionActive,
+  isEditing: createEditingQuestion({ ipcMain, listWindows: () => BrowserWindow.getAllWindows() }),
+  uploadStatus: createUploadStatus({ helper: findHelper({ isPackaged: app.isPackaged, resourcesPath: process.resourcesPath, appPath: app.getAppPath() }) }),
+  onChange: () => {
+    for (const window of BrowserWindow.getAllWindows()) if (!window.isDestroyed()) window.webContents.send('workspace-folder/changed');
+  },
+});
+// Every window has closed and saved by now, so the copy holds the last edit.
+let sentLastCopy = false;
+app.on('will-quit', event => {
+  if (sentLastCopy) return;
+  event.preventDefault();
+  void workspaceSync.publishNow().catch(() => {}).finally(() => { workspaceSync.stop(); sentLastCopy = true; app.quit(); });
+});
+registerWorkspaceFolderIpcHandlers({ ipcMain, dialog, folder: workspaceFolder, sync: workspaceSync, shell });
+registerAttachmentIpcHandlers({ ipcMain, dialog, fs, shell, attachments: workspaceFolder });
+// Sends attachments that were added while the folder was away.
+workspaceFolder.status().catch(error => console.warn('[workspace-folder] The linked folder could not be checked:', error?.code || 'STATUS_FAILED'));
+registerSkillIpcHandlers({
+  ipcMain,
+  dialog,
+  discard: file => shell.trashItem(file),
+  getOptions: () => {
+    const preferences = store.get('omvra.preferences.v1') || {};
+    return {
+      skillsRoot: getBundledSkillsRoot({ isPackaged: app.isPackaged, appPath: app.getAppPath(), resourcesPath: process.resourcesPath }),
+      skillRoots: preferences.skillRoots,
+      userDataPath: app.getPath('userData'),
+      documentsPath: app.getPath('documents'),
+      homePath: app.getPath('home'),
+    };
+  },
+  resolveGoalSkills: (goalId, requirements) => resolveGoalSkills(store, readGoalRecords(store).find(goal => goal.id === goalId), {
+    requirements,
+    skillsRoot: getBundledSkillsRoot({ isPackaged: app.isPackaged, appPath: app.getAppPath(), resourcesPath: process.resourcesPath }),
+    userDataPath: app.getPath('userData'),
+  }),
+});
 registerExternalLinkIpcHandlers({ ipcMain, shell });
 registerAgentRuntimeIpcHandlers({
   ipcMain,
@@ -774,6 +923,7 @@ registerAgentRuntimeIpcHandlers({
   confirmAgentExecutionStart: (payload) => confirmAgentExecutionStart(store, payload),
   createAgentRuntimeSessionBinding: (payload) => createAgentRuntimeSessionBinding(store, payload),
   evaluateAgentRuntimeGovernance: (payload) => evaluateAgentRuntimeGovernance(store, payload),
+  readAgentWorkHistory: () => readAgentWorkHistory(store),
   listAgentRuntimeSessions: (payload) => listAgentRuntimeSessions(store, payload),
   prepareAgentExecution: (payload) => prepareAgentExecution(store, payload),
   recoverOrphanedTaskExecution: (payload) => recoverOrphanedTaskExecution(store, payload),
@@ -830,12 +980,17 @@ registerRuntimeIpcHandlers({
     codeSignature: readCurrentMacCodeSignature(),
   }),
   restartMcpServer,
+  waitForMcpServer: () => waitForMcpHttpServerReady(mcpHttpServer),
   isMcpServerRunning: () => Boolean(mcpHttpServer),
   getMcpListenerStatus: () => buildMcpListenerStatus(store, mcpRuntimeState),
+  findFreeMcpPort: () => { const { host, port } = getMcpServerConfig(store); return findFreePort(host, port); },
 });
 
 registerMcpIpcHandlers({
   ipcMain,
   store,
   getListenerStatus: () => mcpRuntimeState,
+  connections: mcpConnections,
+  isAgentSessionActive,
+  getLocalCommand: () => buildLocalCommand({ executable: process.execPath, appPath: app.getAppPath(), dataFolder: userDataPath, storeName }),
 });

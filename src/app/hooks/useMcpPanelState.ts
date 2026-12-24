@@ -1,7 +1,18 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { generateMcpAccessToken, getMcpSettingsSignature } from '../utils/mcpPreferences.ts';
+import { applyMcpChanges, generateMcpAccessToken, getMcpSettingsSignature, isMcpStatusFor } from '../utils/mcpPreferences.ts';
 import type { McpPreferencesShape } from '../utils/mcpPreferences.ts';
+
+export interface McpServiceResult {
+  success: boolean;
+  error?: string;
+  listenerStatus?: McpListenerStatus;
+  /** Set when another app uses the chosen port. */
+  freePort?: number | null;
+}
+
+const SAVE_ATTEMPTS = 40;
+const SAVE_WAIT_MS = 50;
 
 export interface McpAuditSummaryEntry extends McpAuditEntry {
   auditId: string;
@@ -32,17 +43,6 @@ export function useMcpPanelState<TPreferences extends McpPreferencesShape>({
     if (listenerStatus.restartRequired) return;
     if (listenerStatus.host !== preferences.mcpBindHost) return;
     if (listenerStatus.port !== preferences.mcpPort) return;
-    if (listenerStatus.expectedAddress !== preferences.mcpServerAddress) return;
-    if (listenerStatus.capabilityProfile !== preferences.mcpCapabilityProfile) return;
-
-    const token = listenerStatus.token;
-    const tokenMatches = preferences.mcpAccessToken
-      ? Boolean(token?.configured)
-        && token.issuedAt === (preferences.mcpAccessTokenIssuedAt || null)
-        && token.ttlMinutes === preferences.mcpAccessTokenTtlMinutes
-      : !token?.configured;
-    if (!tokenMatches) return;
-
     setAppliedMcpSettingsSignature(getMcpSettingsSignature(preferences));
   }, [preferences]);
 
@@ -126,35 +126,65 @@ export function useMcpPanelState<TPreferences extends McpPreferencesShape>({
     };
   }, [preferences.mcpAgentAccessEnabled, refreshMcpAuditLog]);
 
-  const handleRestartMcpServer = useCallback(async () => {
+  // Both are read after a wait, when the values from the first render are out of date.
+  const latest = useRef({ preferences, runHealthCheck });
+  useEffect(() => { latest.current = { preferences, runHealthCheck }; }, [preferences, runHealthCheck]);
+
+  const restart = useCallback(async (): Promise<McpServiceResult> => {
+    const result = await window.electron?.mcp?.restartServer?.();
+    if (!result) return { success: false, error: 'The connection service runs in the Omvra desktop app.' };
+    if (result.listenerStatus) setMcpListenerStatus(result.listenerStatus);
+    else await refreshMcpListenerStatus();
+    setAppliedMcpSettingsSignature(getMcpSettingsSignature(latest.current.preferences));
+    return result;
+  }, [refreshMcpListenerStatus]);
+
+  /** Saves changed settings and restarts the service when it needs one. */
+  const applyMcpSettings = useCallback(async (changes: Partial<McpPreferencesShape>): Promise<McpServiceResult> => {
+    const issuedAt = changes.mcpAccessToken ? { mcpAccessTokenIssuedAt: new Date().toISOString() } : {};
+    const next = applyMcpChanges(latest.current.preferences, { ...changes, ...issuedAt });
+    latest.current.preferences = next;
+    setPreferences(previous => applyMcpChanges(previous, { ...changes, ...issuedAt }));
     try {
-      if (window.electron?.mcp?.restartServer) {
-        const result = await window.electron.mcp.restartServer();
-        if (!result?.success) {
-          toast.error('Could not restart MCP server', {
-            description: result?.error || 'Check the server settings and try again.',
-            duration: 10_000,
-            closeButton: true,
-          });
-          return;
-        }
-        if (result.listenerStatus) {
-          setMcpListenerStatus(result.listenerStatus);
-        } else {
-          void refreshMcpListenerStatus();
-        }
-        void refreshMcpAuditLog();
-        setAppliedMcpSettingsSignature(getMcpSettingsSignature(preferences));
-        await Promise.resolve(runHealthCheck());
+      // The service reads the saved settings, and saving takes a moment.
+      let status: McpListenerStatus | undefined;
+      for (let attempt = 0; attempt < SAVE_ATTEMPTS; attempt += 1) {
+        status = (await window.electron?.mcp?.getListenerStatus())?.data;
+        if (status && isMcpStatusFor(status, next)) break;
+        status = undefined;
+        await new Promise(resolve => setTimeout(resolve, SAVE_WAIT_MS));
       }
+      if (!status) return { success: false, error: 'Omvra could not save the change. Try again.' };
+      const running = status.listening && status.boundAddress === `${status.host}:${status.port}`;
+      if (next.mcpAgentAccessEnabled ? !running : status.listening) {
+        const result = await restart();
+        return next.mcpAgentAccessEnabled ? result : { success: true };
+      }
+      setMcpListenerStatus(status);
+      return { success: true, listenerStatus: status };
     } catch (error) {
-      toast.error('Could not restart MCP server', {
-        description: error instanceof Error ? error.message : 'Check the server settings and try again.',
+      return { success: false, error: error instanceof Error ? error.message : 'Omvra could not apply the change.' };
+    }
+  }, [restart, setPreferences]);
+
+  const handleRestartMcpServer = useCallback(async () => {
+    let result: McpServiceResult;
+    try {
+      result = await restart();
+    } catch (error) {
+      result = { success: false, error: error instanceof Error ? error.message : undefined };
+    }
+    if (!result.success) {
+      toast.error('Could not restart the connection service', {
+        description: result.error || 'Check the settings and try again.',
         duration: 10_000,
         closeButton: true,
       });
+      return;
     }
-  }, [preferences, refreshMcpAuditLog, refreshMcpListenerStatus, runHealthCheck]);
+    void refreshMcpAuditLog();
+    await Promise.resolve(latest.current.runHealthCheck());
+  }, [refreshMcpAuditLog, restart]);
 
   const handleRotateMcpAccessToken = useCallback(() => {
     setPreferences(prev => ({
@@ -171,6 +201,7 @@ export function useMcpPanelState<TPreferences extends McpPreferencesShape>({
     mcpAuditSummary,
     refreshMcpListenerStatus,
     refreshMcpAuditLog,
+    applyMcpSettings,
     handleRestartMcpServer,
     handleRotateMcpAccessToken,
     isMcpRestartPending: getMcpSettingsSignature(preferences) !== appliedMcpSettingsSignature,

@@ -6,7 +6,8 @@
       <meta name="viewport" content="width=device-width, initial-scale=1.0" />
       <title>Omvra</title>
       <style>
-        :root { color: #71717a; background: #f9fafb; font-family: ui-sans-serif, system-ui, sans-serif; }
+        :root { color: #71717a; background: #f9fafb; font-family: 'Geist', ui-sans-serif, system-ui, sans-serif; }
+        @media (prefers-color-scheme: dark) { :root { color: #d4d4d8; background: #27272a; } }
         body { margin: 0; }
         .boot-loader { display: flex; height: 100dvh; align-items: center; justify-content: center; font-size: 0.875rem; }
         .boot-loader-content { display: inline-flex; align-items: center; gap: 0.5rem; }
@@ -31,7 +32,7 @@
           <span class="boot-loader-content">
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
               <title>Loading</title>
-              <g class="boot-loader-dots" fill="#71717A">
+              <g class="boot-loader-dots" fill="currentColor">
                 <circle cx="3" cy="8" r="2" />
                 <circle cx="8" cy="8" r="2" />
                 <circle cx="13" cy="8" r="2" />

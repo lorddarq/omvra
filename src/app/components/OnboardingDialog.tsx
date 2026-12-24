@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowRight, Check, RotateCcw, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { AgentClient } from './onboarding/OnboardingScenes';
 import { TourScene, tourGroups, tourSlides as slides } from './onboarding/onboardingTour';
+import { pickDataFolder } from '../hooks/useDataFolder.ts';
 import { persistOnboardingStatus } from '../utils/onboarding.ts';
 
 export function OnboardingDialog({ open, onClose, onStartFirstTask }: { open: boolean; onClose: () => void; onStartFirstTask: () => void }) {
@@ -35,7 +36,7 @@ export function OnboardingDialog({ open, onClose, onStartFirstTask }: { open: bo
       const previousFocus = previousFocusRef.current;
       const focusTarget = previousFocus?.isConnected && previousFocus !== document.body
         ? previousFocus
-        : document.querySelector<HTMLElement>('[aria-label="Open preferences"]');
+        : document.querySelector<HTMLElement>('.app-sidebar [aria-label="Settings"]');
       window.requestAnimationFrame(() => { if (focusTarget?.isConnected) focusTarget.focus(); });
     };
   }, [open, onClose]);
@@ -44,8 +45,13 @@ export function OnboardingDialog({ open, onClose, onStartFirstTask }: { open: bo
   const slide = slides[index];
   const finish = () => { void persistOnboardingStatus(index === slides.length - 1 ? 'completed' : 'dismissed'); onClose(); };
   const startFirstTask = () => { void persistOnboardingStatus('dismissed'); onClose(); onStartFirstTask(); };
+  const openExistingWorkspace = async () => {
+    if (!await pickDataFolder().catch(() => false)) return;
+    void persistOnboardingStatus('dismissed');
+    onClose();
+  };
   return <div className="omvra-onboarding-overlay" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) finish(); }}>
-    <section ref={dialogRef} className="omvra-onboarding-dialog" role="dialog" aria-modal="true" aria-labelledby="omvra-onboarding-title" aria-describedby="omvra-onboarding-body">
+    <section ref={dialogRef} className="omvra-onboarding-dialog omvra-light-surface" role="dialog" aria-modal="true" aria-labelledby="omvra-onboarding-title" aria-describedby="omvra-onboarding-body">
       <button ref={closeButtonRef} type="button" className="omvra-onboarding-close" aria-label="Close onboarding" onClick={finish}><X size={18} /></button>
       <div className="omvra-onboarding-gradient" aria-hidden="true" />
       <div className="omvra-onboarding-content">
@@ -57,7 +63,7 @@ export function OnboardingDialog({ open, onClose, onStartFirstTask }: { open: bo
         <div className="omvra-onboarding-copy">
           <h2 id="omvra-onboarding-title">{slide.title}</h2>
           <p id="omvra-onboarding-body">{slide.body}</p>
-          {index === 0 && <div className="omvra-onboarding-welcome-actions"><button type="button" className="omvra-onboarding-start omvra-onboarding-primary" onClick={startFirstTask}><RocketIcon /> Get started</button></div>}
+          {index === 0 && <div className="omvra-onboarding-welcome-actions"><button type="button" className="omvra-onboarding-start omvra-onboarding-primary" onClick={startFirstTask}><RocketIcon /> Get started</button>{window.electron?.workspaceFolder && <button type="button" className="omvra-onboarding-secondary" onClick={() => { void openExistingWorkspace(); }}>Open an existing workspace folder</button>}</div>}
         </div>
       </div>
       <footer className="omvra-onboarding-footer">

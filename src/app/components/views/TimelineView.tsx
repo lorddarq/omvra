@@ -1,3 +1,4 @@
+import { Button } from '../ui/button';
 /**
  * TimelineView Component (Refactored)
  *
@@ -12,15 +13,14 @@ import React, { useState, useEffect, useCallback, useRef, useMemo, useLayoutEffe
 import { Task, TimelineSwimlane, TaskStatus, Person, StatusColumn } from '../../types';
 import { DndProvider, useDrop } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
-import { CalendarDays } from 'lucide-react';
 import { TimelineHeader } from '../headers/TimelineHeader';
 import { TimelineToolbar } from '../TimelineToolbar';
 import type { ArchiveVisibility } from '../../utils/archiving';
-import { PlusIcon } from '../icons/PlusIcon';
-import { UsersIcon } from '../icons/UsersIcon';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 import { filterTimelineTasks } from '../../utils/statusColumnSemantics';
 import { EmptyStateCard } from '../EmptyStateCard';
+import { EMPTY_STATES } from '../emptyStates';
+import { DayColumns } from '../DayColumns';
 import {
   DraggableSwimlaneLabel,
   SWIMLANE_ROW_ITEM_TYPE,
@@ -29,12 +29,13 @@ import {
 } from '../DraggableSwimlaneLabel';
 import { DraggableSwimlaneRow } from '../DraggableSwimlaneRow';
 import {
+  TIMELINE_ROW_PADDING,
+  TIMELINE_TRACK_HEIGHT,
   buildTimelineRowWindow,
   buildTimelineTrackPlan,
   getTimelineCompensatedScrollTop,
 } from '../../utils/trackAllocation';
 import { getStatusVisual } from '../../utils/roadmap';
-import { getReadableOutlineColorFor } from '../../utils/contrast';
 import {
   parseISODateLocal,
   toLocalISODate,
@@ -53,18 +54,18 @@ import {
   getTimelineWindowScrollCompensation,
   getTimelineViewportMarker,
 } from '../../utils/timelineWindow';
+import { formatMonthLabel } from '../../utils/dateRange';
 import { applyTimelineTaskDrop } from '../../utils/timelineTaskDrop';
 import { resolveReorderDropIndex } from '../../utils/swimlaneReorder';
-import { getCenteredScrollLeftForMarker } from '../../utils/timeSurface';
+import { findMonthInView, getCenteredScrollLeftForMarker, getMonthScrollLeft } from '../../utils/timeSurface';
 import type { TimelineLayoutState } from '../../services/uiState';
 import { persistTimelineLayoutState } from '../../services/uiState';
 import { isPointerReleased } from '../../utils/pointerInteraction';
 import { HorizontalScrollbar } from '../HorizontalScrollbar';
 import { useLocalToday } from '../../hooks/useLocalToday';
 
-const DEFAULT_ROW_HEIGHT = 48;
-const TIMELINE_TRACK_HEIGHT = 40;
-const HEADER_HEIGHT = 89;
+const DEFAULT_ROW_HEIGHT = TIMELINE_TRACK_HEIGHT + TIMELINE_ROW_PADDING * 2;
+const HEADER_HEIGHT = 48;
 const DEFAULT_DAY_WIDTH = 60;
 const DEFAULT_LEFT_COL_WIDTH = 282;
 const MIN_LEFT_COL_WIDTH = 260;
@@ -176,6 +177,7 @@ interface TimelineViewProps {
   onUpdateTaskDates: (taskId: string, startDate: string, endDate: string) => void;
   onEditSwimlane: (swimlane: TimelineSwimlane) => void;
   onAddSwimlane: () => void;
+  onAddPerson?: () => void;
   onReorderSwimlanes: (swimlanes: TimelineSwimlane[]) => void;
   onReorderPeople?: (people: Person[]) => void;
   onReorderTasks: (tasks: Task[]) => void;
@@ -199,6 +201,7 @@ export function TimelineView({
   onUpdateTaskDates,
   onEditSwimlane,
   onAddSwimlane,
+  onAddPerson,
   onReorderSwimlanes,
   onReorderPeople,
   onReorderTasks,
@@ -267,7 +270,8 @@ export function TimelineView({
       displaySwimlaneIds,
       mode,
       TIMELINE_TRACK_HEIGHT,
-      DEFAULT_ROW_HEIGHT
+      DEFAULT_ROW_HEIGHT,
+      TIMELINE_ROW_PADDING
     ),
     [displaySwimlaneIds, mode, timelineTasks]
   );
@@ -403,22 +407,6 @@ export function TimelineView({
     ? timelineTrackPlan.rowsById.get(draggingSwimlaneId)?.height ?? DEFAULT_ROW_HEIGHT
     : DEFAULT_ROW_HEIGHT;
 
-  // Sync left column header height with timeline header actual height
-  const [syncedHeaderHeight, setSyncedHeaderHeight] = useState<number | null>(null);
-  
-  useLayoutEffect(() => {
-    const leftHeaderEl = document.querySelector('.timeline-left-header') as HTMLElement | null;
-    const timelineHeaderEl = document.querySelector('.timeline-header-container') as HTMLElement | null;
-    
-    if (timelineHeaderEl) {
-      const actualHeight = timelineHeaderEl.getBoundingClientRect().height;
-      setSyncedHeaderHeight(actualHeight);
-      if (leftHeaderEl) {
-        leftHeaderEl.style.height = `${actualHeight}px`;
-      }
-    }
-  }, [displaySwimlanes, tasks]);
-
   // Today marker
   const today = useLocalToday();
 
@@ -433,6 +421,11 @@ export function TimelineView({
   );
 
   const todayCenterOffset = todayMarker?.center ?? null;
+
+  const dayColumns = useMemo(() => visibleMonths.flatMap(month => month.dates.map((date, index) => {
+    const dayIndex = month.startDayIndex + index;
+    return { date, left: dayOffsets[dayIndex], width: dayWidths[dayIndex], isToday: dayIndex === todayIndex };
+  })), [dayOffsets, dayWidths, todayIndex, visibleMonths]);
 
   const endPadding = 24;
 
@@ -648,12 +641,13 @@ export function TimelineView({
     };
 
     document.addEventListener('mousemove', handleMouseMove);
-    document.addEventListener('mouseup', handleMouseUp);
+    // Captured: a day cell stops the event, and the bar would wait for the next mouse move.
+    document.addEventListener('mouseup', handleMouseUp, true);
     document.addEventListener('keydown', handleKeyDown);
 
     return () => {
       document.removeEventListener('mousemove', handleMouseMove);
-      document.removeEventListener('mouseup', handleMouseUp);
+      document.removeEventListener('mouseup', handleMouseUp, true);
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [resizingTask, tasks, dates, dayWidths, dayOffsets, onUpdateTaskDates, getVisibleIndexForDate, queueTaskResizePreview, suppressAddTaskInteractions]);
@@ -694,32 +688,18 @@ export function TimelineView({
     return targetLeft;
   }, [todayCenterOffset, dates, totalTimelineWidth, viewport.dateGeometry]);
 
-  // Scroll handlers
-  const handleScrollLeft = useCallback(() => {
-    if (rowsContainerRef.current) {
-      rowsContainerRef.current.scrollBy({ left: -200, behavior: 'smooth' });
-    }
-  }, []);
+  // The month in the middle of the view names the period; the stepper moves from it.
+  const currentMonthIndex = findMonthInView(viewport.allMonths, horizontalMetrics.scrollLeft, horizontalMetrics.viewportWidth);
+  const currentMonth = viewport.allMonths[currentMonthIndex];
+  const periodLabel = currentMonth ? formatMonthLabel(currentMonth.dates[0]) : '';
 
-  const handleScrollRight = useCallback(() => {
-    if (rowsContainerRef.current) {
-      rowsContainerRef.current.scrollBy({ left: 200, behavior: 'smooth' });
-    }
-  }, []);
-
-  // Sync scroll between header and rows container
-  const handleHeaderScroll = useCallback(() => {
-    // Header is now inside rowsContainer, no need to sync
-  }, []);
-
-  const handleRowsScroll = useCallback(() => {
-    // All scrolling happens on rowsContainer now
-  }, []);
-
-  // Attach scroll listeners
-  useEffect(() => {
-    // No longer need horizontal sync since header is within rowsContainer
-  }, []);
+  const handleStepMonth = useCallback((direction: -1 | 1) => {
+    const rowsContainer = rowsContainerRef.current;
+    if (!rowsContainer) return;
+    // A jump, like Today: a smooth scroll drifts when the window grows halfway.
+    rowsContainer.scrollLeft = getMonthScrollLeft(viewport.allMonths, currentMonthIndex + direction, rowsContainer.clientWidth);
+    setHorizontalMetrics({ scrollLeft: rowsContainer.scrollLeft, viewportWidth: rowsContainer.clientWidth });
+  }, [currentMonthIndex, viewport.allMonths]);
 
   // Decide initial horizontal position only once per mount.
   useEffect(() => {
@@ -1068,14 +1048,13 @@ export function TimelineView({
   }, [dates, dayWidths, getVisibleIndexForDate, viewport.dateGeometry]);
 
   const getTaskColor = useCallback(
-    (status: string): { className?: string; style?: React.CSSProperties; textClass?: string; bulletOutlineColor?: string } => {
+    (status: string): { className?: string; style?: React.CSSProperties; textClass?: string } => {
       if (statusColumns?.some(column => column.id === status)) {
         const visual = getStatusVisual(statusColumns, status as TaskStatus);
         return {
           className: visual.backgroundClassName,
           style: visual.backgroundStyle,
           textClass: visual.textClassName,
-          bulletOutlineColor: getReadableOutlineColorFor(visual.color),
         };
       }
 
@@ -1083,7 +1062,6 @@ export function TimelineView({
       return {
         textClass: 'text-black',
         style: { backgroundColor: defaultColor },
-        bulletOutlineColor: getReadableOutlineColorFor(defaultColor),
       };
     },
     [statusColumns]
@@ -1130,46 +1108,29 @@ export function TimelineView({
         </div>
         <TimelineToolbar
           mode={mode}
+          periodLabel={periodLabel}
+          hasRows={displaySwimlanes.length > 0}
           showWeekends={showWeekends}
           archiveVisibility={archiveVisibility}
           onModeChange={setMode}
           onShowWeekendsChange={setShowWeekends}
           onArchiveVisibilityChange={setArchiveVisibility}
-          onScrollLeft={handleScrollLeft}
-          onScrollRight={handleScrollRight}
+          onStepMonth={handleStepMonth}
           onScrollToToday={() => scrollToToday({ smooth: false })}
         />
 
         {/* Main content */}
         {displaySwimlanes.length === 0 ? (
-          <div className="flex flex-1 items-center justify-center px-6 py-10">
-            <div className="w-full max-w-3xl">
-              <EmptyStateCard
-                icon={mode === 'people' ? <UsersIcon className="size-5" /> : <CalendarDays className="size-5" />}
-                title={mode === 'people' ? 'No people on the timeline yet' : 'No timeline projects yet'}
-                description={mode === 'people'
-                  ? 'Add people in Settings to plan work by assignee, then switch back here to schedule and review capacity.'
-                  : 'Create a project lane to start planning work on the timeline. Tasks placed into a project will show up here automatically.'}
-                action={mode === 'projects' ? (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <button type="button" onClick={onAddSwimlane} className="timeline-left-header-button h-auto px-4 py-2">
-                        <PlusIcon className="size-4" />
-                        <span>Add first project</span>
-                      </button>
-                    </TooltipTrigger>
-                    <TooltipContent side="top">Add first project</TooltipContent>
-                  </Tooltip>
-                ) : undefined}
-              />
-            </div>
+          <div className="empty-state-view">
+            {mode === 'people'
+              ? <EmptyStateCard {...EMPTY_STATES.timelinePeople} onAction={onAddPerson} />
+              : <EmptyStateCard {...EMPTY_STATES.timelineProjects} onAction={onAddSwimlane} />}
           </div>
         ) : (
         <>
         <div className="timeline-main-content">
           {/* Left column: swimlane labels */}
           <div className="timeline-left-column" style={{ width: `${leftColWidth}px` }}>
-            {/* Combined header matching month + day header height */}
             <div className="timeline-left-header">
               <span className="timeline-left-header-title">
                 {mode === 'people' ? 'People' : 'Projects'}
@@ -1177,9 +1138,7 @@ export function TimelineView({
               {mode === 'projects' && (
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <button onClick={onAddSwimlane} className="timeline-left-header-button" aria-label="Add project">
-                      <PlusIcon className="size-4" />
-                    </button>
+                    <Button type="button" variant="link" onClick={onAddSwimlane} aria-label="Add project">Add</Button>
                   </TooltipTrigger>
                   <TooltipContent side="bottom">Add project</TooltipContent>
                 </Tooltip>
@@ -1279,10 +1238,9 @@ export function TimelineView({
           {/* Right column: timeline */}
           <div ref={rowsContainerRef} className={`timeline-right-column ${customScrollbarsEnabled ? 'timeline-native-horizontal-scrollbar-hidden' : ''}`}>
             <div className="timeline-grid-container" style={{ minWidth: `${totalTimelineWidth + endPadding}px` }}>
-              {/* Header: months and days - sticky at top */}
+              {/* Header: days, stuck to the top */}
               <div
                 className={`timeline-header-container ${isHeaderScrubbing ? 'scrubbing' : ''}`}
-                style={{ height: 'fit-content', minHeight: `${HEADER_HEIGHT}px`, overflow: 'visible' }}
                 onMouseDown={(e) => {
                   if (e.button !== 0 || !rowsContainerRef.current) return;
                   const target = e.target as HTMLElement;
@@ -1305,9 +1263,6 @@ export function TimelineView({
                 endPadding={endPadding}
                 leadingSpacerWidth={leadingSpacerWidth}
                 trailingSpacerWidth={trailingSpacerWidth}
-                rowHeight={DEFAULT_ROW_HEIGHT}
-                swimlaneCount={displaySwimlanes.length}
-                highlightToday={true}
                 today={today}
                 headerRef={headerRef}
                 onMonthResizeStart={(monthKey, e) => {
@@ -1328,29 +1283,15 @@ export function TimelineView({
               />
             </div>
 
-            {todayCenterOffset !== null && (
-              <div
-                className="timeline-today-lane-indicator"
-                style={{ left: `${todayCenterOffset}px` }}
-                aria-hidden="true"
-              />
-            )}
+            <DayColumns days={dayColumns} />
 
             {/* Swimlane rows: keep them interactive even when there are no tasks yet */}
             {visibleTaskCount === 0 && (
-              <div
-                className="pointer-events-none absolute inset-x-6 z-20 flex justify-center"
-                style={{ top: 'calc(var(--timeline-header-height) + 1rem)' }}
-              >
-                <div className="w-full max-w-2xl">
-                  <EmptyStateCard
-                    icon={<CalendarDays className="size-5" />}
-                    title="No scheduled timeline work yet"
-                    description={mode === 'people'
-                      ? 'Drag across a row to schedule work for these people.'
-                      : 'Drag across a project row to create the first dated task on the timeline.'}
-                  />
-                </div>
+              <div className="timeline-unscheduled">
+                <EmptyStateCard
+                  {...(mode === 'people' ? EMPTY_STATES.timelineUnscheduledPeople : EMPTY_STATES.timelineUnscheduledProjects)}
+                  className="empty-state--floating"
+                />
               </div>
             )}
             <div

@@ -1,21 +1,16 @@
-import type { ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, Filter, Plus, X } from 'lucide-react';
-import type { MilestoneHealth } from '../utils/roadmap';
+import { Filter } from 'lucide-react';
 import type { TimelineSwimlane } from '../types';
 import type { ArchiveVisibility } from '../utils/archiving';
-import { MILESTONE_HEALTH_VISUALS } from '../utils/roadmap';
+import { MILESTONE_HEALTH_VISUALS, type MilestoneHealth } from '../utils/roadmap';
+import { DateNav } from './DateNav';
+import { FilterSelect } from './FilterSelect';
+import { RoundAddButton } from './RoundAddButton';
 import { TodayButton } from './TodayButton';
+import { FolderIcon } from './icons/FolderIcon';
 import { Button } from './ui/button';
-import { Input } from './ui/input';
+import { SearchInput } from './ui/search-input';
+import { SelectItem } from './ui/select';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from './ui/select';
-import { MagnifierIcon } from './icons/MagnifierIcon';
 
 export type RoadmapDateWindow = 'all' | '30' | '90' | 'overdue';
 
@@ -28,7 +23,8 @@ interface RoadmapToolbarProps {
   condensedUI: boolean;
   hasActiveFilters: boolean;
   projects: TimelineSwimlane[];
-  showTimelineNavigation: boolean;
+  /** The month in the middle of the view. Empty while there are no dates to move through. */
+  periodLabel: string;
   onSearchQueryChange: (value: string) => void;
   onProjectFilterChange: (value: string) => void;
   onHealthFilterChange: (value: MilestoneHealth | 'all') => void;
@@ -36,8 +32,7 @@ interface RoadmapToolbarProps {
   onArchiveVisibilityChange: (value: ArchiveVisibility) => void;
   onResetFilters: () => void;
   onAddMilestone: () => void;
-  onScrollTimelineLeft: () => void;
-  onScrollTimelineRight: () => void;
+  onStepMonth: (direction: -1 | 1) => void;
   onScrollToToday: () => void;
 }
 
@@ -50,7 +45,7 @@ export function RoadmapToolbar({
   condensedUI,
   hasActiveFilters,
   projects,
-  showTimelineNavigation,
+  periodLabel,
   onSearchQueryChange,
   onProjectFilterChange,
   onHealthFilterChange,
@@ -58,49 +53,32 @@ export function RoadmapToolbar({
   onArchiveVisibilityChange,
   onResetFilters,
   onAddMilestone,
-  onScrollTimelineLeft,
-  onScrollTimelineRight,
+  onStepMonth,
   onScrollToToday,
 }: RoadmapToolbarProps) {
   return (
     <div className="kanban-toolbar">
       <div className="kanban-toolbar-search">
-        <MagnifierIcon className="kanban-toolbar-search-icon" />
         <Tooltip>
           <TooltipTrigger asChild>
-            <Input type="search" value={searchQuery} onChange={(event) => onSearchQueryChange(event.target.value)} placeholder="Search" className="kanban-toolbar-search-input" />
+            <SearchInput value={searchQuery} onChange={(event) => onSearchQueryChange(event.target.value)} placeholder="Search" />
           </TooltipTrigger>
           <TooltipContent side="bottom">Search milestones, projects, or linked tasks</TooltipContent>
         </Tooltip>
       </div>
-      <div className="roadmap-toolbar-center" aria-label="Roadmap date navigation">
-        {showTimelineNavigation ? (
-          <div className="timeline-toolbar-controls" aria-label="Roadmap navigation">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button type="button" onClick={onScrollTimelineLeft} className="timeline-icon-button timeline-icon-button-left" aria-label="Scroll roadmap left">
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">Scroll roadmap left</TooltipContent>
-            </Tooltip>
+      <div className="roadmap-toolbar-center">
+        {periodLabel ? (
+          <>
+            <DateNav label="Milestone dates" period={periodLabel} unit="month" onStep={onStepMonth} />
             <TodayButton onClick={onScrollToToday} />
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button type="button" onClick={onScrollTimelineRight} className="timeline-icon-button timeline-icon-button-right" aria-label="Scroll roadmap right">
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">Scroll roadmap right</TooltipContent>
-            </Tooltip>
-          </div>
+          </>
         ) : null}
       </div>
       <div className="kanban-toolbar-actions">
-        <RoadmapFilterSelect
+        <FilterSelect
           value={archiveVisibility}
           active={archiveVisibility !== 'active'}
-          placeholder="Archive"
+          label="Archive"
           clearLabel="Show active work"
           onValueChange={(value) => onArchiveVisibilityChange(value as ArchiveVisibility)}
           onClear={() => onArchiveVisibilityChange('active')}
@@ -108,13 +86,13 @@ export function RoadmapToolbar({
           <SelectItem value="active">Active work</SelectItem>
           <SelectItem value="archived">Archived work</SelectItem>
           <SelectItem value="all">All work</SelectItem>
-        </RoadmapFilterSelect>
+        </FilterSelect>
 
-        <RoadmapFilterSelect
+        <FilterSelect
           value={projectFilter}
           active={projectFilter !== 'all'}
-          placeholder="Project"
-          clearLabel="Clear project filter"
+          label="Project"
+          icon={<FolderIcon className="size-4" aria-hidden="true" />}
           onValueChange={onProjectFilterChange}
           onClear={() => onProjectFilterChange('all')}
         >
@@ -124,13 +102,12 @@ export function RoadmapToolbar({
               {project.name}
             </SelectItem>
           ))}
-        </RoadmapFilterSelect>
+        </FilterSelect>
 
-        <RoadmapFilterSelect
+        <FilterSelect
           value={healthFilter}
           active={healthFilter !== 'all'}
-          placeholder="Health"
-          clearLabel="Clear health filter"
+          label="Health"
           onValueChange={(value) => onHealthFilterChange(value as MilestoneHealth | 'all')}
           onClear={() => onHealthFilterChange('all')}
         >
@@ -140,13 +117,12 @@ export function RoadmapToolbar({
               {MILESTONE_HEALTH_VISUALS[health].label}
             </SelectItem>
           ))}
-        </RoadmapFilterSelect>
+        </FilterSelect>
 
-        <RoadmapFilterSelect
+        <FilterSelect
           value={dateWindow}
           active={dateWindow !== 'all'}
-          placeholder="Date"
-          clearLabel="Clear date filter"
+          label="Date"
           onValueChange={(value) => onDateWindowChange(value as RoadmapDateWindow)}
           onClear={() => onDateWindowChange('all')}
         >
@@ -154,77 +130,21 @@ export function RoadmapToolbar({
           <SelectItem value="30">Next 30 days</SelectItem>
           <SelectItem value="90">Next 90 days</SelectItem>
           <SelectItem value="overdue">Overdue</SelectItem>
-        </RoadmapFilterSelect>
+        </FilterSelect>
 
         {hasActiveFilters && !condensedUI ? (
           <Button
             type="button"
-            variant="outline"
-            size="sm"
+            variant="tertiary"
             onClick={onResetFilters}
-            className="kanban-toolbar-clear"
           >
             <Filter className="h-4 w-4" />
             Clear
           </Button>
         ) : null}
 
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button type="button" variant="primary" onClick={onAddMilestone} className="kanban-toolbar-add-board">
-              <Plus className="size-4" />
-              {condensedUI ? null : <span>Add milestone</span>}
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom">Add milestone</TooltipContent>
-        </Tooltip>
+        <RoundAddButton label="Add milestone" onClick={onAddMilestone} />
       </div>
-    </div>
-  );
-}
-
-interface RoadmapFilterSelectProps {
-  value: string;
-  active: boolean;
-  placeholder: string;
-  clearLabel: string;
-  children: ReactNode;
-  onValueChange: (value: string) => void;
-  onClear: () => void;
-}
-
-function RoadmapFilterSelect({
-  value,
-  active,
-  placeholder,
-  clearLabel,
-  children,
-  onValueChange,
-  onClear,
-}: RoadmapFilterSelectProps) {
-  return (
-    <div className="kanban-filter-control">
-      <Select value={value} onValueChange={onValueChange}>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <SelectTrigger size="sm" className={`kanban-filter-trigger ${active ? 'is-active' : ''}`}>
-              <SelectValue placeholder={placeholder} />
-            </SelectTrigger>
-          </TooltipTrigger>
-          <TooltipContent side="bottom">Filter by {placeholder.toLowerCase()}</TooltipContent>
-        </Tooltip>
-        <SelectContent className="omvra-filter-select-content">{children}</SelectContent>
-      </Select>
-      {active ? (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button type="button" variant="ghost" size="icon" onClick={onClear} className="kanban-filter-clear" aria-label={clearLabel}>
-              <X className="h-4 w-4" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom">{clearLabel}</TooltipContent>
-        </Tooltip>
-      ) : null}
     </div>
   );
 }

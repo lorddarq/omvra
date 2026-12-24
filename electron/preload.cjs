@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 const STORE_DID_CHANGE_CHANNEL = 'store/did-change';
 const UPDATE_STATE_CHANNEL = 'updates/state-changed';
 const GOAL_RUNTIME_CHANGED_CHANNEL = 'goals/runtime-changed';
@@ -27,6 +27,9 @@ contextBridge.exposeInMainWorld('electron', {
   storeGetMany: (keys) => ipcRenderer.invoke('store/get-many', keys),
   storeSet: (key, value) => ipcRenderer.invoke('store/set', key, value),
   storeSetMany: (values) => ipcRenderer.invoke('store/set-many', values),
+  storeApplyChanges: (changes) => ipcRenderer.invoke('store/apply-changes', { changes }),
+  storeApplyChangesSync: (changes) => ipcRenderer.sendSync('store/apply-changes-sync', { changes }),
+  storeUsage: () => ipcRenderer.invoke('store/usage'),
   storeDelete: (key) => ipcRenderer.invoke('store/delete', key),
   storeExport: () => ipcRenderer.invoke('store/export'),
   recordGoalPolicyImpact: (payload) => ipcRenderer.invoke('goal-policy/record-impact', payload),
@@ -99,12 +102,46 @@ contextBridge.exposeInMainWorld('electron', {
     reveal: (filePath) => ipcRenderer.invoke('attachments/reveal', filePath),
   },
 
+  workspaceFolder: {
+    getStatus: () => ipcRenderer.invoke('workspace-folder/status'),
+    choose: () => ipcRenderer.invoke('workspace-folder/choose'),
+    link: (payload) => ipcRenderer.invoke('workspace-folder/link', payload),
+    unlink: (payload) => ipcRenderer.invoke('workspace-folder/unlink', payload),
+    openFolder: () => ipcRenderer.invoke('workspace-folder/open'),
+    checkNow: () => ipcRenderer.invoke('workspace-folder/check-now'),
+    getChoices: () => ipcRenderer.invoke('workspace-folder/choices'),
+    chooseVersion: (payload) => ipcRenderer.invoke('workspace-folder/choose-version', payload),
+    runSchedulesHere: () => ipcRenderer.invoke('workspace-folder/run-schedules-here'),
+    onChanged: (listener) => {
+      if (typeof listener !== 'function') return () => {};
+      const wrapped = () => listener();
+      ipcRenderer.on('workspace-folder/changed', wrapped);
+      return () => ipcRenderer.removeListener('workspace-folder/changed', wrapped);
+    },
+    /** Omvra asks before it loads another computer's work. Answer true while something is half typed. */
+    onAskEditing: (isEditing) => {
+      if (typeof isEditing !== 'function') return () => {};
+      const wrapped = (_event, requestId) => ipcRenderer.send('workspace-folder/editing', { requestId, editing: isEditing() === true });
+      ipcRenderer.on('workspace-folder/ask-editing', wrapped);
+      return () => ipcRenderer.removeListener('workspace-folder/ask-editing', wrapped);
+    },
+  },
+
   goalAudit: {
     pickDirectory: () => ipcRenderer.invoke('goal-audit/pick-directory'),
   },
 
   skills: {
     pickDirectory: () => ipcRenderer.invoke('skills/pick-directory'),
+    catalog: () => ipcRenderer.invoke('skills/catalog'),
+    pickFiles: (kind) => ipcRenderer.invoke('skills/pick-files', kind),
+    pathOf: (file) => webUtils.getPathForFile(file),
+    inspectFiles: (paths) => ipcRenderer.invoke('skills/inspect-files', paths),
+    importFiles: (items) => ipcRenderer.invoke('skills/import-files', items),
+    picksFoldersWithFiles: process.platform === 'darwin',
+    describe: (instructions) => ipcRenderer.invoke('skills/describe', instructions),
+    inspectRoots: (skillRoots) => ipcRenderer.invoke('skills/inspect-roots', skillRoots),
+    resolveForGoal: (payload) => ipcRenderer.invoke('skills/resolve-for-goal', payload),
   },
 
   // Open external (validated in main)
@@ -128,6 +165,11 @@ contextBridge.exposeInMainWorld('electron', {
     confirmStart: (payload) => ipcRenderer.invoke('agent-runtime/confirm-start', payload),
     testConnection: (payload) => ipcRenderer.invoke('agent-runtime/test-connection', payload),
     openExternal: (payload) => ipcRenderer.invoke('agent-runtime/open-external', payload),
+    setup: {
+      findApps: () => ipcRenderer.invoke('agent-runtime/setup/find-apps'),
+      check: (payload) => ipcRenderer.invoke('agent-runtime/setup/check', payload),
+      save: (payload) => ipcRenderer.invoke('agent-runtime/setup/save', payload),
+    },
     sessions: {
       setNotificationVisibility: (payload) => ipcRenderer.invoke('agent-runtime/sessions/notification-visibility', payload),
       list: (payload) => ipcRenderer.invoke('agent-runtime/sessions/list', payload),
@@ -154,6 +196,7 @@ contextBridge.exposeInMainWorld('electron', {
       updateBinding: (payload) => ipcRenderer.invoke('agent-runtime/sessions/update-binding', payload),
       appendEvent: (payload) => ipcRenderer.invoke('agent-runtime/sessions/append-event', payload),
       evaluateGovernance: (payload) => ipcRenderer.invoke('agent-runtime/sessions/evaluate-governance', payload),
+      workHistory: () => ipcRenderer.invoke('agent-runtime/sessions/work-history'),
       appendOutcome: (payload) => ipcRenderer.invoke('agent-runtime/sessions/append-outcome', payload),
       prepareArchive: (bindingId) => ipcRenderer.invoke('agent-runtime/sessions/prepare-archive', bindingId),
       start: (payload) => ipcRenderer.invoke('agent-runtime/sessions/start', payload),
@@ -192,5 +235,12 @@ contextBridge.exposeInMainWorld('electron', {
     getAuditSummary: (options) => ipcRenderer.invoke('mcp/get-audit-summary', options),
     getWorkspaceSnapshot: () => ipcRenderer.invoke('mcp/workspace/snapshot'),
     restartServer: () => ipcRenderer.invoke('mcp/restart-server'),
+    getConnections: () => ipcRenderer.invoke('mcp/get-connections'),
+    forgetApp: (id) => ipcRenderer.invoke('mcp/forget-app', id),
+    onConnectionsChanged: (listener) => {
+      const handler = () => listener();
+      ipcRenderer.on('mcp/connections-changed', handler);
+      return () => ipcRenderer.removeListener('mcp/connections-changed', handler);
+    },
   },
 });

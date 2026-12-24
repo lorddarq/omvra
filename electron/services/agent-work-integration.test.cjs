@@ -176,6 +176,30 @@ test('workspace facade cuts over together and keeps a ready session attached to 
     assert.equal(closed.binding.opaqueSessionRef,undefined);
   } finally {await owner.close();}
 });
+test('work history gives each session its reported tokens, its agent, and names removed sessions as unreported',async t=>{
+  const f=await fixture(t);await f.repo.close();
+  const workspace=require('./workspace-service.cjs');
+  f.store.set('omvra.tasks.v1',[{id:'task-1',title:'Shared',status:'in-progress',assigneeId:'edgar',collaboration:{schemaVersion:1,orchestratorId:'edgar',contributions:[{id:'contribution-1',personId:'iris',role:'subagent',scope:'tests',state:'working'}]}}]);
+  f.store.set(workspace.TASK_CONTRIBUTION_ATTEMPTS_KEY,[
+    {id:'attempt-1',taskId:'task-1',executionContract:{assigneeId:'edgar'}},
+    {id:'attempt-2',taskId:'task-1',contributionId:'contribution-1'},
+    {id:'attempt-3',taskId:'task-1',sessionBindingId:'pruned-session',executionContract:{assigneeId:'edgar'}},
+  ]);
+  const owner=await workspace.initializeAgentWorkStorage(f.store);
+  try {
+    const session=async attempt=>(await owner.createBinding(f.store,{runtimeProfileId:'runtime-1',scope:{kind:'task',taskId:'task-1',executionAttemptId:attempt,taskRevision:0},idempotencyKey:attempt})).binding;
+    const report=(binding,key,usage)=>owner.appendEvent(f.store,{bindingId:binding.id,runtimeProfileId:'runtime-1',kind:'usage',idempotencyKey:key,...usage});
+    const steps=await session('attempt-1');
+    await report(steps,'step-1',{usageAggregation:'delta',totalTokens:100});
+    await report(steps,'step-2',{usageAggregation:'delta',totalTokens:50});
+    const running=await session('attempt-2');
+    await report(running,'total-1',{usageAggregation:'cumulative',totalTokens:100});
+    await report(running,'total-2',{usageAggregation:'cumulative',totalTokens:150});
+    const history=await workspace.readAgentWorkHistory(f.store);
+    assert.deepEqual(history.sessions.map(item=>[item.attemptId,item.tokens]).sort(),[['attempt-1',150],['attempt-2',150],['attempt-3',null]]);
+    assert.deepEqual(history.attempts.map(item=>item.personId),['edgar','iris','edgar']);
+  } finally {await owner.close();}
+});
 test('task cache reset clears all runtime history for that task and protects live work',async t=>{
   const f=await fixture(t);
   const service=createAgentWorkSessionService({repository:f.repo,store:f.store,readTasks:()=>[],attachBindingToAttempt:()=>({ok:true}),appendTaskContext:()=>({ok:true})});
@@ -347,7 +371,7 @@ test('native ACP progress traverses the real runner and SQLite into visible boun
   let b=(await service.createBinding(f.store,{runtimeProfileId:'runtime-1',scope:{kind:'task',taskId:task.id,executionAttemptId:'attempt-1',taskRevision:4},idempotencyKey:'native-progress'})).binding;
   b=(await service.updateBinding(f.store,{bindingId:b.id,expectedRevision:b.revision,state:'interrupted',opaqueSessionRef:'native-session'})).binding;
   const delivery=createAgentRuntimeDelivery({loadBinding:async()=> (await service.list(f.store,{bindingId:b.id})).bindings[0]});
-  const received=[],sub=await delivery.subscribe({ownerId:1,bindingId:b.id,visible:true,requestId:1,send:e=>received.push(e)});
+  const received=[],sub=await delivery.subscribe({ownerId:1,bindingId:b.id,visible:true,requestId:1,send:e=>{received.push(e);if(e.kind!=='state')queueMicrotask(()=>delivery.acknowledge({ownerId:1,subscriptionId:sub.subscriptionId,version:e.version}));}});
   const child=new EventEmitter();child.stdout=new PassThrough();child.stderr=new PassThrough();child.kill=()=>{child.killed=true;};
   let promptId;
   const reply=(id,result)=>child.stdout.write(JSON.stringify({jsonrpc:'2.0',id,result})+'\n');
@@ -374,7 +398,9 @@ test('native ACP progress traverses the real runner and SQLite into visible boun
   const durable=await f.repo.snapshot({bindingId:b.id});
   assert.ok(durable.events.some(e=>e.kind==='message-observed'));assert.ok(durable.events.some(e=>e.kind==='tool-state'));
   assert.equal(JSON.stringify(durable).includes('Inspecting'),false);
-  assert.equal(JSON.stringify([durable,received]).includes('PRIVATE_'),false);assert.equal(JSON.stringify(received).includes('WRONG_SESSION'),false);
+  assert.equal(JSON.stringify(durable).includes('PRIVATE_'),false);
+  // The window may show a plan's steps while it runs, but never hidden reasoning, tool input or echoed prompts.
+  assert.doesNotMatch(JSON.stringify(received),/PRIVATE_(THOUGHT|USER_ECHO)|"secret"/);assert.equal(JSON.stringify(received).includes('WRONG_SESSION'),false);
   reply(promptId,{stopReason:'end_turn'});assert.equal((await pending).ok,true);await runner.flush();
   assert.equal((await f.repo.snapshot({bindingId:b.id})).turn.state,'completed');
   assert.ok(received.some(e=>e.kind==='snapshot' && e.barrier.state==='committed' && e.output.text==='Inspecting source files.'));

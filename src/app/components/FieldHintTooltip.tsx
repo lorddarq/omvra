@@ -34,14 +34,14 @@ export function FieldHintTooltip({
         onMouseLeave={() => setOpen(false)}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
-        className={triggerClassName || 'inline-flex size-4 items-center justify-center rounded-full text-[#9b9ba1] transition-colors hover:text-[#5d5d66] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-300'}
+        className={triggerClassName || 'inline-flex size-4 items-center justify-center rounded-full text-[var(--omvra-color-text-muted)] transition-colors hover:text-[light-dark(#5d5d66,var(--omvra-color-text-secondary))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--omvra-color-focus)]'}
       >
         <CircleHelp className="size-3.5" />
       </button>
       {open ? (
         <div
           role="tooltip"
-          className={contentClassName || 'absolute left-0 top-full z-50 mt-2 max-w-[280px] rounded-xl bg-[#303038] px-3 py-2 text-[11px] leading-4 text-white shadow-lg'}
+          className={contentClassName || 'absolute left-0 top-full z-50 mt-2 max-w-[280px] rounded-xl bg-[light-dark(#303038,#4a4a52)] px-3 py-2 text-[11px] leading-4 text-white shadow-lg'}
         >
           {hint}
         </div>

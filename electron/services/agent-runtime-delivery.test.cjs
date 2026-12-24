@@ -288,6 +288,27 @@ test('word-shaped whole messages join like the renderer and boundaries reset the
   assert.equal(f.delivery.accept(output('x')).ordinaryOutput, true);
 });
 
+test('a finished response stays readable during a tool and after the run', async () => {
+  const f = fixture();
+  f.delivery.accept({ kind: 'binding', binding: binding() });
+  const sub = await f.subscribe({ visible: false });
+  const text = () => f.delivery.snapshot({ ownerId: 1, subscriptionId: sub.subscriptionId, requestId: f.nextRequestId() }).snapshot.output.text;
+  const item = (id, type, nativeEventType) => f.delivery.accept({ kind: 'event', binding: binding(), event: { id, bindingId: 'b', turnId: 'turn-1', type, nativeEventType } });
+  item('1', 'session-state', 'item/started');
+  f.delivery.accept(output('I will run the tests.'));
+  item('2', 'session-state', 'item/completed');
+  assert.equal(text(), 'I will run the tests.');
+  item('3', 'tool-state', 'item/started');
+  item('4', 'session-state', 'item/completed');
+  assert.equal(text(), 'I will run the tests.');
+  item('5', 'session-state', 'item/started');
+  f.delivery.accept(output('They pass.'));
+  item('6', 'session-state', 'item/completed');
+  assert.equal(text(), 'They pass.');
+  f.delivery.accept({ kind: 'binding', binding: binding({ revision: 2, turn: { id: 'turn-1', state: 'completed' } }) });
+  assert.equal(text(), 'They pass.');
+});
+
 test('runner emissions stream through bounded delivery with completion after final output and clean close', async () => {
   const { createAgentRuntimeSessionRunner } = require('./agent-runtime-session-runner.cjs');
   const f = fixture();
@@ -304,7 +325,7 @@ test('runner emissions stream through bounded delivery with completion after fin
     updateBinding: (_store, input) => { binding = { ...binding, ...input, revision: input.expectedRevision + 1 }; return { ok: true, binding }; },
     // Mirrors the storage owner: durable facts only, with the transient preview attached to the live event.
     appendEvent: (_store, input) => {
-      const event = { id: `event-${++sequence}`, bindingId: input.bindingId, turnId: input.turnId, type: ({message:'message-observed',tool:'tool-state',turn:'turn-state',session:'session-state'})[input.kind] || 'unsupported-event', nativeEventType: input.nativeEventType, ...(input.messagePreview ? { messagePreview: input.messagePreview } : {}) };
+      const event = { id: `event-${++sequence}`, bindingId: input.bindingId, turnId: input.turnId, type: ({message:'message-observed',tool:'tool-state',turn:'turn-state',session:'session-state'})[input.kind] || 'unsupported-event', nativeEventType: input.nativeEventType, ...(input.messagePreviews ? { messagePreviews: input.messagePreviews } : {}) };
       events.push(event);
       return { ok: true, event };
     },
@@ -332,7 +353,9 @@ test('runner emissions stream through bounded delivery with completion after fin
 
   for (let i = 0; i < 500; i++) await notify({ method: 'item/agentMessage/delta', params: { delta: `w${i} ` } });
   await runner.flush();
-  assert.equal(events.filter(event => event.type === 'message-observed').length, 500, 'provider consumption and history stay complete');
+  const observed = events.filter(event => event.type === 'message-observed');
+  assert.equal(observed.flatMap(event => event.messagePreviews).length, 500, 'every provider message is consumed');
+  assert.ok(observed.length <= 50, `history rows: ${observed.length} for 500 messages`);
   assert.equal(sub.sent.length, 0, 'no IPC before the burst window elapses');
   f.tick(DELIVERY_LIMITS.burstMs);
   assert.ok(sub.sent.length <= 2, `burst sends: ${sub.kinds().join(',')}`);

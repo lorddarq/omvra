@@ -1,3 +1,4 @@
+const { searchTasks } = require('../domain/task-search.cjs');
 const {
   getMcpCapabilityProfile,
   buildMcpAuditSummary,
@@ -46,6 +47,7 @@ const {
 } = require('./workspace-service.cjs');
 const { listAvailableSkills, getAvailableSkill } = require('./skill-service.cjs');
 const { createGoalLifecycleService } = require('./goal-lifecycle-service.cjs');
+const { withLocalAttachmentPaths } = require('./workspace-attachments.cjs');
 const { toCanonicalToolName, isKnownWriteToolName } = require('./mcp-registry.cjs');
 const {
   JSON_RPC_ERROR,
@@ -56,6 +58,8 @@ const {
   invalidParams,
 } = require('./mcp-response.cjs');
 const { recordWriteAttempt } = require('./mcp-audit-adapter.cjs');
+
+const PREFERENCES_KEY = 'omvra.preferences.v1';
 
 function parseTaskId(args) {
   const normalized = normalizeObject(args);
@@ -151,13 +155,15 @@ function handleToolCall(store, req, params, { skillsRoot, userSkillsRoot, emitRu
       return { result: makeToolResult(getWorkspaceSnapshot(store)) };
 
     case 'tasks.list': {
-      const tasks = listTasks(store, { ...args, archiveVisibility: args.archiveVisibility || 'active' });
+      const found = searchTasks(filters => listTasks(store, filters), args);
       const hasFilters = ['status', 'assigneeId', 'projectId', 'search'].some(key => typeof args[key] === 'string' && args[key].trim());
       return {
-        result: makeToolResult({ tasks }, {
-          resultText: tasks.length > 0 || !hasFilters
+        result: makeToolResult(found, {
+          resultText: found.tasks.length > 0 || !hasFilters
             ? undefined
-            : 'Not found: no tasks matched the supplied filters.',
+            : found.archivedMatches
+              ? `No active tasks matched the supplied filters. ${found.archivedHint}`
+              : 'Not found: no tasks matched the supplied filters.',
         }),
       };
     }
@@ -181,7 +187,7 @@ function handleToolCall(store, req, params, { skillsRoot, userSkillsRoot, emitRu
       const { task: _resolvedTask, ...executionContext } = resolved;
       return {
         result: makeToolResult(
-          { ...task, executionContext },
+          { ...withLocalAttachmentPaths(task, store), executionContext },
           { resultText: resolved.executionContract?.text }
         ),
       };
@@ -351,13 +357,13 @@ function handleToolCall(store, req, params, { skillsRoot, userSkillsRoot, emitRu
     }
 
     case 'skills.list':
-      return { result: makeToolResult({ skills: listAvailableSkills({ skillsRoot, userDataPath: userSkillsRoot }) }) };
+      return { result: makeToolResult({ skills: listAvailableSkills({ skillsRoot, userDataPath: userSkillsRoot, skillRoots: store.get(PREFERENCES_KEY)?.skillRoots }) }) };
 
     case 'skills.get': {
       const skillId = typeof args.skillId === 'string' ? args.skillId.trim() : '';
       if (!skillId) return { error: invalidParams('Invalid params: "skillId" is required for skills.get.') };
-      const skill = getAvailableSkill(skillId, { skillsRoot, userDataPath: userSkillsRoot });
-      if (!skill) return { error: invalidParams(`Bundled skill "${skillId}" was not found.`) };
+      const skill = getAvailableSkill(skillId, { skillsRoot, userDataPath: userSkillsRoot, skillRoots: store.get(PREFERENCES_KEY)?.skillRoots });
+      if (!skill) return { error: invalidParams(`Skill "${skillId}" was not found, or its file did not pass its checks.`) };
       return { result: makeToolResult(skill) };
     }
 
@@ -963,6 +969,7 @@ function handleToolCall(store, req, params, { skillsRoot, userSkillsRoot, emitRu
         note: args.note,
         expectedRevision: args.expectedRevision,
         actor: 'mcp-agent',
+        actorPersonId: args.actorPersonId,
       });
       if (!result.ok) {
         recordWriteAttempt(store, req, {

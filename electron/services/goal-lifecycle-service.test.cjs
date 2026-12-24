@@ -3,6 +3,8 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const Store = require('electron-store');
+const { createWorkspaceStorageService } = require('./workspace-storage-service.cjs');
 const { createGoalLifecycleService, EVENTS_KEY, EXECUTIONS_KEY, EVIDENCE_KEY, HANDOFFS_KEY } = require('./goal-lifecycle-service.cjs');
 
 function makeStore() {
@@ -58,32 +60,29 @@ test('lifecycle transitions require evidence, acceptance, and revisions', () => 
   assert.equal(store.get(EXECUTIONS_KEY)[0].state, 'complete');
 });
 
-test('lifecycle execution and event state share one Electron-store write', () => {
-  const values = new Map([
-    ['omvra.goals.v1', [{ id: 'goal-1', title: 'Ship it' }]],
-  ]);
-  let snapshotWrites = 0;
-  const store = {
-    get: key => values.get(key),
-    set: (key, value) => values.set(key, value),
-  };
-  Object.defineProperty(store, 'store', {
-    get: () => Object.fromEntries(values),
-    set: next => {
-      snapshotWrites += 1;
-      values.clear();
-      Object.entries(next).forEach(([key, value]) => values.set(key, value));
-    },
-    configurable: true,
-  });
+test('lifecycle execution and event state share one write that can be read back', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'omvra-goal-write-'));
+  try {
+    const file = new Store({ name: 'goals', cwd });
+    file.set('omvra.goals.v1', [{ id: 'goal-1', title: 'Ship it' }]);
+    file.set(EXECUTIONS_KEY, []);
+    const store = createWorkspaceStorageService(file);
+    let halfWritten = 0;
+    file.onDidAnyChange(next => {
+      if (next.omvra.goalExecutions.v1.length !== (next.omvra.goalExecutionEvents?.v1 || []).length) halfWritten += 1;
+    });
 
-  const lifecycle = createGoalLifecycleService({ store, now: makeClock(), cleanup: () => ({ status: 'skipped', ok: true }) });
-  const started = lifecycle.execute({ goalId: 'goal-1', command: 'start', expectedRevision: 0, commandId: 'batch-start' });
+    const lifecycle = createGoalLifecycleService({ store, now: makeClock(), cleanup: () => ({ status: 'skipped', ok: true }) });
+    const started = lifecycle.execute({ goalId: 'goal-1', command: 'start', expectedRevision: 0, commandId: 'batch-start' });
 
-  assert.equal(started.ok, true);
-  assert.equal(snapshotWrites, 1);
-  assert.equal(values.get(EXECUTIONS_KEY).length, 1);
-  assert.equal(values.get(EVENTS_KEY).length, 1);
+    assert.equal(started.ok, true);
+    assert.equal(store.get(EXECUTIONS_KEY).length, 1);
+    assert.equal(store.get(EVENTS_KEY).length, 1);
+    assert.deepEqual(Object.keys(file.store), ['omvra'], 'keys must stay nested, or later reads miss them');
+    assert.equal(halfWritten, 0);
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true });
+  }
 });
 
 test('projectless Goals carry typed requirements into the contract packet', () => {
@@ -314,6 +313,82 @@ test('Goal skill preflight uses explicitly configured roots from persisted prefe
   assert.equal(started.ok, true);
   assert.equal(started.execution.contractPacket.skillReferences[0].source, 'omvra-configured');
   fs.rmSync(root, { recursive: true, force: true });
+});
+
+function startSkillGoal(t, preferences, goal = {}) {
+  const store = makeStore();
+  store.set('omvra.preferences.v1', preferences);
+  store.set('omvra.goals.v1', [{ id: 'goal-1', title: 'Needs skill', elements: [{ id: 'g', type: 'goal', title: 'Needs skill', requiredSkills: [{ skillId: 'house-style' }] }], ...goal }]);
+  const lifecycle = createGoalLifecycleService({ store, userDataPath: os.tmpdir() });
+  let revision = 0;
+  const run = (command, payload = {}) => {
+    const result = lifecycle.execute({ goalId: 'goal-1', command, expectedRevision: revision, commandId: `${command}-${Math.random()}`, payload });
+    if (result.ok) revision = result.execution.revision;
+    return result;
+  };
+  const acknowledge = payload => run('acknowledge', { contractRevision: 0, ...payload });
+  return { store, run, acknowledge };
+}
+
+function makeSkillFolder(t, prefix = '') {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'omvra-skills-')));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const file = path.join(root, prefix, 'house-style/SKILL.md');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, '# House style\n');
+  return { root, file };
+}
+
+test('a skill changed after acknowledgement must be acknowledged again before dispatch', t => {
+  const { root, file } = makeSkillFolder(t);
+  const { run, acknowledge } = startSkillGoal(t, { skillRoots: [{ root }] });
+  assert.equal(run('start').ok, true);
+  assert.equal(acknowledge().ok, true);
+  fs.writeFileSync(file, '# Something else\n');
+  assert.equal(run('dispatch').error, 'CONTRACT_STALE');
+  const again = acknowledge();
+  assert.equal(again.ok, true);
+  const dispatched = run('dispatch');
+  assert.equal(dispatched.ok, true);
+  assert.deepEqual(dispatched.execution.contractPacket.skillReferences, again.execution.acknowledgedSkillReferences);
+});
+
+test('a skill removed after acknowledgement blocks dispatch', t => {
+  const { root, file } = makeSkillFolder(t);
+  const { run, acknowledge } = startSkillGoal(t, { skillRoots: [{ root }] });
+  run('start');
+  acknowledge();
+  fs.rmSync(file);
+  assert.equal(run('dispatch').error, 'SKILL_PREFLIGHT_BLOCKED');
+});
+
+test('a command cannot bring its own skill folders', t => {
+  const { root } = makeSkillFolder(t);
+  const { run } = startSkillGoal(t, {});
+  assert.equal(run('start', { skillRoots: [{ root }], skillsRoot: root }).error, 'SKILL_PREFLIGHT_BLOCKED');
+});
+
+test('skills the agent reported stay in the contract through dispatch', t => {
+  const { run, acknowledge } = startSkillGoal(t, {});
+  assert.equal(run('start', { agentSkills: [{ skillId: 'house-style', version: '1.2.0' }] }).ok, true);
+  assert.equal(acknowledge().ok, true);
+  const [reference] = run('dispatch').execution.contractPacket.skillReferences;
+  assert.deepEqual([reference.source, reference.version, reference.fallback], ['agent-runtime', '1.2.0', 'no-configured-roots']);
+});
+
+test('a bound project lends its own skills, and the workspace can refuse to look past its folders', t => {
+  const { root } = makeSkillFolder(t, '.claude/skills');
+  const bound = { projectBindings: [{ id: 'b', projectId: 'p', role: 'primary' }] };
+  const withProject = preferences => {
+    const setup = startSkillGoal(t, preferences, bound);
+    setup.store.set('omvra.swimlanes.v1', [{ id: 'p', name: 'Project', repositoryFolder: root }]);
+    return setup.run('start');
+  };
+  assert.equal(withProject({}).execution.contractPacket.skillReferences[0].source, 'codebase');
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'omvra-skills-'));
+  t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  const refused = withProject({ skillRoots: [{ root: folder }], skillFallback: 'stop' });
+  assert.equal(refused.skillResolution.blockingResults[0].code, 'FALLBACK_NOT_ALLOWED');
 });
 
 test('acknowledgement carries contract hash, policy revision, and resolved skill references', () => {

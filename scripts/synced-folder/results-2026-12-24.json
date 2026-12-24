@@ -1,0 +1,323 @@
+{
+ "when": "2026-12-23T23:27:49.348Z",
+ "os": "27.3.0",
+ "node": "v26.13.1",
+ "raw": {
+  "A": [
+   {
+    "ms": 5369,
+    "seen": [
+     "uploading",
+     "uploaded"
+    ]
+   },
+   {
+    "ms": 4775,
+    "seen": [
+     "waiting",
+     "uploading",
+     "uploaded"
+    ]
+   },
+   {
+    "ms": 4670,
+    "seen": [
+     "waiting",
+     "uploading",
+     "uploaded"
+    ]
+   },
+   {
+    "ms": 4615,
+    "seen": [
+     "waiting",
+     "uploading",
+     "uploaded"
+    ]
+   },
+   {
+    "ms": 4810,
+    "seen": [
+     "waiting",
+     "uploading",
+     "uploaded"
+    ]
+   },
+   {
+    "ms": 4611,
+    "seen": [
+     "waiting",
+     "uploading",
+     "uploaded"
+    ]
+   },
+   {
+    "ms": 4827,
+    "seen": [
+     "waiting",
+     "uploading",
+     "uploaded"
+    ]
+   },
+   {
+    "ms": 4589,
+    "seen": [
+     "waiting",
+     "uploading",
+     "uploaded"
+    ]
+   },
+   {
+    "ms": 4580,
+    "seen": [
+     "waiting",
+     "uploading",
+     "uploaded"
+    ]
+   },
+   {
+    "ms": 4613,
+    "seen": [
+     "waiting",
+     "uploading",
+     "uploaded"
+    ]
+   }
+  ],
+  "B": [
+   {
+    "ms": 629,
+    "size": 1200000,
+    "blocks": 0,
+    "listed": true,
+    "download": "NSURLUbiquitousItemDownloadingStatusNotDownloaded",
+    "uploaded": true,
+    "same": true,
+    "blocksAfter": 2344
+   },
+   {
+    "ms": 528,
+    "size": 1200000,
+    "blocks": 0,
+    "listed": true,
+    "download": "NSURLUbiquitousItemDownloadingStatusNotDownloaded",
+    "uploaded": true,
+    "same": true,
+    "blocksAfter": 2344
+   },
+   {
+    "ms": 537,
+    "size": 1200000,
+    "blocks": 0,
+    "listed": true,
+    "download": "NSURLUbiquitousItemDownloadingStatusNotDownloaded",
+    "uploaded": true,
+    "same": true,
+    "blocksAfter": 2344
+   },
+   {
+    "ms": 541,
+    "size": 1200000,
+    "blocks": 0,
+    "listed": true,
+    "download": "NSURLUbiquitousItemDownloadingStatusNotDownloaded",
+    "uploaded": true,
+    "same": true,
+    "blocksAfter": 2344
+   },
+   {
+    "ms": 514,
+    "size": 1200000,
+    "blocks": 0,
+    "listed": true,
+    "download": "NSURLUbiquitousItemDownloadingStatusNotDownloaded",
+    "uploaded": true,
+    "same": true,
+    "blocksAfter": 2344
+   },
+   {
+    "ms": 569,
+    "size": 1200000,
+    "blocks": 0,
+    "listed": true,
+    "download": "NSURLUbiquitousItemDownloadingStatusNotDownloaded",
+    "uploaded": true,
+    "same": true,
+    "blocksAfter": 2344
+   },
+   {
+    "ms": 625,
+    "size": 1200000,
+    "blocks": 0,
+    "listed": true,
+    "download": "NSURLUbiquitousItemDownloadingStatusNotDownloaded",
+    "uploaded": true,
+    "same": true,
+    "blocksAfter": 2344
+   },
+   {
+    "ms": 704,
+    "size": 1200000,
+    "blocks": 0,
+    "listed": true,
+    "download": "NSURLUbiquitousItemDownloadingStatusNotDownloaded",
+    "uploaded": true,
+    "same": true,
+    "blocksAfter": 2344
+   },
+   {
+    "ms": 520,
+    "size": 1200000,
+    "blocks": 0,
+    "listed": true,
+    "download": "NSURLUbiquitousItemDownloadingStatusNotDownloaded",
+    "uploaded": true,
+    "same": true,
+    "blocksAfter": 2344
+   },
+   {
+    "ms": 530,
+    "size": 1200000,
+    "blocks": 0,
+    "listed": true,
+    "download": "NSURLUbiquitousItemDownloadingStatusNotDownloaded",
+    "uploaded": true,
+    "same": true,
+    "blocksAfter": 2344
+   }
+  ],
+  "C": [
+   {
+    "ms": 17,
+    "seen": [
+     "uploaded"
+    ]
+   },
+   {
+    "ms": 18,
+    "seen": [
+     "uploaded"
+    ]
+   },
+   {
+    "ms": 23,
+    "seen": [
+     "uploaded"
+    ]
+   },
+   {
+    "ms": 21,
+    "seen": [
+     "uploaded"
+    ]
+   },
+   {
+    "ms": 19,
+    "seen": [
+     "uploaded"
+    ]
+   },
+   {
+    "ms": 18,
+    "seen": [
+     "uploaded"
+    ]
+   },
+   {
+    "ms": 18,
+    "seen": [
+     "uploaded"
+    ]
+   },
+   {
+    "ms": 19,
+    "seen": [
+     "uploaded"
+    ]
+   },
+   {
+    "ms": 17,
+    "seen": [
+     "uploaded"
+    ]
+   },
+   {
+    "ms": 19,
+    "seen": [
+     "uploaded"
+    ]
+   }
+  ],
+  "D": {
+   "each": [
+    9465,
+    9465,
+    9465,
+    9465,
+    9465,
+    9465,
+    9465,
+    9465,
+    9465,
+    9465
+   ],
+   "seen": [
+    "waiting",
+    "uploading",
+    "uploaded"
+   ]
+  }
+ },
+ "summary": {
+  "A": {
+   "runs": 10,
+   "finished": 10,
+   "median": 4643,
+   "slowest": 5369,
+   "fastest": 4580
+  },
+  "B": {
+   "runs": 10,
+   "finished": 10,
+   "median": 539,
+   "slowest": 704,
+   "fastest": 514
+  },
+  "C": {
+   "runs": 10,
+   "finished": 10,
+   "median": 19,
+   "slowest": 23,
+   "fastest": 17
+  },
+  "D": {
+   "runs": 10,
+   "finished": 10,
+   "median": 9465,
+   "slowest": 9465,
+   "fastest": 9465
+  }
+ },
+ "names": [
+  "burst-0.bin",
+  "burst-1.bin",
+  "burst-2.bin",
+  "burst-3.bin",
+  "burst-4.bin",
+  "burst-5.bin",
+  "burst-6.bin",
+  "burst-7.bin",
+  "burst-8.bin",
+  "burst-9.bin",
+  "copy-0.bin",
+  "copy-1.bin",
+  "copy-2.bin",
+  "copy-3.bin",
+  "copy-4.bin",
+  "copy-5.bin",
+  "copy-6.bin",
+  "copy-7.bin",
+  "copy-8.bin",
+  "copy-9.bin"
+ ]
+}

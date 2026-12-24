@@ -1,51 +1,165 @@
-/* Omvra design-language foundation. Keep semantic names stable; components consume these tokens. */
-:root {
-  --omvra-font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --omvra-font-size-body: 0.875rem;
-  --omvra-font-size-label: 0.75rem;
-  --omvra-font-size-title: 1rem;
+/* Omvra design tokens. Values come from docs/architecture/ui-2-design-tokens.md, which mirrors
+   Figma. Keep names stable; controls.css and the components consume them. */
+/* .omvra-light-surface keeps a light picture, such as the welcome tour, light inside the dark look. */
+:root,
+.omvra-light-surface {
+  color-scheme: light;
+
+  /* Lines and light washes over a surface, used with an opacity: black in light, white in dark. */
+  --omvra-color-ink: #000000;
+
+  --omvra-color-brand-surface: #fcfde8;
+  --omvra-color-brand-surface-strong: #e1ef67;
+  --omvra-color-brand-highlight: #eff79f;
+  --omvra-color-brand-accent: #e37200;
+  --omvra-color-brand-text: #242d06;
+  --omvra-color-brand-border: #b0c81a;
+
+  --omvra-color-text-primary: #373737;
+  --omvra-color-text-heading: #404045;
+  --omvra-color-text-body: #4a4a4f;
+  --omvra-color-text-secondary: #71717a;
+  --omvra-color-text-muted: #7a7a83;
+  --omvra-color-text-disabled: #a5a5ac;
+  --omvra-color-text-inverse: #ffffff;
+  --omvra-color-text-accent: #bd5f00;
+  --omvra-color-text-create: #003ca1;
+
+  --omvra-color-feedback-positive: #16803c;
+  --omvra-color-feedback-warning: #9a6700;
+  --omvra-color-feedback-danger: #b42318;
+  --omvra-color-feedback-info: #1459b3;
+  --omvra-color-feedback-positive-surface: #e5f2e9;
+  --omvra-color-feedback-warning-surface: #f6efdf;
+  --omvra-color-feedback-danger-surface: #fbe9e7;
+  --omvra-color-feedback-info-surface: #e6eef8;
+  --omvra-color-feedback-neutral-surface: #f0f0f1;
+
+  --omvra-color-icon-strong: #4a4a4f;
+  --omvra-color-icon-default: #71717a;
+  --omvra-color-icon-muted: #95959d;
+  --omvra-color-icon-inverse: #ffffff;
+  --omvra-color-icon-accent: #e37200;
+  --omvra-color-icon-positive: #16803c;
+  --omvra-color-icon-warning: #9a6700;
+  --omvra-color-icon-danger: #b42318;
+  --omvra-color-icon-info: #1459b3;
+  --omvra-color-icon-create: #003ca1;
+  --omvra-color-icon-primary: #373737;
+
+  --omvra-color-surface-default: #ffffff;
+  --omvra-color-surface-canvas: #f7f7f7;
+  --omvra-color-surface-subtle: #fafafa;
+  --omvra-color-surface-muted: #f6f6f6;
+  --omvra-color-surface-alternate: #f4f4f4;
+  --omvra-color-surface-hover: rgba(0, 0, 0, 0.05);
+  --omvra-color-surface-accent-subtle: rgba(227, 114, 0, 0.1);
+  --omvra-color-surface-inverse: #1c1c20;
+  --omvra-color-surface-scrim: rgba(0, 0, 0, 0.45);
+  --omvra-color-surface-control: rgba(116, 123, 137, 0.2);
+  --omvra-color-surface-control-hover: rgba(172, 176, 185, 0.2);
+  --omvra-color-surface-control-pressed: rgba(70, 74, 83, 0.25);
+  --omvra-color-surface-on-dark-subtle: rgba(255, 255, 255, 0.12);
+  --omvra-color-surface-create: rgba(81, 143, 246, 0.06);
+  --omvra-color-surface-create-hover: rgba(81, 143, 246, 0.12);
+  --omvra-color-surface-create-pressed: rgba(81, 143, 246, 0.18);
+
+  --omvra-color-border-subtle: rgba(0, 0, 0, 0.05);
+  --omvra-color-border-default: rgba(0, 0, 0, 0.1);
+  --omvra-color-border-strong: rgba(0, 0, 0, 0.15);
+  --omvra-color-border-divider: #e3e3e3;
+  --omvra-color-border-accent: #e37200;
+  --omvra-color-border-positive: #16803c;
+  --omvra-color-border-warning: #9a6700;
+  --omvra-color-border-danger: #b42318;
+  --omvra-color-border-selected: #4a4a4f;
+  --omvra-color-border-control: #aeaeae;
+  --omvra-color-border-create: rgba(0, 95, 253, 0.5);
+
+  --omvra-color-action-primary: #e37200;
+  --omvra-color-action-primary-subtle: rgba(227, 114, 0, 0.2);
+  --omvra-color-action-confirm: #4a850b;
+  --omvra-color-action-danger: #b60000;
+
+  --omvra-color-indicator-positive: #55c043;
+  --omvra-color-indicator-warning: #9a6700;
+  --omvra-color-indicator-danger: #cd0000;
+  --omvra-color-indicator-info: #1459b3;
+  --omvra-color-indicator-neutral: #71717a;
+  --omvra-color-indicator-progress: #4a4a4f;
+  --omvra-color-indicator-active: #3b82f6;
+  --omvra-color-indicator-attention: #f5bd3d;
+
+  --omvra-color-task-fill: #899f11;
+  --omvra-color-task-fill-alternate: #307233;
+
+  --omvra-color-focus: rgba(227, 114, 0, 0.55);
+
+  --omvra-color-terminal-text: #dcdce0;
+  --omvra-color-terminal-text-muted: #b5b5be;
+  --omvra-color-terminal-accent: #efa58a;
+  --omvra-color-terminal-positive: #7fcf8a;
+  --omvra-color-terminal-danger: #f8a49c;
+  --omvra-color-terminal-warning: #e8c468;
+  --omvra-color-terminal-info: #8ab8ff;
+  --omvra-color-terminal-border: rgba(255, 255, 255, 0.12);
+
+  --omvra-color-column-blue: #2f7bf6;
+  --omvra-color-column-amber: #f59e0b;
+  --omvra-color-column-green: #1f8a3b;
+  --omvra-color-column-grey: #9ca3af;
+
+  /* Older names that existing styles still use. */
+  --omvra-color-focus-surface: var(--omvra-color-surface-accent-subtle);
+  --omvra-color-action-disabled: var(--omvra-color-surface-control);
+  --omvra-button-hover-shadow: var(--omvra-elevation-surface);
+  --omvra-button-focus-shadow: var(--omvra-focus-ring);
+
+  --omvra-font-family: 'Geist', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --omvra-font-family-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --omvra-font-weight-regular: 400;
   --omvra-font-weight-medium: 500;
   --omvra-font-weight-semibold: 600;
-  --omvra-line-height-body: 1.5;
-  --omvra-color-surface-canvas: #f7f8fa;
-  --omvra-color-surface-default: #ffffff;
-  --omvra-color-surface-subtle: #fafafa;
-  --omvra-color-surface-muted: #f3f4f6;
-  --omvra-color-text-primary: #1f2937;
-  --omvra-color-text-secondary: #71717a;
-  --omvra-color-text-muted: #9ca3af;
-  --omvra-color-text-disabled: #b8b8bd;
-  --omvra-color-text-inverse: #ffffff;
-  --omvra-color-border-subtle: rgba(0, 0, 0, 0.06);
-  --omvra-color-border-default: rgba(0, 0, 0, 0.1);
-  --omvra-color-focus: #4a92ff;
-  --omvra-color-focus-surface: rgba(26, 96, 203, 0.1);
-  --omvra-color-action-primary: #1a60cb;
-  --omvra-color-action-primary-hover: #397ade;
-  --omvra-color-action-primary-pressed: #1756b5;
-  --omvra-color-action-disabled: rgba(113, 113, 122, 0.15);
-  --omvra-color-feedback-positive: #16803c;
-  --omvra-color-feedback-positive-surface: #ecfdf3;
-  --omvra-color-feedback-warning: #9a6700;
-  --omvra-color-feedback-warning-surface: #fffaeb;
-  --omvra-color-feedback-danger: #b42318;
-  --omvra-color-feedback-danger-surface: #fef3f2;
-  --omvra-color-feedback-info: #1459b3;
-  --omvra-color-feedback-info-surface: #eff6ff;
-  --omvra-radius-control: 0.75rem;
+
+  /* Size / line height pairs, named after the Figma text styles. */
+  --omvra-text-headline-large: 1.5rem/1.75rem;
+  --omvra-text-headline-medium: 1.25rem/1.75rem;
+  --omvra-text-headline-small: 1.125rem/1.5rem;
+  --omvra-text-subtitle-large: 1rem/1.5rem;
+  --omvra-text-subtitle-small: 0.9375rem/1.25rem;
+  --omvra-text-body-relaxed: 0.875rem/1.5rem;
+  --omvra-text-body: 0.875rem/1.25rem;
+  --omvra-text-body-small: 0.8125rem/1.25rem;
+  --omvra-text-description: 0.75rem/1.125rem;
+  --omvra-text-description-compact: 0.75rem/1rem;
+  --omvra-text-description-small: 0.6875rem/1rem;
+  --omvra-text-description-micro: 0.625rem/0.875rem;
+  --omvra-text-terminal-command: 0.875rem/1.25rem;
+  --omvra-text-terminal: 0.75rem/1.125rem;
+  --omvra-text-terminal-small: 0.6875rem/1rem;
+
+  --omvra-radius-control: 0.5rem;
+  --omvra-radius-toast: 0.75rem;
+  --omvra-radius-textarea: 0.875rem;
   --omvra-radius-surface: 1rem;
+  --omvra-radius-dialog: 1.5rem;
+  /* A sheet's corners beside the window's edge: window radius minus the space between them. */
+  --omvra-radius-window: 1rem;
+  --omvra-space-window-sheet: 0.5rem;
+  --omvra-radius-sheet: max(0px, calc(var(--omvra-radius-window) - var(--omvra-space-window-sheet)));
   --omvra-radius-pill: 9999px;
-  --omvra-elevation-surface: 0 1px 2px rgba(0, 0, 0, 0.04);
-  --omvra-elevation-floating: 0 8px 24px rgba(0, 0, 0, 0.12);
-  --omvra-focus-ring: 0 0 0 1px var(--omvra-color-focus), 0 0 0 4px var(--omvra-color-focus-surface);
-  --omvra-button-shadow: 0 2px 4px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.06), 0 0 1px rgba(0, 0, 0, 0.06);
-  --omvra-button-hover-shadow: 0 0 1px rgba(0, 0, 0, 0.15), 0 2px 2px rgba(0, 0, 0, 0.1), 0 1px 1px rgba(0, 0, 0, 0.1), 0 0 0.5px rgba(0, 0, 0, 0.1);
-  --omvra-button-focus-ring: 0 0 0 1px rgba(74, 146, 255, 0.8), 0 0 0 2px rgba(26, 96, 203, 0.1);
-  --omvra-button-focus-shadow: var(--omvra-button-focus-ring), var(--omvra-button-shadow);
-  --omvra-button-primary-shadow: inset 0 1px 3px 1px rgba(41, 248, 255, 0.25), var(--omvra-button-shadow);
-  --omvra-button-primary-pressed-shadow: inset 0 -1px 3px 1px rgba(41, 248, 255, 0.25), var(--omvra-button-shadow);
-  --omvra-button-primary-focus-shadow: var(--omvra-button-focus-ring), inset 0 -1px 3px 1px rgba(41, 248, 255, 0.25), var(--omvra-button-shadow);
+
+  --omvra-elevation-outline: 0 0 0 1px rgba(0, 0, 0, 0.06);
+  --omvra-elevation-surface: 0 2px 4px rgba(0, 0, 0, 0.04), 0 1px 2px -1px rgba(0, 0, 0, 0.06), var(--omvra-elevation-outline);
+  --omvra-elevation-floating: var(--omvra-elevation-surface), 0 8px 16px 4px rgba(0, 0, 0, 0.05), 0 4px 12px rgba(0, 0, 0, 0.05);
+  --omvra-elevation-dialog: 0 24px 70px rgba(0, 0, 0, 0.24);
+  --omvra-elevation-solid: inset 0 0 1px 1px rgba(255, 255, 255, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 2px 6px rgba(0, 0, 0, 0.1), 0 2px 2px rgba(0, 0, 0, 0.05);
+  --omvra-sheen: linear-gradient(rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0) 30%);
+  --omvra-sheen-hover: linear-gradient(rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0) 30%);
+  --omvra-sheen-pressed: linear-gradient(rgba(255, 255, 255, 0) 70%, rgba(255, 255, 255, 0.25));
+  --omvra-focus-ring: 0 0 0 2px var(--omvra-color-focus);
+  --omvra-focus-ring-strong: 0 0 0 3px var(--omvra-color-focus);
+
   --omvra-space-1: 0.25rem;
   --omvra-space-2: 0.5rem;
   --omvra-space-3: 0.75rem;
@@ -54,22 +168,154 @@
   --omvra-space-8: 2rem;
 }
 
-body {
-  font-family: var(--omvra-font-family);
-  font-size: var(--omvra-font-size-body);
-  line-height: var(--omvra-line-height-body);
-}
-
+/* The dark look, chosen in Settings > General. Figma has no dark design yet, so these values were
+   picked for reading contrast (APCA: 75 for text, 60 for labels, 30 for disabled).
+   Give a color that is not a token its dark partner with light-dark(<light>, <dark>). */
 .dark {
+  color-scheme: dark;
+  --omvra-color-ink: #ffffff;
   --omvra-color-surface-canvas: #18181b;
   --omvra-color-surface-default: #27272a;
   --omvra-color-surface-subtle: #222225;
   --omvra-color-surface-muted: #3f3f46;
+  --omvra-color-surface-alternate: #222225;
+  --omvra-color-surface-hover: rgba(255, 255, 255, 0.06);
+  --omvra-color-surface-accent-subtle: rgba(227, 114, 0, 0.18);
+  --omvra-color-surface-control: rgba(255, 255, 255, 0.12);
+  --omvra-color-surface-control-hover: rgba(255, 255, 255, 0.18);
+  --omvra-color-surface-control-pressed: rgba(255, 255, 255, 0.24);
+  --omvra-color-surface-create: rgba(81, 143, 246, 0.12);
+  --omvra-color-surface-create-hover: rgba(81, 143, 246, 0.18);
+  --omvra-color-surface-create-pressed: rgba(81, 143, 246, 0.24);
   --omvra-color-text-primary: #f4f4f5;
+  --omvra-color-text-heading: #f4f4f5;
+  --omvra-color-text-body: #e4e4e7;
   --omvra-color-text-secondary: #d4d4d8;
-  --omvra-color-text-muted: #a1a1aa;
+  --omvra-color-text-muted: #bdbdc5;
+  --omvra-color-text-disabled: #85858d;
+  --omvra-color-text-accent: #ffb066;
+  --omvra-color-text-create: #a9c8ff;
+  --omvra-color-icon-primary: #f4f4f5;
+  --omvra-color-icon-strong: #e4e4e7;
+  --omvra-color-icon-default: #c4c4ca;
+  --omvra-color-icon-muted: #9a9aa3;
+  --omvra-color-icon-create: #a9c8ff;
   --omvra-color-border-subtle: rgba(255, 255, 255, 0.08);
   --omvra-color-border-default: rgba(255, 255, 255, 0.14);
+  --omvra-color-border-strong: rgba(255, 255, 255, 0.22);
+  --omvra-color-border-divider: #3f3f46;
+  --omvra-color-border-control: #85858d;
+  --omvra-color-border-selected: #e4e4e7;
+  --omvra-color-feedback-positive: #8ad9a0;
+  --omvra-color-feedback-positive-surface: #1d3626;
+  --omvra-color-feedback-warning: #f0c777;
+  --omvra-color-feedback-warning-surface: #3a2f16;
+  --omvra-color-feedback-danger: #ffb3ab;
+  --omvra-color-feedback-danger-surface: #421f1c;
+  --omvra-color-feedback-info: #a9c8ff;
+  --omvra-color-feedback-info-surface: #1b2d47;
+  --omvra-color-feedback-neutral-surface: #3f3f46;
+  --omvra-color-focus: rgba(255, 150, 50, 0.8);
+  --omvra-elevation-outline: 0 0 0 1px rgba(255, 255, 255, 0.14);
+  --omvra-elevation-dialog: 0 24px 70px rgba(0, 0, 0, 0.6), var(--omvra-elevation-outline);
+  --omvra-color-icon-positive: #8ad9a0;
+  --omvra-color-icon-warning: #f0c777;
+  --omvra-color-icon-danger: #ffb3ab;
+  --omvra-color-icon-info: #a9c8ff;
+  --omvra-color-border-positive: #4f9a68;
+  --omvra-color-border-warning: #a8843f;
+  --omvra-color-border-danger: #b8574e;
+  --omvra-color-indicator-warning: #f0c777;
+  --omvra-color-indicator-danger: #ff7a6e;
+  --omvra-color-indicator-info: #8ab8ff;
+  --omvra-color-indicator-neutral: #9a9aa3;
+  --omvra-color-indicator-progress: #c4c4ca;
+
+  /* Tailwind's pale shades, used for panels, lines and status notes. The 300, 400 and 500 shades
+     stay as they are: people pick them as column colors. */
+  --color-slate-50: var(--omvra-color-surface-subtle);
+  --color-gray-50: var(--omvra-color-surface-subtle);
+  --color-zinc-50: var(--omvra-color-surface-subtle);
+  --color-slate-100: #35353a;
+  --color-gray-100: #35353a;
+  --color-zinc-100: #35353a;
+  --color-slate-200: #45454c;
+  --color-gray-200: #45454c;
+  --color-zinc-200: #45454c;
+  --color-slate-600: var(--omvra-color-text-secondary);
+  --color-red-50: var(--omvra-color-feedback-danger-surface);
+  --color-red-100: #6b2f2a;
+  --color-red-200: #6b2f2a;
+  --color-red-600: var(--omvra-color-feedback-danger);
+  --color-red-700: var(--omvra-color-feedback-danger);
+  --color-rose-50: var(--omvra-color-feedback-danger-surface);
+  --color-rose-200: #6b2f2a;
+  --color-rose-600: var(--omvra-color-feedback-danger);
+  --color-rose-700: var(--omvra-color-feedback-danger);
+  --color-amber-50: var(--omvra-color-feedback-warning-surface);
+  --color-amber-200: #5f4c22;
+  --color-amber-600: var(--omvra-color-feedback-warning);
+  --color-amber-700: var(--omvra-color-feedback-warning);
+  --color-amber-800: var(--omvra-color-feedback-warning);
+  --color-emerald-50: var(--omvra-color-feedback-positive-surface);
+  --color-emerald-200: #2f5a3e;
+  --color-emerald-600: var(--omvra-color-feedback-positive);
+  --color-emerald-700: var(--omvra-color-feedback-positive);
+  --color-blue-50: var(--omvra-color-feedback-info-surface);
+  --color-blue-200: #2c4a74;
+  --color-blue-600: var(--omvra-color-feedback-info);
+  --color-blue-700: var(--omvra-color-feedback-info);
+  --color-sky-50: var(--omvra-color-feedback-info-surface);
+  --color-sky-100: #2c4a74;
+  --color-sky-700: var(--omvra-color-feedback-info);
+  --color-sky-800: var(--omvra-color-feedback-info);
+}
+
+.omvra-light-surface {
+  --color-slate-50: theme(--color-slate-50);
+  --color-gray-50: theme(--color-gray-50);
+  --color-zinc-50: theme(--color-zinc-50);
+  --color-slate-100: theme(--color-slate-100);
+  --color-gray-100: theme(--color-gray-100);
+  --color-zinc-100: theme(--color-zinc-100);
+  --color-slate-200: theme(--color-slate-200);
+  --color-gray-200: theme(--color-gray-200);
+  --color-zinc-200: theme(--color-zinc-200);
+  --color-slate-600: theme(--color-slate-600);
+  --color-red-50: theme(--color-red-50);
+  --color-red-100: theme(--color-red-100);
+  --color-red-200: theme(--color-red-200);
+  --color-red-600: theme(--color-red-600);
+  --color-red-700: theme(--color-red-700);
+  --color-rose-50: theme(--color-rose-50);
+  --color-rose-200: theme(--color-rose-200);
+  --color-rose-600: theme(--color-rose-600);
+  --color-rose-700: theme(--color-rose-700);
+  --color-amber-50: theme(--color-amber-50);
+  --color-amber-200: theme(--color-amber-200);
+  --color-amber-600: theme(--color-amber-600);
+  --color-amber-700: theme(--color-amber-700);
+  --color-amber-800: theme(--color-amber-800);
+  --color-emerald-50: theme(--color-emerald-50);
+  --color-emerald-200: theme(--color-emerald-200);
+  --color-emerald-600: theme(--color-emerald-600);
+  --color-emerald-700: theme(--color-emerald-700);
+  --color-blue-50: theme(--color-blue-50);
+  --color-blue-200: theme(--color-blue-200);
+  --color-blue-600: theme(--color-blue-600);
+  --color-blue-700: theme(--color-blue-700);
+  --color-sky-50: theme(--color-sky-50);
+  --color-sky-100: theme(--color-sky-100);
+  --color-sky-700: theme(--color-sky-700);
+  --color-sky-800: theme(--color-sky-800);
+}
+
+body {
+  font: var(--omvra-font-weight-medium) var(--omvra-text-body) var(--omvra-font-family);
+}
+
+code, kbd, pre, samp {
+  font-family: var(--omvra-font-family-mono);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -79,38 +325,4 @@ body {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
   }
-}
-
-[data-slot='card'], [data-slot='dialog-content'], [data-slot='sheet-content'] {
-  border-color: var(--omvra-color-border-subtle);
-  background-color: var(--omvra-color-surface-default);
-  color: var(--omvra-color-text-primary);
-}
-
-[data-slot='button']:focus-visible,
-[data-slot='input']:focus-visible,
-[data-slot='select-trigger']:focus-visible,
-[data-slot='badge']:focus-visible {
-  outline: none;
-  box-shadow: var(--omvra-focus-ring);
-}
-
-.omvra-panel-section {
-  border: 1px solid var(--omvra-color-border-subtle);
-  border-radius: var(--omvra-radius-surface);
-  background: var(--omvra-color-surface-default);
-  box-shadow: var(--omvra-elevation-surface);
-  padding: var(--omvra-space-4);
-}
-
-.omvra-action-bar {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--omvra-space-2);
-  flex-wrap: wrap;
-}
-
-@media (max-width: 40rem) {
-  .omvra-action-bar > [data-slot='button'] { flex: 1 1 auto; }
 }

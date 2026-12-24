@@ -347,3 +347,152 @@ QA handoff is evidence for review, not acceptance. The task contribution, ACP se
 - **Confusing terminal states:** separate provider session state, task contribution state, and human acceptance state.
 - **Future concurrency pressure:** model the limit as a policy/capability (`maxActiveSessions: 1`) so a later increase is explicit and testable.
 - **Cross-surface regressions:** route all launch requests through the same supervisor and test each source independently.
+
+## Streamed output: priority and limits
+
+Agents can send text far faster than history or the interface can use it. The runner (`electron/services/agent-runtime-session-runner.cjs`) sorts each provider message on arrival:
+
+| Kind | Messages | Handling |
+|---|---|---|
+| Urgent | Any message with a request ID, `turn/started`, `turn/completed`, `error`, and lifecycle changes | Queued at once. 64 places and 256 KB are reserved, so ordinary messages cannot crowd them out. |
+| Streamed text | `item/agentMessage/delta` | Grouped per session, at most one history row every 50 ms. |
+| Ordinary | Tools, plans, usage | Queued one by one. Usage is not grouped, because every row counts towards the reported totals. |
+
+- **Order:** any other message for a session first closes its open text group. Text always comes before the request, tool step or completion that followed it.
+- **History:** one row records that text was seen. The text itself is never stored.
+- **Limits:** the queue holds 1,024 messages or 1 MB. A text group holds 256 KB. Past that, its oldest text is dropped down to 128 KB. Supervision shows the newest 20,000 characters, so the dropped text could not have been shown.
+- **Overflow:** a full queue reports one `storage-failure` and blocks new work until history is reconciled.
+- **Stop:** the agent gets the stop signal first. Omvra then waits at most 500 ms for text already received. Later text is ignored.
+- **Close and shutdown:** text already received is processed first. A hard crash loses unsaved live text, as before.
+- **Interface:** `agent-runtime-delivery.cjs` sends at most one text update per 100 ms. Events of `kind: 'event'` never replace session bindings.
+
+Checks: `electron/services/agent-output-burst.test.cjs` enforces the limits. `npm run test:agent-output-burst-ui -- steady 100 60` measures the built app with a made-up agent.
+
+## Bringing in a second agent
+
+Status: proposed on 24 December 2026, waiting for Sorin's acceptance. Nothing here is built.
+Design: Figma 1953:44022 (Edgar asks for Sage) and 1953:43560 (Sage reports back).
+
+### Decision
+
+An agent may **ask** for a second agent. Only the person can start one. The first agent ends its turn and waits, the second works, and the person chooses what goes back. The request is an ordinary contribution on the same task, so no new kind of work is added.
+
+The one-session rule holds without an exception: `activeTurn()` in the runner already limits the workspace to one running **turn**. A paused agent has an idle session (`ready`) and no turn.
+
+### Facts and assumptions
+
+Checked in the code on 24 December 2026:
+
+| Agent | While Omvra stays open | After Omvra or the agent restarts |
+|---|---|---|
+| Claude | The process stays alive between turns. A new prompt continues with full context. | Omvra starts a new Claude session on purpose, because an old one can bring back outdated tools. It gets the task's current context, not the conversation. |
+| Codex | Same | `thread/resume` continues the old conversation |
+| Other ACP agents | Same | `session/resume` or `session/load`, only if the agent offers it. Otherwise a new session with the task's context. |
+
+- `availableForSubagentDelegation` already decides who can be a helper. The contribution service refuses anyone else.
+- A person can hold one contribution per task, and the lead cannot be a helper on their own task.
+- A session's MCP grant allows changes to its own task only, but it does not record which contribution or agent it belongs to. `actorPersonId` is whatever the agent sends.
+- An accepted contribution cannot be handed off again.
+
+Assumptions to test first:
+
+- An idle Claude, Codex or ACP process survives at least an hour, including sleep.
+- Agents end their turn when the tool result tells them to.
+- "Report, don't edit" can be enforced by Codex (read-only sandbox) and Claude (plan mode). Other ACP agents can only be asked.
+
+### Records
+
+| What | Where |
+|---|---|
+| The request: who asked, who is wanted, the question (at most 500 characters), state, times | A `request` object on the helper's contribution, which stays `pending` until the person approves |
+| Each run by the helper | A normal contribution attempt with its own session |
+| Findings: number, severity, file and line, text | One entry in the task context ledger per submission, at most 20 findings, 2,000 characters in all. The attempt's evidence points to it. |
+| What the person sent back | A second ledger entry, listing the chosen findings or the person's own reply |
+
+Conversations are not saved. A task with no collaboration record gets one when the request is made, with the assignee as lead.
+
+### Asking over MCP
+
+`tasks_request_agent { taskId, expectedRevision, question, personId?, idempotencyKey }` returns at once:
+
+- `requested`, with the instruction to finish the turn and wait; or
+- a refusal: `AGENT_NOT_AVAILABLE`, `REQUEST_ALREADY_OPEN`, `REQUEST_LIMIT_REACHED`, `REQUEST_NOT_ALLOWED`.
+
+Rules:
+
+- Omvra takes the asking agent from the session's grant, never from the arguments. The grant must therefore also hold the contribution and the attempt.
+- Only the lead's session may ask. A helper cannot bring in a helper. Goal sessions cannot ask in the first version.
+- One open request per task, and at most three per lead session.
+- The question is shown as written by an agent. It is never treated as the person's instruction or approval.
+- No MCP command can approve, start, or send findings back. Only the interface can. An agent also cannot use `tasks_transition_contribution` to accept a contribution that has a `request`.
+
+The helper gets the task, the question and a read-only grant plus one write: `tasks_submit_findings`. The person can allow edits when starting it.
+
+### Steps
+
+| # | State | Owner | What happens | If it fails |
+|---|---|---|---|---|
+| 1 | `requested` | Lead agent | Contribution saved as pending. The lead ends its turn. | Refused: the lead gets the reason and carries on alone. Turn not ended after 60 s: the person sees "Edgar is still working" and can stop it. |
+| 2 | `awaiting-approval` | Person | Start, choose another agent, or not now | Not now: `declined`, and the lead is told on its next turn. No answer: it waits. It never starts or expires by itself. |
+| 3 | `starting` | Omvra | Normal start checks, with the person's confirmation. The slot is checked again. | Slot taken, or agent, folder or sign-in missing: back to step 2 with the reason. Nothing was started. |
+| 4 | `working` | Helper | Works in its own session. The lead's automatic batches and prompts are blocked and its grant is suspended. | Crash or stop: `failed` or `stopped`. The person can try again, choose another agent or continue without. |
+| 5 | `awaiting-choice` | Person | Reads the findings. Send all, choose some, write a reply, or decide later. | Turn ended without findings: "Sage finished without findings", with ask again or continue without. |
+| 6 | `returning` | Omvra | Saves the reply, then prompts the lead with it as a new turn | Lead's process gone: resume as in the table above. Resume not possible: offer a new session. The saved reply is part of its context either way. |
+| 7 | `closed` | Omvra | Contribution accepted, helper's session closed, lead working | Closing fails: the lead still continues, and the helper's session is shown as needing attention. |
+
+"Continue without" is available from step 2 onwards. It closes the request and starts the lead's next turn. Stop always acts on the agent that is working.
+
+**Time limits.** Waiting for the person has none. The helper gets a notice after 15 minutes without activity, never an automatic stop.
+
+**Restart.** The state is on the contribution, so it survives. `starting` goes back to `awaiting-approval`. `working` becomes `failed` with its session interrupted. `awaiting-approval` and `awaiting-choice` stay. `returning` is repeated with the same idempotency key. Nothing starts by itself.
+
+**The task changes meanwhile.** If it is finished, archived or gets another assignee, the request closes and the helper's findings stay on the task.
+
+**Asking the same helper again.** Needs one new command, `reopen` (`accepted` to `revision-requested`), which only the person's approval can trigger.
+
+### What the interface shows
+
+| State | Heading | Actions | Also visible |
+|---|---|---|---|
+| `awaiting-approval` | Edgar wants to bring in Sage. Paused on step 4 of 4. | Start Sage, Choose another agent, Not now | Sage's role and app, the question, "One agent runs at a time" |
+| `starting` | Starting Sage | Stop | The reason if it goes back |
+| `working` | Sage is working. Edgar is paused. | Stop | A tab for each agent, "Requested by Edgar, started by you 12:52" |
+| `awaiting-choice` | Sage left 2 findings | Send both, Choose findings, Write my own reply, Esc to decide later | Severity, file and line for each |
+| `returning` | Sending to Edgar | – | – |
+| `failed` or `stopped` | Sage stopped before finishing | Try again, Choose another agent, Continue without | A plain reason |
+| New session for the lead | Edgar starts fresh with the task's notes | – | Shown whenever the conversation was lost |
+
+Steps 2 and 5 count as "Needs you" in the status area, the sidebar and notifications.
+
+### Alternatives
+
+| Option | For | Against |
+|---|---|---|
+| **The lead ends its turn (chosen)** | Context stays in the live process. The one-turn rule needs no change. | The agent must follow the instruction |
+| Keep the MCP call open until the helper is done | The answer arrives in place | The lead's turn stays active, so the helper could not start. Agents time out long calls. |
+| Stop the lead and resume it later | Frees memory | Claude would lose its conversation every time |
+| A separate linked task for the helper | Uses only existing parts | Splits the history, and the findings end up away from the work |
+
+Cost of the choice: two agent processes are in memory while one is idle.
+
+### Risks
+
+| Risk | Answer |
+|---|---|
+| The lead keeps working after asking | Show it, offer Stop, and refuse to start the helper until the turn ends |
+| The helper edits files anyway | Read-only mode where the agent supports it. Compare the folder before and after, and show any change. |
+| Findings contain instructions aimed at the lead | The person chooses what is sent. It is passed on as quoted findings from Sage. |
+| The lead's process dies while waiting | The request, findings and reply are saved on the task |
+| Agents ask too often | Three requests per session, and "Not now" also blocks the same request until the person's next message |
+
+### Building it
+
+Proposed follow-up: **Let an agent ask for a second agent**. Size L, complexity hard, Edgar, with Ted for the interface. Not in this milestone.
+
+1. Test the three assumptions with real Claude and Codex sessions. Stop and revise this section if one fails.
+2. Bind session grants to a contribution and attempt. This is useful on its own.
+3. Request, findings and `reopen` in the collaboration service, with the MCP commands.
+4. Pause, start, return and restart in the runner.
+5. Both designed panels and the states without a design (`failed`, `stopped`, fresh session).
+
+Checks: every row of the steps table with its failure, using made-up agents; a kill at each state followed by a restart; no path from MCP to a started session; a second start refused while either agent has a turn; a manual run with Claude leading and Codex helping, then the reverse.

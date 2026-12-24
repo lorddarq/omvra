@@ -192,7 +192,7 @@ function TooltipContent({
       data-slot="tooltip-content"
       role="tooltip"
       className={cn(
-        "pointer-events-none fixed z-[1000] flex w-fit max-w-[300px] items-center overflow-hidden text-ellipsis whitespace-nowrap rounded-xl bg-[#303038] px-3 py-2 text-xs leading-4 text-white shadow-lg",
+        "pointer-events-none fixed z-[1000] flex w-fit max-w-[300px] items-center overflow-hidden text-ellipsis whitespace-nowrap rounded-xl bg-[light-dark(#303038,#4a4a52)] px-3 py-2 text-xs leading-4 text-white shadow-lg",
         className,
       )}
       style={style}

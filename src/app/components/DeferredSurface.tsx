@@ -1,3 +1,4 @@
+import { Button } from './ui/button';
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
 
 interface DeferredSurfaceProps {
@@ -26,11 +27,11 @@ export function DeferredSurface({ load, componentProps, fallback, errorLabel }: 
   if (error) {
     return (
       <div className="flex items-center justify-center p-6" role="alert">
-        <div className="max-w-sm rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+        <div className="omvra-notice omvra-tone-danger max-w-sm">
           <p>{errorLabel} could not be loaded.</p>
-          <button type="button" className="mt-3 rounded-md border border-red-300 px-3 py-1.5 font-medium hover:bg-red-100" onClick={() => setAttempt(value => value + 1)}>
+          <Button variant="tertiary" size="sm" className="mt-3" type="button" onClick={() => setAttempt(value => value + 1)}>
             Try again
-          </button>
+          </Button>
         </div>
       </div>
     );

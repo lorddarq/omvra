@@ -1,3 +1,7 @@
+import { NativeSelect } from './ui/native-select';
+import { NativeCheckbox } from './ui/native-checkbox';
+import { Input } from './ui/input';
+import { Button } from './ui/button';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
@@ -48,34 +52,34 @@ export function RuntimePermissionCard({ requests, busy = false, getValue, isMiss
   const hasMultiple = requests.length > 1;
 
   return (
-    <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)]" aria-live="assertive">
+    <div className="overflow-hidden rounded-lg border border-slate-200 bg-card shadow-[0_1px_3px_rgba(15,23,42,0.06)]" aria-live="assertive">
       <div key={`${request.method}-${request.requestId}`} className="animate-in fade-in-0 slide-in-from-bottom-1 duration-200 p-4 transition-opacity">
         <div className="min-w-0">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <div className="text-[11px] font-semibold text-slate-500">Permission requested</div>
-                <p className="mt-1 text-sm font-medium leading-5 text-slate-900">{request.message}</p>
+                <div className="text-[11px] font-semibold text-[var(--omvra-color-text-secondary)]">Permission requested</div>
+                <p className="mt-1 text-sm font-medium leading-5 text-[var(--omvra-color-text-heading)]">{request.message}</p>
               </div>
-              {hasMultiple && <span className="shrink-0 text-[11px] font-medium text-slate-400">{selectedIndex + 1} / {requests.length}</span>}
+              {hasMultiple && <span className="shrink-0 text-[11px] font-medium text-[var(--omvra-color-text-muted)]">{selectedIndex + 1} / {requests.length}</span>}
             </div>
             {request.fields.length > 0 && <div className="mt-3 space-y-2 rounded-md border border-slate-200 bg-slate-50 p-3">{request.fields.map(field => {
               const value = getValue(request, field);
-              return <label key={field.name} className="block text-xs text-slate-700"><span className="font-medium">{field.title}{field.required ? ' *' : ''}</span>{field.description && <span className="ml-1 text-slate-500">{field.description}</span>}
+              return <label key={field.name} className="block text-xs text-[var(--omvra-color-text-body)]"><span className="font-medium">{field.title}{field.required ? ' *' : ''}</span>{field.description && <span className="ml-1 text-[var(--omvra-color-text-secondary)]">{field.description}</span>}
                 {field.type === 'boolean'
-                  ? <input type="checkbox" checked={Boolean(value)} onChange={event => onValueChange(request, field, event.target.checked)} className="ml-2 align-middle" />
+                  ? <NativeCheckbox className="ml-2 align-middle" checked={Boolean(value)} onChange={event => onValueChange(request, field, event.target.checked)} />
                   : field.options?.length
-                    ? <select value={String(value)} onChange={event => onValueChange(request, field, event.target.value)} className="mt-1 block w-full rounded-md border border-slate-200 bg-white px-2 py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-slate-400"> <option value="">Select…</option>{field.options.map(option => <option key={String(option)} value={String(option)}>{String(option)}</option>)}</select>
-                    : <input type={field.type === 'number' || field.type === 'integer' ? 'number' : 'text'} value={String(value)} onChange={event => onValueChange(request, field, event.target.value)} className="mt-1 block w-full rounded-md border border-slate-200 bg-white px-2 py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-slate-400" />}
+                    ? <NativeSelect className="mt-1" value={String(value)} onChange={event => onValueChange(request, field, event.target.value)}> <option value="">Select…</option>{field.options.map(option => <option key={String(option)} value={String(option)}>{String(option)}</option>)}</NativeSelect>
+                    : <Input className="mt-1" type={field.type === 'number' || field.type === 'integer' ? 'number' : 'text'} value={String(value)} onChange={event => onValueChange(request, field, event.target.value)} />}
               </label>;
             })}</div>}
         </div>
       </div>
       <div className="flex items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-4 py-3">
-        <div className="flex items-center gap-1">{hasMultiple && <><button type="button" aria-label="Previous permission request" disabled={busy || selectedIndex === 0} onClick={() => setSelectedIndex(current => Math.max(0, current - 1))} className="rounded-md p-1 text-slate-500 outline-none hover:bg-slate-200 disabled:opacity-30 focus-visible:ring-2 focus-visible:ring-slate-400"><ChevronLeft className="size-4" aria-hidden="true" /></button><div className="flex items-center gap-1 px-1" aria-label={`Permission request ${selectedIndex + 1} of ${requests.length}`}>{requests.map((item, index) => <button key={`${item.method}-${item.requestId}`} type="button" aria-label={`Show permission request ${index + 1}`} aria-current={index === selectedIndex ? 'step' : undefined} onClick={() => setSelectedIndex(index)} className={`size-1.5 rounded-full transition-all ${index === selectedIndex ? 'bg-slate-700 ring-2 ring-slate-300' : 'bg-slate-300 hover:bg-slate-500'}`} />)}</div><button type="button" aria-label="Next permission request" disabled={busy || selectedIndex === requests.length - 1} onClick={() => setSelectedIndex(current => Math.min(requests.length - 1, current + 1))} className="rounded-md p-1 text-slate-500 outline-none hover:bg-slate-200 disabled:opacity-30 focus-visible:ring-2 focus-visible:ring-slate-400"><ChevronRight className="size-4" aria-hidden="true" /></button></>}</div>
+        <div className="flex items-center gap-1">{hasMultiple && <><Button variant="ghost" size="icon-sm" type="button" aria-label="Previous permission request" disabled={busy || selectedIndex === 0} onClick={() => setSelectedIndex(current => Math.max(0, current - 1))}><ChevronLeft className="size-4" aria-hidden="true" /></Button><div className="flex items-center gap-1 px-1" aria-label={`Permission request ${selectedIndex + 1} of ${requests.length}`}>{requests.map((item, index) => <button key={`${item.method}-${item.requestId}`} type="button" aria-label={`Show permission request ${index + 1}`} aria-current={index === selectedIndex ? 'step' : undefined} onClick={() => setSelectedIndex(index)} className={`size-1.5 rounded-full transition-all ${index === selectedIndex ? 'bg-[light-dark(var(--color-slate-700),var(--omvra-color-text-body))] ring-2 ring-slate-300' : 'bg-slate-300 hover:bg-slate-500'}`} />)}</div><Button variant="ghost" size="icon-sm" type="button" aria-label="Next permission request" disabled={busy || selectedIndex === requests.length - 1} onClick={() => setSelectedIndex(current => Math.min(requests.length - 1, current + 1))}><ChevronRight className="size-4" aria-hidden="true" /></Button></>}</div>
         <div className="flex items-center gap-2">{request.responseKind === 'acp-permission' ? request.options?.map(option => {
           const allowed = option.kind.startsWith('allow_');
-          return <button key={option.optionId} type="button" onClick={() => onRespond(request, allowed ? 'accept' : 'decline', option.optionId)} disabled={busy} className={`${allowed ? 'bg-slate-900 text-white hover:bg-slate-800 focus-visible:ring-slate-500' : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 focus-visible:ring-slate-400'} rounded-md px-3 py-1.5 text-xs font-semibold outline-none transition-colors disabled:opacity-40 focus-visible:ring-2`}>{option.name}</button>;
-        }) : <><button type="button" onClick={() => onRespond(request, 'decline')} disabled={busy} className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 outline-none transition-colors hover:bg-slate-100 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-slate-400">Deny</button><button type="button" onClick={() => onRespond(request, 'accept')} disabled={busy || missingRequired} className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white outline-none transition-colors hover:bg-slate-800 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-slate-500">Allow</button></>}</div>
+          return <Button variant={allowed ? 'primary' : 'tertiary'} size="sm" key={option.optionId} type="button" onClick={() => onRespond(request, allowed ? 'accept' : 'decline', option.optionId)} disabled={busy}>{option.name}</Button>;
+        }) : <><Button variant="tertiary" size="sm" type="button" onClick={() => onRespond(request, 'decline')} disabled={busy}>Deny</Button><Button variant="primary" size="sm" type="button" onClick={() => onRespond(request, 'accept')} disabled={busy || missingRequired}>Allow</Button></>}</div>
       </div>
     </div>
   );

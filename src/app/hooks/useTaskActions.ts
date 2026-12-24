@@ -55,7 +55,8 @@ export function useTaskActions({
   const saveTask = useCallback((taskData: Partial<Task>) => {
     if (taskData.id) {
       setTasks(prevTasks => prevTasks.map(t => (t.id === taskData.id ? { ...t, ...taskData } : t)));
-      onTaskMilestoneChange?.(taskData.id, taskData.milestoneId);
+      // The form leaves out fields nobody edited; a missing milestone is not an unlink.
+      if (Object.hasOwn(taskData, 'milestoneId')) onTaskMilestoneChange?.(taskData.id, taskData.milestoneId);
       return;
     }
 

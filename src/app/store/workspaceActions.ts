@@ -1,7 +1,6 @@
 import { type Dispatch, type RefObject, type SetStateAction, useCallback, useMemo } from 'react';
 import type { Person, ProjectMilestone, Task, TaskStatus, TimelineSwimlane } from '../types.ts';
 import { swimlanes as defaultSwimlanes } from '../constants/swimlanes.ts';
-import { buildLocalMcpAddress } from '../constants/mcp.ts';
 import { sanitizeMarkdownAppearance, type MarkdownAppearance } from '../utils/markdownAppearance.ts';
 import {
   createDefaultGoalPolicy,
@@ -9,6 +8,8 @@ import {
   updateGoalPolicy,
   type GoalPolicyV1,
 } from '../utils/goalPolicy.ts';
+import type { Appearance } from '../utils/appearance.ts';
+import { sanitizeSkillRoots, type SkillFallback, type SkillRoot } from '../utils/skillRoots.ts';
 import type { StatusColumnState } from '../utils/workspaceSanitizers.ts';
 import {
   deleteMilestoneFromWorkspace,
@@ -44,6 +45,7 @@ interface WorkspaceActionOptions {
   setStatusColumns: Dispatch<SetStateAction<StatusColumnState[]>>;
   setPreferences: Dispatch<SetStateAction<AppPreferences>>;
   setGoalPolicy: Dispatch<SetStateAction<GoalPolicyV1>>;
+  setReplacement: Dispatch<SetStateAction<number>>;
   createDefaultPreferences: (statusColumns?: StatusColumnState[]) => AppPreferences;
 }
 
@@ -58,10 +60,12 @@ export function useWorkspaceActions(options: WorkspaceActionOptions) {
     setStatusColumns,
     setPreferences,
     setGoalPolicy,
+    setReplacement,
     createDefaultPreferences,
   } = options;
 
-  const replaceWorkspaceSnapshot = useCallback((snapshot: WorkspaceSnapshot) => {
+  /** Saves only the differences, so changes made elsewhere in the meantime survive. */
+  const mergeWorkspaceSnapshot = useCallback((snapshot: WorkspaceSnapshot) => {
     setTimelineSwimlanes(snapshot.timelineSwimlanes);
     setTasks(snapshot.tasks);
     setMilestones(snapshot.milestones);
@@ -70,6 +74,12 @@ export function useWorkspaceActions(options: WorkspaceActionOptions) {
     setPreferences(snapshot.preferences);
     setGoalPolicy(snapshot.goalPolicy);
   }, [setGoalPolicy, setMilestones, setPeople, setPreferences, setStatusColumns, setTasks, setTimelineSwimlanes]);
+
+  /** Overwrites the stored workspace. For restoring a backup. */
+  const replaceWorkspaceSnapshot = useCallback((snapshot: WorkspaceSnapshot) => {
+    mergeWorkspaceSnapshot(snapshot);
+    setReplacement(count => count + 1);
+  }, [mergeWorkspaceSnapshot, setReplacement]);
 
   const applyMilestoneTaskLinks = useCallback((milestone: ProjectMilestone) => {
     setTasks(previous => syncMilestoneTaskLinks(previous, milestone));
@@ -136,27 +146,26 @@ export function useWorkspaceActions(options: WorkspaceActionOptions) {
       ),
     }));
   }, [setPreferences]);
-  const setMcpAgentAccessEnabled = useCallback((enabled: boolean) => {
-    setPreferences(previous => ({ ...previous, mcpAgentAccessEnabled: enabled }));
-  }, [setPreferences]);
   const setCleanupGoalArtifacts = useCallback((enabled: boolean) => {
     setPreferences(previous => ({ ...previous, cleanupGoalArtifacts: enabled }));
   }, [setPreferences]);
   const setGoalAuditArchiveDirectory = useCallback((directory: string) => {
     setPreferences(previous => ({ ...previous, goalAuditArchiveDirectory: directory.trim() }));
   }, [setPreferences]);
-  const setExternalSkillsDirectory = useCallback((directory: string) => {
-    const root = directory.trim();
-    setPreferences(previous => ({
-      ...previous,
-      skillRoots: root ? [{ root, source: 'omvra-configured' }] : [],
-    }));
+  const setSkillRoots = useCallback((roots: SkillRoot[]) => {
+    setPreferences(previous => ({ ...previous, skillRoots: sanitizeSkillRoots(roots) }));
+  }, [setPreferences]);
+  const setSkillFallback = useCallback((skillFallback: SkillFallback) => {
+    setPreferences(previous => ({ ...previous, skillFallback }));
   }, [setPreferences]);
   const setCustomScrollbarsEnabled = useCallback((enabled: boolean) => {
     setPreferences(previous => ({ ...previous, customScrollbarsEnabled: enabled }));
   }, [setPreferences]);
   const setCondensedUI = useCallback((enabled: boolean) => {
     setPreferences(previous => ({ ...previous, condensedUI: enabled }));
+  }, [setPreferences]);
+  const setAppearance = useCallback((appearance: Appearance) => {
+    setPreferences(previous => ({ ...previous, appearance }));
   }, [setPreferences]);
   const setPerformanceLoggingEnabled = useCallback((enabled: boolean) => {
     setPreferences(previous => ({ ...previous, performanceLoggingEnabled: enabled }));
@@ -169,20 +178,6 @@ export function useWorkspaceActions(options: WorkspaceActionOptions) {
   }, [setGoalPolicy]);
   const setMcpServerAddress = useCallback((address: string) => {
     setPreferences(previous => ({ ...previous, mcpServerAddress: address }));
-  }, [setPreferences]);
-  const setMcpBindHost = useCallback((host: string) => {
-    setPreferences(previous => ({
-      ...previous,
-      mcpBindHost: host,
-      mcpServerAddress: buildLocalMcpAddress(host, previous.mcpPort),
-    }));
-  }, [setPreferences]);
-  const setMcpPort = useCallback((port: number) => {
-    setPreferences(previous => ({
-      ...previous,
-      mcpPort: port,
-      mcpServerAddress: buildLocalMcpAddress(previous.mcpBindHost, port),
-    }));
   }, [setPreferences]);
   const setMcpAccessToken = useCallback((token: string) => {
     setPreferences(previous => ({
@@ -208,10 +203,12 @@ export function useWorkspaceActions(options: WorkspaceActionOptions) {
     setStatusColumns(defaultSwimlanes);
     setPreferences(createDefaultPreferences(defaultSwimlanes));
     setGoalPolicy(createDefaultGoalPolicy());
-  }, [createDefaultPreferences, setGoalPolicy, setMilestones, setPeople, setPreferences, setStatusColumns, setTasks, setTimelineSwimlanes]);
+    setReplacement(count => count + 1);
+  }, [createDefaultPreferences, setReplacement, setGoalPolicy, setMilestones, setPeople, setPreferences, setStatusColumns, setTasks, setTimelineSwimlanes]);
 
   return useMemo(() => ({
     replaceWorkspaceSnapshot,
+    mergeWorkspaceSnapshot,
     saveMilestone,
     deleteMilestone,
     syncMilestoneTaskLinks: applyMilestoneTaskLinks,
@@ -226,7 +223,9 @@ export function useWorkspaceActions(options: WorkspaceActionOptions) {
     togglePipelineLoadStatus,
     setCleanupGoalArtifacts,
     setGoalAuditArchiveDirectory,
-    setExternalSkillsDirectory,
+    setSkillRoots,
+    setSkillFallback,
+    setAppearance,
     setCustomScrollbarsEnabled,
     setCondensedUI,
     setPerformanceLoggingEnabled,
@@ -234,10 +233,7 @@ export function useWorkspaceActions(options: WorkspaceActionOptions) {
     resetGoalPolicy,
     setUpdateChannel,
     setMarkdownAppearance,
-    setMcpAgentAccessEnabled,
     setMcpServerAddress,
-    setMcpBindHost,
-    setMcpPort,
     setMcpAccessToken,
     setMcpAccessTokenTtlMinutes,
     setMcpCapabilityProfile,
@@ -249,6 +245,7 @@ export function useWorkspaceActions(options: WorkspaceActionOptions) {
     handleUpdateGoalPolicy,
     linkTaskMilestone,
     removeTaskMilestoneLinks,
+    mergeWorkspaceSnapshot,
     replaceWorkspaceSnapshot,
     resetGoalPolicy,
     resetWorkspaceData,
@@ -257,15 +254,14 @@ export function useWorkspaceActions(options: WorkspaceActionOptions) {
     setCondensedUI,
     setPerformanceLoggingEnabled,
     setCustomScrollbarsEnabled,
-    setExternalSkillsDirectory,
+    setSkillRoots,
+    setSkillFallback,
+    setAppearance,
     setGoalAuditArchiveDirectory,
     setMarkdownAppearance,
     setMcpAccessToken,
     setMcpAccessTokenTtlMinutes,
-    setMcpAgentAccessEnabled,
-    setMcpBindHost,
     setMcpCapabilityProfile,
-    setMcpPort,
     setMcpServerAddress,
     setUpdateChannel,
     toggleExecutionLoadStatus,

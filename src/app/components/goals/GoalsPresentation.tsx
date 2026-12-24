@@ -16,7 +16,7 @@ export function isExecutionLocked(element: GoalElement | undefined): boolean {
 }
 
 export function nodeClass(type: GoalElementType, connected = true): string {
-  if (!connected && type === 'instructions') return 'border-zinc-200 bg-zinc-50 text-zinc-500';
+  if (!connected && type === 'instructions') return 'border-zinc-200 bg-zinc-50 text-[var(--omvra-color-text-secondary)]';
   if (type === 'goal') return 'border-zinc-700 bg-zinc-800 text-white';
   return 'border-[var(--omvra-color-border-default)] bg-[var(--omvra-color-surface-default)] text-[var(--omvra-color-text-primary)]';
 }
@@ -53,7 +53,7 @@ export function statusChipClass(status: GoalElement['status']): string {
   if (status === 'approval-required') return 'border-amber-200 bg-amber-50 text-amber-800';
   if (status === 'permission-denied') return 'border-red-200 bg-red-50 text-red-700';
   if (status === 'human-review') return 'border-amber-200 bg-amber-50 text-amber-800';
-  return 'border-slate-200 bg-slate-100 text-slate-600';
+  return 'border-slate-200 bg-slate-100 text-[var(--omvra-color-text-body)]';
 }
 
 export function statusLabel(status: GoalElement['status']): string {
@@ -105,12 +105,12 @@ export function readinessLabel(readiness: GoalElementReadiness): string {
 }
 
 export function readinessChipClass(readiness: GoalElementReadiness): string {
-  const colorClass = readiness === 'ready' ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : readiness === 'unavailable' ? 'border-red-200 bg-red-50 text-red-700' : readiness === 'needs-review' ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-slate-200 bg-slate-100 text-slate-600';
+  const colorClass = readiness === 'ready' ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : readiness === 'unavailable' ? 'border-red-200 bg-red-50 text-red-700' : readiness === 'needs-review' ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-slate-200 bg-slate-100 text-[var(--omvra-color-text-body)]';
   return compactChipClass(colorClass);
 }
 
 export function ReadyIcon() {
-  return <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" aria-label="Ready" role="img"><title>Ready</title><path d="M8,0C3.6,0,0,3.6,0,8s3.6,8,8,8,8-3.6,8-8S12.4,0,8,0Zm3.707,6.707l-4,4c-.195,.195-.451,.293-.707,.293s-.512-.098-.707-.293l-2-2c-.391-.391-.391-1.023,0-1.414s1.023-.391,1.414,0l1.293,1.293,3.293-3.293c.391-.391,1.023-.391,1.414,0,0,.391,0,1.023-.391,1.414Z" fill="#71717A" /></svg>;
+  return <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" aria-label="Ready" role="img"><title>Ready</title><path d="M8,0C3.6,0,0,3.6,0,8s3.6,8,8,8,8-3.6,8-8S12.4,0,8,0Zm3.707,6.707l-4,4c-.195,.195-.451,.293-.707,.293s-.512-.098-.707-.293l-2-2c-.391-.391-.391-1.023,0-1.414s1.023-.391,1.414,0l1.293,1.293,3.293-3.293c.391-.391,1.023-.391,1.414,0,0,.391,0,1.023-.391,1.414Z" fill="var(--omvra-color-icon-default)" /></svg>;
 }
 
 export function readinessDescription(element: GoalElement, readiness: GoalElementReadiness): string {

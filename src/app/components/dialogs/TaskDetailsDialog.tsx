@@ -1,6 +1,8 @@
+import { Button } from '../ui/button';
 import { Task, TimelineSwimlane, Person, TaskStatus, StatusColumn, ProjectMilestone, TaskAttachment } from '../../types';
 import { useMemo, useState } from 'react';
 import { FileText } from 'lucide-react';
+import { toast } from 'sonner';
 import {
   Dialog,
   DialogDescription,
@@ -12,7 +14,8 @@ import { getMilestoneForTask, getStatusLabel, getStatusVisual } from '../../util
 import { formatTaskDetailsForClipboard } from '../../utils/taskClipboard';
 import { buildTaskPdfExportHtml, createTaskPdfFileName } from '../../utils/taskPdfExport';
 import { exportPdfDocument } from '../../utils/pdfExport';
-import { TaskAttachmentsSection } from '../TaskAttachmentsSection';
+import { showLinkedInstead, TaskAttachmentsSection } from '../TaskAttachmentsSection';
+import { isWorkspaceAttachment, pickAttachments } from '../../services/taskAttachments';
 import { TaskCommentsSection } from '../TaskCommentsSection';
 import { TaskDescriptionSection } from '../TaskDescriptionSection';
 import { TaskContextHistorySection } from '../TaskContextHistorySection';
@@ -76,7 +79,9 @@ export function TaskDetailsDialog({
   milestones = [],
   readModel,
 }: TaskDetailsDialogProps) {
-  const { requestTask, sessionDock } = useAgentSessionSupervisor();
+  const { requestTask, sessionDock, sessions, openSession } = useAgentSessionSupervisor();
+  const lastRun = sessions.find(({ binding }) => binding.scope?.taskId === task?.id && binding.latestSummaryIsMessage && binding.latestSummary)?.binding;
+  const hasLastRun = Boolean(lastRun);
   const [newComment, setNewComment] = useState('');
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
@@ -148,6 +153,7 @@ export function TaskDetailsDialog({
         items: [
           { id: 'task-basic', label: 'Basic Info', icon: BasicInfoIcon },
           { id: 'task-description', label: 'Description', icon: DescriptionIcon },
+          ...(hasLastRun ? [{ id: 'task-last-run', label: 'Last agent run', icon: MessagesIcon }] : []),
           { id: 'task-context-history', label: 'Context History', icon: FileText },
           { id: 'task-load', label: 'Load', icon: LoadIcon },
           { id: 'task-dependencies', label: 'Dependencies', icon: NodesIcon },
@@ -156,7 +162,7 @@ export function TaskDetailsDialog({
         ],
       },
     ],
-    []
+    [hasLastRun]
   );
 
   const handleAddComment = () => {
@@ -232,7 +238,7 @@ export function TaskDetailsDialog({
       })),
       attachments: (task.attachments || []).map(attachment => ({
         title: attachment.name,
-        detail: attachment.path,
+        detail: isWorkspaceAttachment(attachment.path) ? 'In your workspace' : attachment.path,
       })),
       comments: sortedComments.map(comment => ({
         author: comment.author,
@@ -253,39 +259,17 @@ export function TaskDetailsDialog({
   };
 
   const handleRevealAttachment = async (filePath: string) => {
-    await window.electron?.attachments?.reveal?.(filePath);
+    const result = await window.electron?.attachments?.reveal?.(filePath);
+    if (result && !result.success) toast.error(result.error || 'Omvra couldn’t show this file.');
   };
 
   const handleAddAttachments = async () => {
     if (!task || !onUpdateAttachments) return;
 
-    const pickedPaths = await window.electron?.attachments?.pick?.();
-    if (!Array.isArray(pickedPaths) || pickedPaths.length === 0) return;
-
     const existingAttachments = task.attachments || [];
-    const existingPaths = new Set(existingAttachments.map(attachment => attachment.path));
-    const nextAttachments = await Promise.all(
-      pickedPaths
-        .filter(filePath => typeof filePath === 'string' && filePath.trim() && !existingPaths.has(filePath))
-        .map(async (filePath): Promise<TaskAttachment> => {
-          const verified = await window.electron?.attachments?.verify?.(filePath).catch(() => null);
-          const normalized = filePath.replace(/\\/g, '/');
-          const name = normalized.split('/').filter(Boolean).pop() || filePath;
-          const prefixed = normalized.match(/^[A-Za-z]:\//) ? `/${normalized}` : normalized;
-          return {
-            id: `attachment-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
-            name,
-            path: filePath,
-            uri: `file://${encodeURI(prefixed)}`,
-            size: verified?.exists && Number.isFinite(Number(verified.size)) ? Number(verified.size) : undefined,
-            addedAt: new Date().toISOString(),
-          };
-        })
-    );
-
-    if (nextAttachments.length > 0) {
-      onUpdateAttachments(task.id, [...existingAttachments, ...nextAttachments]);
-    }
+    const { added, linkedInstead } = await pickAttachments(existingAttachments);
+    if (added.length > 0) onUpdateAttachments(task.id, [...existingAttachments, ...added]);
+    showLinkedInstead(linkedInstead);
   };
 
   const handleEditTask = () => {
@@ -301,9 +285,8 @@ export function TaskDetailsDialog({
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogSurface
-        showClose={false}
-        overlayClassName="omvra-settings-overlay"
-        className="flex h-[min(920px,calc(100vh-2rem))] min-h-0 w-[min(837px,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden rounded-[24px] border-0 bg-white p-2 shadow-[0_2px_8px_rgba(0,0,0,0.10),0_-6px_12px_rgba(0,0,0,0.10),0_14px_28px_rgba(0,0,0,0.10)] sm:max-w-none"
+        tint="none"
+        className="flex h-[min(920px,calc(100vh-2rem))] min-h-0 w-[min(837px,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden rounded-[24px] border-0 bg-card p-2 shadow-[0_2px_8px_rgba(0,0,0,0.10),0_-6px_12px_rgba(0,0,0,0.10),0_14px_28px_rgba(0,0,0,0.10)] sm:max-w-none"
       >
         <div className="sr-only">
           <DialogTitle>{task?.title || 'Task details'}</DialogTitle>
@@ -379,17 +362,29 @@ export function TaskDetailsDialog({
             id="task-description"
             title="Description"
             headerAction={isLongDescription ? (
-              <button
+              <Button variant="tertiary" size="sm"
                 type="button"
-                className="rounded-full border border-black/10 px-3 py-1 text-xs font-medium text-[#71717a] hover:bg-[#71717a]/5"
                 onClick={() => setIsDescriptionExpanded(value => !value)}
               >
                 {isDescriptionExpanded ? 'Collapse' : 'Expand'}
-              </button>
+              </Button>
             ) : undefined}
           >
-            <TaskDescriptionSection notes={task?.notes} isExpanded={isDescriptionExpanded} />
+            <TaskDescriptionSection notes={task?.notes} isExpanded={isDescriptionExpanded} onAdd={onEdit ? handleEditTask : undefined} />
           </AnchoredPanelSection>
+
+          {lastRun && (
+            <AnchoredPanelSection
+              id="task-last-run"
+              title="Last agent run"
+              headerAction={<Button variant="tertiary" size="sm" type="button" onClick={() => openSession(lastRun)}>Open run</Button>}
+            >
+              <p className="whitespace-pre-wrap break-words text-sm leading-5 text-[var(--omvra-color-text-body)] [overflow-wrap:anywhere]">{lastRun.latestSummary}</p>
+              <p className="mt-2 text-xs text-[var(--omvra-color-text-secondary)]">
+                The agent’s last message{lastRun.turn?.updatedAt ? ` · ${new Date(lastRun.turn.updatedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}` : ''}. Kept on this computer.
+              </p>
+            </AnchoredPanelSection>
+          )}
 
           <TaskContextHistorySection
             taskId={task?.id}
@@ -411,6 +406,7 @@ export function TaskDetailsDialog({
             title="Dependencies"
           >
             <TaskDependencyDetailsSection
+              onAdd={onEdit ? handleEditTask : undefined}
               dependencies={dependencyTasks.map(dependencyTask => {
                 const dependencyStatusVisual = getStatusVisual(
                   statusColumns,
@@ -431,20 +427,20 @@ export function TaskDetailsDialog({
             id="task-attachments"
             title="Attachments"
             headerAction={(
-              <button
+              <Button variant="link"
                 type="button"
                 onClick={handleAddAttachments}
                 disabled={!task || !onUpdateAttachments || !window.electron?.attachments?.pick}
-                className="text-sm font-semibold leading-5 text-[#1a60cb] hover:text-[#004ec5] disabled:cursor-not-allowed disabled:text-[#a5a5ac]"
               >
                 Add
-              </button>
+              </Button>
             )}
           >
             <TaskAttachmentsSection
               attachments={task?.attachments}
               canReveal={Boolean(window.electron?.attachments?.reveal)}
               onRevealAttachment={handleRevealAttachment}
+              onAdd={onUpdateAttachments && window.electron?.attachments?.pick ? handleAddAttachments : undefined}
             />
           </AnchoredPanelSection>
 

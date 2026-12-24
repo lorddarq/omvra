@@ -2,11 +2,11 @@
 
 const DEFAULT_ENDPOINT = 'http://127.0.0.1:3456/mcp';
 const EXPECTED_TOOLS = [
-  'workspace.get_snapshot',
-  'tasks.list',
-  'tasks.get',
-  'cards.kanban.list',
-  'cards.timeline.list',
+  'workspace_get_snapshot',
+  'tasks_list',
+  'tasks_get',
+  'cards_kanban_list',
+  'cards_timeline_list',
 ];
 const EXPECTED_RESOURCES = [
   'omvra://workspace',
@@ -94,7 +94,7 @@ async function main() {
   const toolsResult = await rpcCall(endpoint, token, 'tools/list', {}, timeoutMs);
   const resourcesResult = await rpcCall(endpoint, token, 'resources/list', {}, timeoutMs);
   const snapshotResult = await rpcCall(endpoint, token, 'tools/call', {
-    name: 'workspace.get_snapshot',
+    name: 'workspace_get_snapshot',
     arguments: {},
   }, timeoutMs);
 

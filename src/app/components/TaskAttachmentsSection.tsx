@@ -1,20 +1,31 @@
+import { Button } from './ui/button';
 import { useEffect, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
+import { toast } from 'sonner';
 import type { TaskAttachment } from '../types';
+import { getAttachmentPlace } from '../services/taskAttachments';
 import { AttachmentIcon } from './icons/AttachmentIcon';
 import { FolderIcon } from './icons/FolderIcon';
 import { EmptyStateCard } from './EmptyStateCard';
+import { EMPTY_STATES } from './emptyStates';
+
+export function showLinkedInstead(names: string[]) {
+  if (names.length === 0) return;
+  toast.warning(`${names.length === 1 ? `“${names[0]}”` : `${names.length} files`} couldn’t be copied into your workspace, so Omvra linked to ${names.length === 1 ? 'it' : 'them'} instead.`);
+}
 
 interface TaskAttachmentsSectionProps {
   attachments?: TaskAttachment[];
   canReveal: boolean;
   onRevealAttachment: (filePath: string) => void;
+  onAdd?: () => void;
 }
 
 export function TaskAttachmentsSection({
   attachments = [],
   canReveal,
   onRevealAttachment,
+  onAdd,
 }: TaskAttachmentsSectionProps) {
   const [availabilityByPath, setAvailabilityByPath] = useState<Record<string, boolean | undefined>>({});
   const missingCount = attachments.filter(attachment => availabilityByPath[attachment.path] === false).length;
@@ -51,7 +62,7 @@ export function TaskAttachmentsSection({
             compact
             icon={<AlertTriangle className="size-4" />}
             title={missingCount === 1 ? '1 attachment is unavailable' : `${missingCount} attachments are unavailable`}
-            description="These files are no longer reachable on disk, so reveal actions are disabled until the file paths are fixed."
+            description="Omvra can’t find these files on this computer or in the linked folder. Move them back, or remove and add them again."
             className="border-red-200 bg-red-50/70"
           />
         </div>
@@ -61,48 +72,44 @@ export function TaskAttachmentsSection({
           {attachments.map(attachment => {
             const sizeLabel = formatAttachmentSize(attachment.size);
             const isMissing = availabilityByPath[attachment.path] === false;
+            const details = [!isMissing && sizeLabel, getAttachmentPlace(attachment.path, isMissing)].filter(Boolean).join(' · ');
             return (
               <div
                 key={attachment.id}
                 className={`flex min-h-10 min-w-0 items-center justify-between gap-3 rounded-xl border px-3 py-2 ${
-                  isMissing ? 'border-red-100 bg-red-50' : 'border-black/[0.06] bg-white'
+                  isMissing ? 'border-red-100 bg-red-50' : 'border-ink/[0.06] bg-card'
                 }`}
               >
                 <div className="flex min-w-0 items-center gap-2">
-                  <AttachmentIcon className="size-4 shrink-0 text-[#71717a]" />
+                  <AttachmentIcon className="size-4 shrink-0 text-[var(--omvra-color-text-secondary)]" />
                   <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold leading-5 text-[#71717a]">{attachment.name}</div>
-                    {sizeLabel && !isMissing && (
-                      <div className="truncate text-[11px] leading-4 text-[#8a8a92]">{sizeLabel}</div>
+                    <div className="truncate text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">{attachment.name}</div>
+                    {details && (
+                      <div className="truncate text-[11px] leading-4 text-[var(--omvra-color-text-muted)]">{details}</div>
                     )}
                     {isMissing && (
-                      <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-full bg-red-100 px-1.5 py-0.5 text-[11px] font-medium leading-none text-red-700">
+                      <span className="omvra-pill omvra-tone-danger mt-0.5">
                         <AlertTriangle className="size-3" />
                         Missing
                       </span>
                     )}
                   </div>
                 </div>
-                <button
+                <Button variant="link"
                   type="button"
-                  className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-2 text-sm font-semibold leading-5 text-[#1a60cb] hover:bg-[#1a60cb]/10 hover:text-[#004ec5] disabled:cursor-not-allowed disabled:text-[#a5a5ac] disabled:hover:bg-transparent"
                   onClick={() => onRevealAttachment(attachment.path)}
                   disabled={!canReveal || isMissing}
+                  aria-label={`Show ${attachment.name}`}
                 >
-                  <FolderIcon className="size-4" />
+                  <FolderIcon className="size-4" aria-hidden />
                   Show
-                </button>
+                </Button>
               </div>
             );
           })}
         </div>
       ) : (
-        <EmptyStateCard
-          compact
-          icon={<AttachmentIcon className="size-4" />}
-          title="No files attached"
-          description="Add files to keep source material and supporting artifacts attached to this task."
-        />
+        <EmptyStateCard compact {...EMPTY_STATES.taskFiles} onAction={onAdd} />
       )}
     </div>
   );

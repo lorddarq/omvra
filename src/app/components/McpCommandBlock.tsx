@@ -33,7 +33,7 @@ export function McpCommandBlock({
         <div className="min-w-0">
           <Label className="break-words [overflow-wrap:anywhere]">{title}</Label>
           {description && (
-            <p className="mt-1 break-words text-xs text-gray-500 [overflow-wrap:anywhere]">
+            <p className="mt-1 break-words text-xs text-[var(--omvra-color-text-secondary)] [overflow-wrap:anywhere]">
               {description}
             </p>
           )}
@@ -45,13 +45,13 @@ export function McpCommandBlock({
       </div>
       <pre
         className={cn(
-          'max-w-full overflow-x-auto rounded-md border p-3 text-xs text-gray-700',
-          variant === 'subtle' ? 'bg-white' : 'bg-gray-50'
+          'max-w-full overflow-x-auto rounded-md border p-3 text-xs text-[var(--omvra-color-text-body)]',
+          variant === 'subtle' ? 'bg-card' : 'bg-gray-50'
         )}
       >
         {command}
       </pre>
-      {footer && <div className="space-y-1 text-xs text-gray-500">{footer}</div>}
+      {footer && <div className="space-y-1 text-xs text-[var(--omvra-color-text-secondary)]">{footer}</div>}
     </>
   );
 

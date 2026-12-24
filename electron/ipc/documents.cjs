@@ -49,15 +49,17 @@ function registerDocumentIpcHandlers({ ipcMain, BrowserWindow, dialog, fs, shell
     }
   });
 
-  ipcMain.handle('agent-configurations/export', async (event, { json, defaultFileName = 'omvra-agent-configurations.json' } = {}) => {
-    if (typeof json !== 'string' || !json.trim()) {
+  ipcMain.handle('agent-configurations/export', async (event, { json, markdown, defaultFileName = 'omvra-agent-configurations.json' } = {}) => {
+    const isMarkdown = typeof markdown === 'string';
+    const content = isMarkdown ? markdown : json;
+    if (typeof content !== 'string' || !content.trim()) {
       return { success: false, error: 'Agent configuration data is missing.' };
     }
     const sourceWindow = BrowserWindow.fromWebContents(event.sender);
     const options = {
-      title: 'Export agents',
+      title: isMarkdown ? 'Save profile' : 'Export agents',
       defaultPath: defaultFileName,
-      filters: [{ name: 'JSON', extensions: ['json'] }],
+      filters: [isMarkdown ? { name: 'Markdown', extensions: ['md'] } : { name: 'JSON', extensions: ['json'] }],
       properties: ['createDirectory', 'showOverwriteConfirmation'],
     };
     const saveResult = sourceWindow
@@ -66,7 +68,7 @@ function registerDocumentIpcHandlers({ ipcMain, BrowserWindow, dialog, fs, shell
     if (saveResult.canceled || !saveResult.filePath) return { success: false, canceled: true };
 
     try {
-      await fs.promises.writeFile(saveResult.filePath, json, 'utf8');
+      await fs.promises.writeFile(saveResult.filePath, content, 'utf8');
       shell.showItemInFolder(saveResult.filePath);
       return { success: true, filePath: saveResult.filePath };
     } catch (error) {

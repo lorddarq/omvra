@@ -1,3 +1,5 @@
+const { providerLabel } = require('./agent-model-choice.cjs');
+
 const MAX_CONTEXT_ENTRIES = 12;
 const MAX_PACK_TEXT_BYTES = 64 * 1024;
 
@@ -42,6 +44,8 @@ function normalizeExecutionProfile(value) {
       name: boundedText(value.assignee.name, 240) || null,
       role: boundedText(value.assignee.role, 240) || null,
     } : null,
+    modelPreference: boundedText(value.modelPreference, 256) || null,
+    providerPreference: providerLabel(value.providerPreference) ? value.providerPreference : null,
     personaInstructions: boundedText(value.personaInstructions, 12_000),
     operationalInstructions: boundedText(value.operationalInstructions, 20_000),
     skills,
@@ -136,6 +140,9 @@ function createAgentRuntimeContextPack({ getEntry, maxEntries = MAX_CONTEXT_ENTR
         'Agent execution profile:',
         `Assignee: ${profile.assignee?.name || profile.assignee?.id || '(standard agentic operation)'}${profile.assignee?.role ? ` · ${profile.assignee.role}` : ''}`,
         `Profile fidelity: ${profile.profileFidelity}`,
+        ...(profile.modelPreference || profile.providerPreference ? [
+          `Preferred model: ${[profile.modelPreference, providerLabel(profile.providerPreference) && `on ${providerLabel(profile.providerPreference)}`].filter(Boolean).join(' ')}. This is a preference: Omvra cannot change the model of a chat it did not start. Use it if you can select a model, including for a subagent you start for this Task. Otherwise continue with your current model and name the model you used in your final response.`,
+        ] : []),
         'Agent behavioural instructions:',
         profile.personaInstructions || '(none provided; use standard agentic behaviour)',
         'Agent operational instructions:',

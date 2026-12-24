@@ -1,6 +1,8 @@
 const { randomUUID } = require("crypto");
 const fs = require("fs");
 const path = require("path");
+const { matchedFields } = require("./task-search.cjs");
+const { isWorkspaceAttachment } = require("./attachment-reference.cjs");
 
 function createTaskService({
   activityLogMaxEntries,
@@ -114,6 +116,7 @@ function createTaskService({
   function normalizeAttachmentPath(value) {
     const raw = normalizeString(value);
     if (!raw) return null;
+    if (isWorkspaceAttachment(raw)) return raw;
     if (/^[a-z][a-z0-9+.-]*:/i.test(raw)) {
       return raw.toLowerCase().startsWith('file:') ? fileUriToPath(raw) : null;
     }
@@ -137,7 +140,7 @@ function createTaskService({
           id: normalizeString(attachment.id).trim() || `attachment-${index}`,
           name: normalizeString(attachment.name).trim() || getFileNameFromPath(path),
           path,
-          uri: normalizeString(attachment.uri).trim() || toFileUri(path),
+          uri: isWorkspaceAttachment(path) ? path : normalizeString(attachment.uri).trim() || toFileUri(path),
           size: size === null ? undefined : size,
           addedAt: normalizeString(attachment.addedAt).trim() || new Date().toISOString(),
         };
@@ -163,7 +166,7 @@ function createTaskService({
         id: normalizeString(source.id).trim() || `attachment-${randomUUID()}`,
         name: normalizeString(source.name).trim() || getFileNameFromPath(path),
         path,
-        uri: normalizeString(source.uri || source.fileUri || source.url).trim() || toFileUri(path),
+        uri: isWorkspaceAttachment(path) ? path : normalizeString(source.uri || source.fileUri || source.url).trim() || toFileUri(path),
         size: size === null ? undefined : size,
         addedAt: normalizeString(source.addedAt).trim() || new Date().toISOString(),
       },
@@ -190,9 +193,7 @@ function createTaskService({
       }
   
       if (search) {
-        const title = String(task.title || '').toLowerCase();
-        const notes = String(task.notes || '').toLowerCase();
-        if (!title.includes(search) && !notes.includes(search)) return false;
+        if (!matchedFields(task, search).length) return false;
       }
   
       return true;
@@ -980,10 +981,15 @@ function createTaskService({
     note,
     expectedRevision,
     actor = 'agent',
+    actorPersonId,
   } = {}) {
     const normalizedTaskId = normalizeString(taskId).trim();
     if (!normalizedTaskId) {
       return { ok: false, error: 'TASK_ID_REQUIRED', message: 'taskId is required.' };
+    }
+    const personId = normalizeString(actorPersonId).trim();
+    if (personId && !readPeople(store).some(person => person.id === personId)) {
+      return { ok: false, error: 'PERSON_NOT_FOUND', message: `Person "${personId}" was not found.` };
     }
   
     const normalizedMinutes = normalizePositiveInteger(minutes);
@@ -1002,7 +1008,7 @@ function createTaskService({
         minutes: normalizedMinutes,
         note: normalizeString(note).trim() || undefined,
         loggedAt: new Date().toISOString(),
-        actor,
+        actor: personId || actor,
       };
       const currentTotal = normalizePositiveInteger(task.timeSpentMinutes) || 0;
       return {

@@ -149,7 +149,7 @@ export function AnchoredPanel({
   return (
     <div
       className={cn(
-        'flex h-full min-h-0 flex-col overflow-hidden rounded-2xl bg-gradient-to-b from-[#f0f0f0] to-[#f0f0f0]/0 p-[2px] shadow-[0_0_1px_rgba(0,0,0,0.25)]',
+        'flex h-full min-h-0 flex-col overflow-hidden rounded-2xl bg-gradient-to-b from-[light-dark(#f0f0f0,var(--omvra-color-surface-muted))] to-transparent p-[2px] shadow-[0_0_1px_rgba(0,0,0,0.25)]',
         'omvra-settings-panel',
         className
       )}
@@ -166,9 +166,9 @@ export function AnchoredPanel({
           onSelect={scrollToSection}
           onBack={onBack}
         />
-        <div className="omvra-settings-content relative h-full min-h-0 overflow-hidden rounded-[14px] bg-white shadow-[0_0_1px_rgba(0,0,0,0.20)]">
-          <div className="pointer-events-none absolute -left-px -right-px -top-px z-10 flex h-[82px] items-start gap-4 bg-gradient-to-b from-white via-white to-white/0 px-8 pt-[17px]">
-            <div className="min-w-0 flex-1 truncate text-sm font-semibold leading-[22px] text-[#71717a]">
+        <div className="omvra-settings-content relative h-full min-h-0 overflow-hidden rounded-[14px] bg-card shadow-[0_0_1px_rgba(0,0,0,0.20)]">
+          <div className="pointer-events-none absolute -left-px -right-px -top-px z-10 flex h-[82px] items-start gap-4 bg-gradient-to-b from-card via-card to-card/0 px-8 pt-[17px]">
+            <div className="min-w-0 flex-1 truncate text-sm font-semibold leading-[22px] text-[var(--omvra-color-text-secondary)]">
               {title}
             </div>
             {headerAction && <div className="pointer-events-auto">{headerAction}</div>}
@@ -180,7 +180,7 @@ export function AnchoredPanel({
               size="icon"
               onClick={onClose}
               aria-label="Close panel"
-              className="omvra-settings-close absolute right-2 top-2 z-10 size-8 rounded-full border-black/10 bg-white text-gray-900 shadow-none hover:bg-white"
+              className="omvra-settings-close absolute right-2 top-2 z-10 size-8 rounded-full border-ink/10 bg-card text-[var(--omvra-color-text-heading)] shadow-none hover:bg-card"
             >
               <XMarkIcon className="size-4" />
             </Button>
@@ -194,7 +194,7 @@ export function AnchoredPanel({
             {children}
           </AnchoredPanelScrollView>
           {footer && (
-            <div className="pointer-events-none absolute -bottom-px -left-px -right-px z-10 flex min-h-[82px] items-end bg-gradient-to-t from-white via-white to-white/0 px-8 py-3">
+            <div className="pointer-events-none absolute -bottom-px -left-px -right-px z-10 flex min-h-[82px] items-end bg-gradient-to-t from-card via-card to-card/0 px-8 py-3">
               <div className="pointer-events-auto w-full">
                 {footer}
               </div>
@@ -218,7 +218,7 @@ export function AnchoredPanelNav({ groups, activeAnchor, onSelect, onBack }: Anc
     <nav className="omvra-settings-nav min-h-0 overflow-x-auto overflow-y-hidden sm:overflow-y-auto px-2 pb-2 pt-7" aria-label="Panel sections">
       <div className="flex min-w-max gap-4 sm:min-w-0 sm:block">
         {onBack && (
-          <Button type="button" variant="ghost" onClick={onBack} className="justify-start px-3">
+          <Button type="button" variant="ghost" onClick={onBack} className="justify-start">
             Back
           </Button>
         )}
@@ -231,7 +231,7 @@ export function AnchoredPanelNav({ groups, activeAnchor, onSelect, onBack }: Anc
               groupIndex > 0 && 'mt-3 border-t border-zinc-500/10 pt-3'
             )}
           >
-            <p className="px-2 text-[10px] font-semibold uppercase tracking-normal text-[#a5a5ac]">
+            <p className="px-2 text-[10px] font-semibold uppercase tracking-normal text-[var(--omvra-color-text-muted)]">
               {group.label}
             </p>
             <div className="space-y-1">
@@ -248,10 +248,10 @@ export function AnchoredPanelNav({ groups, activeAnchor, onSelect, onBack }: Anc
                     className={cn(
                       'flex h-8 w-full items-center gap-2 rounded-xl px-2 text-left text-xs font-medium outline-none transition-colors',
                       'omvra-settings-nav-item',
-                      'focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:ring-offset-2',
+                      'focus-visible:ring-2 focus-visible:ring-[var(--omvra-color-focus)] focus-visible:ring-offset-2',
                       activeAnchor === item.id
-                        ? 'active bg-zinc-500/15 text-[#71717a]'
-                        : 'text-[#71717a] hover:bg-zinc-500/10',
+                        ? 'active bg-zinc-500/15 text-[var(--omvra-color-text-secondary)]'
+                        : 'text-[var(--omvra-color-text-secondary)] hover:bg-zinc-500/10',
                       item.disabled && 'cursor-not-allowed opacity-50 hover:bg-transparent'
                     )}
                   >
@@ -323,11 +323,11 @@ export function AnchoredPanelSection({
     >
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0 space-y-1">
-          <h3 id={titleId} className="flex items-center gap-2 text-[18px] font-normal leading-6 text-[#a5a5ac]">
+          <h3 id={titleId} className="flex items-center gap-2 text-[18px] font-normal leading-6 text-[var(--omvra-color-text-muted)]">
             {Icon && <Icon className="size-[18px] shrink-0" />}
             {title}
           </h3>
-          {description && <p className="text-xs leading-5 text-[#8a8a92]">{description}</p>}
+          {description && <p className="text-xs leading-5 text-[var(--omvra-color-text-muted)]">{description}</p>}
         </div>
         {headerAction && <div className="shrink-0">{headerAction}</div>}
       </div>

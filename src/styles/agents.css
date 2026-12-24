@@ -1,0 +1,130 @@
+/* Agents: the same list and card as People, with a profile and the agent's sessions. */
+
+.agents-avatar { position: relative; display: inline-flex; flex: none; }
+.agents-avatar > span:last-child:not(:first-child) {
+  position: absolute;
+  right: -0.1875rem;
+  bottom: -0.1875rem;
+  display: inline-flex;
+  width: 0.9375rem;
+  height: 0.9375rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--omvra-color-surface-default);
+  color: var(--omvra-color-text-body);
+}
+.agents-avatar[data-size='profile'] > span:last-child:not(:first-child) { width: 1.25rem; height: 1.25rem; }
+.agents-toolbar { gap: 0.5rem; }
+.agents-toolbar h1 { flex: 1; }
+
+.agents-setup { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1rem 1.5rem; }
+.agents-setup h3, .agents-section h3 { margin-bottom: 0.375rem; font: var(--omvra-font-weight-medium) var(--omvra-text-body-small) var(--omvra-font-family); }
+.agents-setup p, .agents-section > p { overflow-wrap: anywhere; font: var(--omvra-font-weight-medium) var(--omvra-text-body-small) var(--omvra-font-family); }
+.agents-model { display: flex; align-items: center; gap: 0.375rem; }
+.people-view .agents-quiet { color: var(--omvra-color-text-secondary); }
+.agents-setup p.agents-quiet { margin-top: 0.125rem; font: var(--omvra-font-weight-medium) var(--omvra-text-description) var(--omvra-font-family); }
+.agents-skills { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+.agents-skills li { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agents-text { max-width: 46rem; }
+/* The Markdown setting can be 0, which hides the bullets. */
+.agents-text .omvra-markdown-content-list { padding-left: max(1.25rem, var(--omvra-markdown-list-indent)); }
+
+.agents-edit { gap: 1rem; }
+.agents-edit-names { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.75rem; }
+.agents-switch { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+/* Stays in reach under long instructions. */
+.agents-edit-footer { position: sticky; z-index: 1; bottom: 0; display: flex; align-items: center; gap: 0.5rem; margin: 0 -1.5rem; padding: 0.75rem 1.5rem; border-top: 1px solid var(--omvra-color-border-subtle); background: var(--omvra-color-surface-default); }
+.agents-edit-footer p { min-width: 0; flex: 1; color: var(--omvra-color-text-secondary); font: var(--omvra-font-weight-medium) var(--omvra-text-description) var(--omvra-font-family); }
+.people-profile.agents-edit::after { display: none; }
+
+.people-context.agents-work { gap: 1rem; }
+.agents-work-heading { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.agents-work-heading h2 { font: var(--omvra-font-weight-medium) var(--omvra-text-body-small) var(--omvra-font-family); }
+.agents-work-heading h2 span { margin-left: 0.25rem; color: var(--omvra-color-text-secondary); font-variant-numeric: tabular-nums; }
+.people-context.agents-work section h3 { margin-bottom: 0.25rem; color: var(--omvra-color-text-secondary); font: var(--omvra-font-weight-medium) var(--omvra-text-description) var(--omvra-font-family); }
+.agents-work-row { display: flex; width: calc(100% + 1rem); min-height: 3.125rem; align-items: center; gap: 0.625rem; margin-inline: -0.5rem; padding: 0.375rem 0.5rem; border-radius: 0.75rem; text-align: left; }
+button.agents-work-row { cursor: pointer; }
+.agents-work-row[data-now], button.agents-work-row:hover { background: var(--omvra-color-surface-hover); }
+.agents-work-row:focus-visible { outline: none; box-shadow: var(--omvra-focus-ring); }
+.agents-work-row > svg, .agents-work-row time, .agents-work-icon { flex: none; color: var(--omvra-color-text-secondary); }
+.agents-work-row time { font: var(--omvra-font-weight-medium) var(--omvra-text-description) var(--omvra-font-family); font-variant-numeric: tabular-nums; }
+.agents-work-icon[data-tone='positive'] { color: var(--omvra-color-feedback-positive); }
+.agents-work-icon[data-tone='warning'] { color: var(--omvra-color-feedback-warning); }
+.agents-work-icon[data-tone='danger'] { color: var(--omvra-color-feedback-danger); }
+
+/* Import */
+
+.import-drop { display: flex; flex-direction: column; align-items: center; gap: 0.625rem; padding: 1.75rem 1rem; border: 1px dashed var(--omvra-color-border-control); border-radius: 0.75rem; color: var(--omvra-color-text-body); font: var(--omvra-font-weight-medium) var(--omvra-text-body-small) var(--omvra-font-family); }
+.import-drop[data-over] { border-color: var(--omvra-color-border-accent); background: var(--omvra-color-surface-hover); }
+.import-format { max-height: 13rem; margin-top: 0.375rem; overflow: auto; padding: 0.75rem 0.875rem; border-radius: 0.5rem; background: var(--omvra-color-surface-subtle); color: var(--omvra-color-text-body); font: 0.75rem/1.125rem ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; }
+.import-format:focus-visible { outline: none; box-shadow: var(--omvra-focus-ring); }
+.import-review { display: flex; min-height: 0; flex: 1; gap: 1.25rem; padding: 1.25rem 1.5rem 0; }
+.import-files { width: 16.5rem; flex: none; overflow-y: auto; margin: 0; padding: 0.125rem; list-style: none; }
+.import-files button { display: flex; width: 100%; align-items: center; gap: 0.625rem; padding: 0.5rem 0.625rem; border-radius: 0.625rem; color: var(--omvra-color-text-body); text-align: left; cursor: pointer; }
+.import-files button:hover { background: var(--omvra-color-surface-hover); }
+.import-files button[aria-current] { background: var(--omvra-color-surface-muted); }
+.import-files button:focus-visible { outline: none; box-shadow: var(--omvra-focus-ring); }
+.import-details { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 1rem; overflow-y: auto; padding: 0.125rem 0.125rem 0.5rem; color: var(--omvra-color-text-body); }
+.import-details > * { flex: none; }
+.import-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.import-choices label { display: flex; align-items: flex-start; gap: 0.5rem; padding: 0.625rem 0.75rem; border: 1px solid var(--omvra-color-border-divider); border-radius: 0.75rem; background: var(--omvra-color-surface-default); font: var(--omvra-font-weight-medium) var(--omvra-text-body-small) var(--omvra-font-family); cursor: pointer; overflow-wrap: anywhere; }
+.import-choices label[data-checked] { border-color: var(--omvra-color-border-accent); }
+.import-choices label > input, .report-choice > input[type='radio'] { margin-top: 0.125rem; }
+.import-choices label > span > span, .report-choice-detail { display: block; color: var(--omvra-color-text-secondary); font: var(--omvra-font-weight-medium) var(--omvra-text-description) var(--omvra-font-family); }
+.import-section-heading { display: flex; min-height: 1.5rem; align-items: center; gap: 0.5rem; margin-bottom: 0.375rem; }
+.import-section-heading h3, .report-options legend { font: var(--omvra-font-weight-medium) var(--omvra-text-body-small) var(--omvra-font-family); }
+.import-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.import-compare > div { min-width: 0; padding: 0.625rem 0.75rem; border: 1px solid var(--omvra-color-border-divider); border-radius: 0.625rem; background: var(--omvra-color-surface-default); }
+.import-compare > div:first-child { background: var(--omvra-color-surface-subtle); }
+.import-compare h4 { margin-bottom: 0.25rem; color: var(--omvra-color-text-secondary); font: var(--omvra-font-weight-medium) var(--omvra-text-description) var(--omvra-font-family); }
+.import-compare p, .import-text { max-height: 12rem; overflow: auto; font: var(--omvra-font-weight-medium) var(--omvra-text-description) var(--omvra-font-family); overflow-wrap: anywhere; white-space: pre-wrap; }
+
+/* Report window */
+
+.report-body { display: flex; gap: 1.5rem; }
+.report-options { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 1.25rem; color: var(--omvra-color-text-body); }
+.report-options legend { margin-bottom: 0.25rem; }
+.report-choice { display: flex; align-items: flex-start; gap: 0.5rem; padding: 0.3125rem 0; font: var(--omvra-font-weight-medium) var(--omvra-text-body-small) var(--omvra-font-family); cursor: pointer; }
+.report-choice > input { margin-top: 0.125rem; }
+.report-preview { width: 21rem; height: 27.5rem; flex: none; overflow: hidden; padding: 1rem; border-radius: 0.75rem; background: var(--omvra-color-surface-muted); }
+/* Paper is white in dark mode too. */
+.report-preview iframe { box-sizing: border-box; width: 608px; height: 816px; padding: 28px 28px 0; border: 0; background: #fff; transform: scale(0.5); transform-origin: 0 0; }
+@media (max-width: 52rem) { .report-preview { display: none; } .import-files { width: 11rem; } }
+
+/* Adding skills to an agent. */
+.skill-tag { display: inline-flex; max-width: 100%; height: 1.5rem; align-items: center; gap: 0.25rem; padding-left: 0.5rem; border-radius: 0.5rem; background: var(--omvra-color-feedback-neutral-surface); color: var(--omvra-color-text-secondary); font: var(--omvra-font-weight-medium) var(--omvra-text-description-compact) var(--omvra-font-family); }
+.skill-tag > button { display: inline-flex; width: 1.5rem; height: 1.5rem; flex: none; align-items: center; justify-content: center; border-radius: 0.5rem; cursor: pointer; }
+.skill-tag > button:hover { color: var(--omvra-color-text-primary); }
+.skill-tag > button:focus-visible { outline: none; box-shadow: var(--omvra-focus-ring); }
+.skill-tag > button svg { width: 0.75rem; height: 0.75rem; }
+.skill-list { height: 17.5rem; overflow-y: auto; margin-inline: -0.25rem; padding: 0.125rem 0.25rem; }
+.skill-row > .omvra-button--link, .skill-group-heading > .omvra-button--link { flex: none; margin-right: -0.375rem; }
+.skill-list section + section { margin-top: 0.25rem; }
+.skill-group-heading { display: flex; min-height: 1.75rem; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0 0.5rem; }
+.skill-group-heading h3 { color: var(--omvra-color-text-secondary); font: var(--omvra-font-weight-medium) var(--omvra-text-description-compact) var(--omvra-font-family); }
+.skill-row { display: flex; min-height: 2.875rem; align-items: center; gap: 0.5rem; padding: 0 0.5rem; border-radius: 0.625rem; }
+.skill-row:has(label input:enabled):hover { background: var(--omvra-color-surface-hover); }
+.skill-row > label { display: flex; min-width: 0; flex: 1; align-items: center; gap: 0.5rem; padding: 0.375rem 0; cursor: pointer; }
+.skill-row > label:has(input:disabled) { cursor: default; }
+.skill-row[data-added] > label { opacity: 0.6; }
+.skill-row-name { display: block; overflow-wrap: anywhere; color: var(--omvra-color-text-body); font: var(--omvra-font-weight-medium) var(--omvra-text-body-small) var(--omvra-font-family); }
+.skill-row-detail { display: block; overflow-wrap: anywhere; color: var(--omvra-color-text-secondary); font: var(--omvra-font-weight-medium) var(--omvra-text-description-compact) var(--omvra-font-family); }
+/* Problems and what happens to a dropped file are always shown in full. */
+.skill-row-detail[title] { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.skill-row-detail[data-problem], .skill-count[data-problem] { color: var(--omvra-color-feedback-danger); }
+.skill-row-state { display: inline-flex; flex: none; align-items: center; gap: 0.375rem; color: var(--omvra-color-text-secondary); font: var(--omvra-font-weight-medium) var(--omvra-text-description-compact) var(--omvra-font-family); }
+.skill-add-row { display: flex; width: 100%; align-items: center; gap: 0.625rem; margin-bottom: 0.25rem; padding: 0.625rem 0.75rem; border-radius: 0.625rem; background: var(--omvra-color-surface-muted); color: var(--omvra-color-text-body); text-align: left; cursor: pointer; }
+.skill-add-row:focus-visible { outline: none; box-shadow: var(--omvra-focus-ring); }
+.skill-add-row kbd { color: var(--omvra-color-text-secondary); font: var(--omvra-font-weight-medium) var(--omvra-text-description-compact) var(--omvra-font-family); }
+.skill-empty { display: flex; align-items: center; gap: 0.25rem; padding: 0.75rem 0.5rem; color: var(--omvra-color-text-secondary); font: var(--omvra-font-weight-medium) var(--omvra-text-description-compact) var(--omvra-font-family); }
+.skill-drop { display: flex; min-height: 2.625rem; align-items: center; gap: 0.5rem; padding: 0.375rem 0.5rem 0.375rem 0.875rem; border: 1px dashed var(--omvra-color-border-control); border-radius: 0.75rem; color: var(--omvra-color-text-body); font: var(--omvra-font-weight-medium) var(--omvra-text-body-small) var(--omvra-font-family); }
+.skill-drop > p { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.skill-drop-over { position: absolute; z-index: 1; inset: 0.75rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem; padding: 1.5rem; border: 1px dashed var(--omvra-color-border-accent); border-radius: 1rem; background: var(--omvra-color-surface-default); color: var(--omvra-color-text-body); font: var(--omvra-font-weight-medium) var(--omvra-text-body-small) var(--omvra-font-family); text-align: center; pointer-events: none; }
+.skill-drop-over > span { color: var(--omvra-color-text-secondary); font: var(--omvra-font-weight-medium) var(--omvra-text-description-compact) var(--omvra-font-family); }
+/* Keeps room for the first tag, so the dialog does not move when it appears. */
+.skill-summary { display: flex; min-height: 2.3125rem; flex-direction: column; gap: 0.75rem; margin: 1rem 1.5rem 0; padding-top: 0.75rem; border-top: 1px solid var(--omvra-color-border-subtle); }
+.skill-adding { display: flex; align-items: flex-start; gap: 0.75rem; }
+.skill-adding > p { color: var(--omvra-color-text-body); font: var(--omvra-font-weight-medium) var(--omvra-text-body-small) var(--omvra-font-family); line-height: 1.5rem; }
+.skill-adding > ul { display: flex; min-width: 0; max-height: 5.25rem; flex: 1; flex-wrap: wrap; gap: 0.375rem; overflow-y: auto; }
+.skill-count { min-width: 0; flex: 1; color: var(--omvra-color-text-secondary); font: var(--omvra-font-weight-medium) var(--omvra-text-description-compact) var(--omvra-font-family); }

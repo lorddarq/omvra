@@ -30,7 +30,7 @@ Agent-runtime and MCP transports are independent. ACP, Codex app-server, or Clau
 
 - Preserve legacy/direct task execution when no runtime or session record exists.
 - Preserve `__mcpRevision`, collaboration attempt identity, Goal revisions, public MCP contracts, and current storage keys.
-- Store no provider credentials, raw prompts, raw responses, raw tool payloads, hidden reasoning, or full transcripts.
+- Store no provider credentials, raw prompts, raw responses, raw tool payloads, hidden reasoning, or full transcripts. One exception: when a turn ends, for any reason, the last message people saw is kept with that turn in the local agent history, with secrets removed and at most 4 KB. It follows the retention set for work summaries, and is never copied to task records, audit, notifications, exports or backup. The live terminal's lines (commands, edits, steps) exist in memory only.
 - Do not place MCP credentials in prompts, task records, launch arguments, general audit, or provider-owned session metadata.
 - Do not infer unsupported ACP capabilities or missing token/cost values.
 
@@ -137,6 +137,29 @@ interface AgentRuntimeDefaultsV1 {
 ```
 
 The profile contains launch configuration only. Provider name, implementation/version, model/mode, capabilities, availability, authentication state, and usage are runtime observations. Credentials, tokens, cookies, provider account IDs, and billing instruments are forbidden.
+
+### Setting up a connection
+
+`agent-runtime-setup-service.cjs` serves the "Connect an agent" wizard.
+
+- **Finding apps** looks for Codex, Claude Code and OpenCode in the folders of `agent-runtime-environment.cjs`. It runs nothing except each app's `--version`.
+- **Checking** returns each check on its own (app, sign-in, folder, model) and saves nothing. `unknown` is its own result and is never shown as passed. Codex reports its sign-in itself. For Claude Code, Omvra runs `claude auth status` and keeps only the yes or no; versions without that command give `unknown`.
+- **Saving** happens once, at the end. It updates an existing profile for the same app instead of adding a second one, and fills the global default only when it is empty.
+- From Start task, the wizard opens only when no profile resolves. It then hands back to the normal checks and start, so one session begins.
+
+### Model choice
+
+A person record may carry `modelPreference`, `providerPreference` (`claude`, `codex` or `acp`) and `preferredSkills`. The rules live in `electron/domain/agent-model-choice.cjs`.
+
+1. **Order:** the task's requested model, then the assigned agent, then the connection's preferred model, then the runtime's own default. The connection is itself resolved project first, then app default.
+2. **Another provider:** the agent's model is not sent. The connection's default is used, and automatic start waits until a person has seen the warning. A generic ACP connection counts as a match when it lists the model.
+3. **No model list (Claude):** the model is passed on only when the agent states the Claude provider.
+4. **What runs:** the chosen model is sent when a session starts. If the runtime reports a different one, the start panel says so. Claude does not report its model at start.
+5. **Continuing:** a resumed task session uses the agent's current settings. Generic ACP has no model field on resume, so the session keeps its model.
+6. **Outside chats over MCP:** MCP gives a server no control over the model of the chat that connects to it. The model is sent in the execution contract as a preference, with a request to name the model used.
+7. **Skills:** a name Omvra does not know is "not checked", never "missing". Until the list is edited it shows the names found in the operational instructions, which are never rewritten.
+
+Goal nodes do not use these preferences yet.
 
 Runtime resolution uses exactly this order:
 
@@ -308,7 +331,13 @@ Binding and turn invariants:
 | Runner | in-flight | `cancelling` | explicit cancellation |
 | Runner | in-flight | `completed`/`failed`/`interrupted` | one matching terminal outcome, cancellation settlement, timeout, or provider loss |
 
-Current policy is one in-flight turn across the workspace, one in-flight turn per runtime session, and one in-flight turn per task/Goal execution scope. Idle `ready` sessions do not consume that capacity. Before duplicate-start validation, the runner reconciles persisted bindings against its live client/process registry. Rejection identifies the exact blocking binding, task/Goal scope, and turn ID before another prompt or process is spawned.
+Current policy is one in-flight turn across the workspace, one in-flight turn per runtime session, and one in-flight turn per task/Goal execution scope. Idle `ready` sessions do not consume that capacity. Before duplicate-start validation, the runner reconciles persisted bindings against its live client/process registry. Rejection identifies the exact blocking binding, task/Goal scope, and turn ID before another prompt or process is spawned. Start, Goal launch, resume, continue and prompt share one launch gate: only one may check for a running turn and claim the next at a time. A refused resume changes nothing, so it can be tried again later.
+
+Turn outcomes belong to one turn:
+
+- A provider report, stop request or stop timer that names an earlier turn is ignored.
+- When the provider ends a turn, the turn ends even if a request is still unanswered; that request is discarded.
+- A prompt counts as accepted when the provider replies or after one second, whichever is first. A refusal at any time makes the turn `failed`.
 
 Durable task context appended during a turn is queued for the next task turn by default because every new prompt rebuilds the bounded authoritative context pack. Explicit live guidance uses `steer` only when the negotiated provider capability supports it; otherwise the UI leaves the guidance unsent and requires a follow-up turn. Omvra does not inject changing task records into an active provider turn implicitly.
 

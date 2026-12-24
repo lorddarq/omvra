@@ -1,23 +1,33 @@
+import { Button } from './ui/button';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Folder, Play, Server, Minimize2, ShieldCheck, Hourglass } from 'lucide-react';
-import { AtomSpinner } from './ui/AtomSpinner';
+import { Play } from 'lucide-react';
+import { Badge } from './ui/badge';
+import { TabList, TabPanel } from './ui/tabs';
+import { MarkdownContent } from './MarkdownContent';
+import { agentProviderOf } from './icons/ProviderIcons';
+import { SessionBar } from './session/SessionBar';
+import { SessionTerminal } from './session/SessionTerminal';
+import { TerminalRequest } from './session/TerminalRequest';
+import { SESSION_BADGES, describeSession, getSessionState } from '../utils/sessionView.ts';
 import { toast } from 'sonner';
 import type { Task } from '../types';
-import { agentRuntimeTurnState, hasAgentRuntimeTaskStarted, isAgentRuntimeTurnInFlight, projectAgentRuntimeSession, projectDeliveryActivity, type AgentRuntimeTurnProjection } from '../utils/agentRuntimeActivity';
-import { primaryDeliveryAttention, type DeliveryControl, type DeliveryOutput } from '../utils/agentRuntimeDelivery.ts';
+import { agentRuntimeTurnState, isAgentRuntimeTurnInFlight, projectAgentRuntimeSession, projectDeliveryActivity, type AgentRuntimeTurnProjection } from '../utils/agentRuntimeActivity';
+import { primaryDeliveryAttention, type DeliveryControl, type DeliveryOutput, type TerminalRow, type TerminalStep } from '../utils/agentRuntimeDelivery.ts';
 import {
   agentRuntimeWorkspaceSourceLabel,
   resolveAgentRuntimeWorkspace,
+  resolveConfiguredAgentWorkspace,
   type AgentRuntimeWorkspaceResolution,
 } from '../utils/agentRuntimeWorkspace';
 import {
   ContextMenuItem,
 } from './ui/context-menu';
-import { getTaskExecutionPresentation, taskNeedsProviderSignIn } from '../utils/taskExecutionPresentation.ts';
+import { taskNeedsProviderSignIn } from '../utils/taskExecutionPresentation.ts';
 import { TaskSessionComposer } from './TaskSessionComposer';
-import { RuntimePermissionCard, requestValueKey, type RuntimePermissionField, type RuntimePermissionRequest } from './RuntimePermissionCard';
+import { requestValueKey, type RuntimePermissionField, type RuntimePermissionRequest } from './RuntimePermissionCard';
 import { buildPermissionResponse } from './runtimePermissionResponse';
 import { ExecutionNotice } from './ExecutionNotice';
+import { AgentSetupWizard, type AgentSetupTask } from './AgentSetupWizard';
 import { getAttentionState } from '../utils/attention';
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from './ui/sheet';
 import { measurePerformanceOperation } from '../services/performanceLogging.ts';
@@ -36,11 +46,23 @@ interface RuntimeResolution {
   error?: string;
 }
 
+// What someone was typing outlives a minimized or reopened window, but not the app.
+const drafts = new Map<string, string>();
+const NO_ROWS: TerminalRow[] = [];
+const NO_STEPS: TerminalStep[] = [];
+const TABS = [{ value: 'session', label: 'Session' }, { value: 'details', label: 'Details' }, { value: 'history', label: 'History' }] as const;
+type SessionTab = (typeof TABS)[number]['value'];
+const BADGE_VARIANTS = { neutral: 'default', info: 'info', positive: 'positive', warning: 'warning', danger: 'destructive' } as const;
+
+const MODEL_SOURCE_LABELS = { task: 'chosen for this task', agent: 'from the agent', connection: 'from the connection' };
+// The agent's own model will not be used, so the person decides before anything starts.
+const MODEL_FALLBACK_CODES = ['ACP_AGENT_PROVIDER_MISMATCH', 'ACP_PERSONA_MODEL_UNAVAILABLE'];
+
 interface ExecutionPreflight {
   ok?: boolean;
   blockers?: Array<{ code?: string; message: string }>;
   warnings?: Array<{ code?: string; message: string }>;
-  model?: { requested?: string | null; effective?: string | null };
+  model?: { requested?: string | null; effective?: string | null; source?: keyof typeof MODEL_SOURCE_LABELS };
   contractDigest?: string;
   contractSnapshot?: { taskRevision?: number; contributionId?: string | null };
   connection?: { ok?: boolean; error?: string; state?: string };
@@ -52,13 +74,16 @@ interface SessionBinding {
   revision: number;
   workspacePath?: string;
   latestSummary?: string | null;
+  /** The summary is the agent's own last message, not a status line. */
+  latestSummaryIsMessage?: boolean;
   recoveryRequired?: boolean;
   capabilities?: Array<{ id: string; support: string }>;
   scope?: { kind?: string; taskId?: string };
   updatedAt?: string;
   lastObservedAt?: string;
   taskExecution?: { state?: string; batchNumber?: number; reason?: string; updatedAt?: string };
-  turn?: AgentRuntimeTurnProjection & { updatedAt?: string };
+  turn?: AgentRuntimeTurnProjection & { updatedAt?: string; startedAt?: string; createdAt?: string };
+  runtimeProfileId?: string;
 }
 
 interface SessionFailureEvent {
@@ -84,11 +109,15 @@ const requestFieldIsMissing = (request: RuntimePermissionRequest, field: Runtime
 
 interface TaskExecutionActionProps {
   task: Task;
+  agentName?: string;
+  /** Where the task belongs, such as its project and milestone. */
+  taskPlace?: string;
   repositoryFolder?: string;
   trigger?: ReactNode;
   openRequest?: number;
   onOpenRequestHandled?: () => void;
   onVisibilityChange?: (visible: boolean) => void;
+  onOpenMcpSettings?: () => void;
   onBindingChange?: (bindingId: string | undefined) => void;
   delivery?: TaskSupervisionDelivery;
   onBlockedByBinding?: (binding: SessionBinding) => void;
@@ -112,13 +141,10 @@ function taskStatusLabel(status: Task['status']) {
   return 'Open';
 }
 
-function ExecutionHint({ tone, title, body }: { tone: 'info' | 'warning' | 'danger'; title: string; body: string }) {
-  return <ExecutionNotice tone={tone} title={title}>{body}</ExecutionNotice>;
-}
-
-export function TaskExecutionAction({ task, repositoryFolder, trigger, openRequest, onOpenRequestHandled, onVisibilityChange, onBindingChange, delivery, onBlockedByBinding, startOnTrigger = false, startOnOpenRequest = true, onOpen }: TaskExecutionActionProps) {
+export function TaskExecutionAction({ task, agentName, taskPlace, repositoryFolder, trigger, openRequest, onOpenRequestHandled, onVisibilityChange, onOpenMcpSettings, onBindingChange, delivery, onBlockedByBinding, startOnTrigger = false, startOnOpenRequest = true, onOpen }: TaskExecutionActionProps) {
   const [open, setOpen] = useState(false);
   const [startRequested, setStartRequested] = useState(false);
+  const [modelDifference, setModelDifference] = useState<{ expected: string; actual: string } | null>(null);
   const [sessionLoaded, setSessionLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
   const [runtimeState, setRuntimeState] = useState<RuntimeState | null>(null);
@@ -138,13 +164,18 @@ export function TaskExecutionAction({ task, repositoryFolder, trigger, openReque
   const [mcpReadOnly, setMcpReadOnly] = useState<boolean | null>(null);
   const [operationBusy, setOperationBusy] = useState(false);
   const [requestBusy, setRequestBusy] = useState(false);
-  const [steerText, setSteerText] = useState('');
+  const [steerText, setSteerTextState] = useState(() => drafts.get(task.id) || '');
+  const setSteerText = (text: string) => { if (text) drafts.set(task.id, text); else drafts.delete(task.id); setSteerTextState(text); };
+  const [tab, setTab] = useState<SessionTab>('session');
+  const [runs, setRuns] = useState<SessionBinding[]>([]);
   const [showSignInHelp, setShowSignInHelp] = useState(false);
   const [checkingAuthentication, setCheckingAuthentication] = useState(false);
   const [authenticationRechecked, setAuthenticationRechecked] = useState(false);
-  const activityRef = useRef<HTMLDivElement>(null);
-  const [awayFromLatest, setAwayFromLatest] = useState(false);
   const refreshSequence = useRef(0);
+  // Null until it is known if an agent is connected; the panel waits for that so it never flashes behind the wizard.
+  const [agentSetup, setAgentSetup] = useState<AgentSetupTask | false | null>(null);
+  const [setupsFinished, setSetupsFinished] = useState(0);
+  useEffect(() => { if (!open) setAgentSetup(null); }, [open]);
   const taskAlreadyComplete = task.status === 'done';
 
   const activeContribution = task.collaboration?.contributions?.find(contribution => contribution.state === 'working');
@@ -165,8 +196,8 @@ export function TaskExecutionAction({ task, repositoryFolder, trigger, openReque
   };
 
   useEffect(() => {
-    onVisibilityChange?.(open);
-  }, [onVisibilityChange, open]);
+    onVisibilityChange?.(open && agentSetup === false);
+  }, [agentSetup, onVisibilityChange, open]);
 
   useEffect(() => {
     onBindingChange?.(binding?.id);
@@ -182,10 +213,10 @@ export function TaskExecutionAction({ task, repositoryFolder, trigger, openReque
   }, [onOpenRequestHandled, openRequest, startOnOpenRequest]);
 
   useEffect(() => {
-    if (!open || !window.electron?.agentRuntime) return;
+    if (!open) return;
+    if (!window.electron?.agentRuntime) { setAgentSetup(false); return; }
     let cancelled = false;
     setLoading(true);
-    setSessionLoaded(false);
     setError(null);
     setWorkspace(null);
     setResolution(null);
@@ -204,14 +235,25 @@ export function TaskExecutionAction({ task, repositoryFolder, trigger, openReque
         const mcpCapabilities = await window.electron.mcp.getCapabilities();
         if (!cancelled) setMcpReadOnly(mcpCapabilities.ok ? Boolean(mcpCapabilities.data?.readOnly) : null);
         const canonicalWorkspace = await window.electron.agentRuntime.resolveTaskWorkspace(task.id);
+        const projectId = task.projectIds?.[0] || task.swimlaneId;
+        const resolutionResult = await window.electron.agentRuntime.resolve({ projectId });
+        if (startRequested && resolutionResult.value?.state === 'missing') {
+          const configured = resolveConfiguredAgentWorkspace(
+            task.repositoryFolder,
+            canonicalWorkspace.ok ? canonicalWorkspace.value?.repositoryFolder || repositoryFolder : repositoryFolder,
+            state.defaults?.globalWorkspacePath,
+          );
+          const sources: Record<string, string> = { 'task-override': 'the task', 'project-default': 'the task’s project', 'global-default': 'your settings' };
+          if (!cancelled) setAgentSetup({ title: task.title, folder: configured?.workspacePath || '', folderSource: configured ? sources[configured.source] : '' });
+          return;
+        }
+        if (!cancelled) setAgentSetup(false);
         const resolvedWorkspace = resolveAgentRuntimeWorkspace(
           task.repositoryFolder,
           canonicalWorkspace.ok ? canonicalWorkspace.value?.repositoryFolder || repositoryFolder : repositoryFolder,
           state.defaults?.globalWorkspacePath,
         );
         if (!cancelled) setWorkspace(resolvedWorkspace);
-        const projectId = task.projectIds?.[0] || task.swimlaneId;
-        const resolutionResult = await window.electron.agentRuntime.resolve({ projectId });
         if (!resolutionResult.ok || !resolutionResult.value) throw new Error(resolutionResult.error || 'The selected agent connection is unavailable.');
         const resolved = resolutionResult.value as RuntimeResolution;
         if (!cancelled) setResolution(resolved);
@@ -227,22 +269,25 @@ export function TaskExecutionAction({ task, repositoryFolder, trigger, openReque
       } catch (caught) {
         if (!cancelled) reportRuntimeError('preflight', caught, 'Checks before starting failed.');
       } finally {
-        if (!cancelled) setLoading(false);
+        // Any other outcome, a failure included, is explained in the panel.
+        if (!cancelled) { setLoading(false); setAgentSetup(current => current ?? false); }
       }
     })();
     return () => { cancelled = true; };
-  }, [open, repositoryFolder, startableContribution?.id, task.__mcpRevision, task.id, task.projectIds, task.repositoryFolder, task.swimlaneId, taskAlreadyComplete]);
+  }, [open, setupsFinished, repositoryFolder, startableContribution?.id, task.__mcpRevision, task.id, task.projectIds, task.repositoryFolder, task.swimlaneId, taskAlreadyComplete]);
 
   useEffect(() => {
     if (!open) return;
+    setSessionLoaded(false);
     void refreshSession();
     // Lifecycle only: output and activity arrive through the supervisor's bounded projection.
     const unsubscribe = window.electron?.agentRuntime?.sessions?.onEvent?.((payload) => {
+      if (payload?.kind === 'event') return;
       const nextBinding = payload?.binding as SessionBinding | undefined;
       if (nextBinding?.scope?.taskId === task.id) {
         refreshSequence.current += 1;
         setBinding(nextBinding);
-        if (['interrupted', 'closed', 'failed'].includes(nextBinding.state)) {
+        if (!isAgentRuntimeTurnInFlight(nextBinding)) {
           setPendingRequests([]);
           setRequestValues({});
         }
@@ -278,6 +323,8 @@ export function TaskExecutionAction({ task, repositoryFolder, trigger, openReque
     ...(preflight?.blockers || []).map(blocker => blocker.message),
   ])];
   const warnings = preflight?.warnings || [];
+  const modelFallbacks = warnings.filter(warning => MODEL_FALLBACK_CODES.includes(warning.code || ''));
+  const modelLabel = preflight?.model?.effective || 'The connection’s default model';
   const hasCapability = (id: string) => binding?.capabilities?.some(capability => capability.id === id && capability.support === 'supported') ?? false;
   const taskExecutionState = binding?.taskExecution?.state;
   const latestTurnCompleted = deliveryAttention?.category === 'completed' || binding?.turn?.state === 'completed';
@@ -298,43 +345,11 @@ export function TaskExecutionAction({ task, repositoryFolder, trigger, openReque
   }, [open, binding?.id, turnState, deliveryRequestKey, pendingRequests.length]);
   const inputRequestUnavailable = requestLookupSettled && !terminalBinding && turnState === 'waiting-input' && sessionLoaded && pendingRequests.length === 0 && Boolean(binding);
   const sessionSummary = sessionProjection.summary;
-  const taskExecutionLabel: Record<string, string> = { starting: 'Starting', ready: 'Ready', working: 'Working', continuing: 'Continuing', waiting: 'Waiting for input', stopping: 'Stopping', 'batch-finished': 'Batch finished', interrupted: 'Interrupted', stopped: 'Stopped', failed: 'Failed', 'ready-for-review': 'Ready for review', 'outcome-unreconciled': 'Outcome needs review', complete: 'Complete' };
   // Model output and activity arrive only as bounded main-process projections, never as per-event streams.
-  const agentOutput = deliveredOutput?.text ?? '';
+  // After the run ends, the message kept with it takes over from the live text.
+  const agentOutput = deliveredOutput?.text || (binding?.latestSummaryIsMessage ? binding.latestSummary : '') || '';
   const activity = projectDeliveryActivity(deliveryControl?.activity);
-  const taskStarted = hasAgentRuntimeTaskStarted(turnState, []) || Boolean(binding?.turn?.id);
-  const visibleActivity = inputRequestUnavailable ? [] : activity.length > 0 ? activity : binding?.state === 'interrupted'
-    ? [{ id: `${binding.id}-interrupted`, label: 'Work was interrupted', detail: 'Start work again to reconnect and continue with the task instructions.', count: 1, tone: 'warning' as const }]
-    : binding?.state === 'failed'
-      ? [{ id: `${binding.id}-failed`, label: 'Previous runtime unavailable', detail: 'Start a new session to reconnect; the current task context is preserved.', count: 1, tone: 'danger' as const }]
-      : taskStarted && binding
-        ? [{ id: `${binding.id}-working`, label: 'Agent work is in progress', detail: 'The runtime accepted the task instructions. Detailed activity will appear when it is reported.', count: 1, tone: 'neutral' as const }]
-        : [];
   const isTurnActive = sessionSummary?.isTurnActive === true;
-  const instructionsSent = taskStarted;
-  const lastObservedAt = binding?.lastObservedAt || binding?.updatedAt;
-  const lastObservedLabel = lastObservedAt
-    ? new Date(lastObservedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-    : null;
-  const executionNotice = task.status === 'under-review' || taskExecutionState === 'ready-for-review'
-    ? { tone: 'warning' as const, title: 'Review the outcome', body: 'Inspect the completed work and acceptance checklist. Mark the task complete when the result is verified.' }
-    : (binding?.state === 'failed' || taskExecutionState === 'failed')
-    ? { tone: 'danger' as const, title: getAttentionState('failed').label, body: getAttentionState('failed').description }
-    : taskExecutionState === 'outcome-unreconciled'
-      ? { tone: 'warning' as const, title: 'Outcome needs review', body: 'The agent delivered an outcome, but the task status was not updated automatically. Review the result and move the task to Under Review when appropriate.' }
-    : binding?.state === 'closed' && lastBatchCompleted
-    ? { tone: 'info' as const, title: 'Last batch completed', body: 'The agent completed its latest work batch. The session is closed, but you can continue the task from its saved context.' }
-    : binding?.state === 'closed'
-      ? { tone: 'warning' as const, title: 'No agent is working right now', body: 'This task is still in progress, but the session shown here was closed. Start a new session to continue from the saved task context.' }
-    : binding?.state === 'ready' && !isAgentRuntimeTurnInFlight(binding)
-      ? { tone: 'info' as const, title: 'Last batch completed', body: 'The agent completed its latest work batch. Continue the task if more work is needed.' }
-      : turnState === 'active'
-        ? { tone: 'info' as const, title: 'Agent is working now', body: lastObservedLabel ? `The runtime last reported activity at ${lastObservedLabel}.` : 'The runtime is actively reporting work.' }
-        : binding?.state === 'starting' || turnState === 'queued' || turnState === 'starting'
-          ? { tone: 'info' as const, title: 'Connecting to the agent', body: 'The session is being created. Activity will appear here as soon as the runtime reports it.' }
-          : turnState === 'waiting-input'
-            ? { tone: 'warning' as const, title: 'Agent is waiting', body: 'The agent cannot continue until the pending request above is answered.' }
-            : null;
   const copyAgentOutput = async () => {
     if (!agentOutput) return;
     try {
@@ -344,15 +359,6 @@ export function TaskExecutionAction({ task, repositoryFolder, trigger, openReque
       toast.error('Could not copy agent output');
     }
   };
-  const executionTitle = binding
-    ? 'Open supervision'
-    : loading
-      ? 'Preparing work'
-      : blockers.length > 0
-        ? taskAlreadyComplete ? 'Task already complete' : 'Action needed before work starts'
-        : preflight
-          ? 'Ready to start'
-          : 'Start work';
   const executionDescription = binding
     ? 'Follow the agent’s task progress, blockers, and outcome. Guidance is optional.'
     : loading
@@ -379,6 +385,7 @@ export function TaskExecutionAction({ task, repositoryFolder, trigger, openReque
     }
     const taskBindings = (index.bindings || []).filter((candidate: SessionBinding) => candidate.scope?.kind === 'task' && candidate.scope?.taskId === task.id);
     const newestFirst = (items: SessionBinding[]) => [...items].sort((left, right) => Date.parse(right.updatedAt || '') - Date.parse(left.updatedAt || ''));
+    setRuns(newestFirst(taskBindings));
     const nextBinding = newestFirst(taskBindings.filter(candidate => isAgentRuntimeTurnInFlight(candidate) || candidate.state === 'ready' || candidate.state === 'starting'))[0]
       || newestFirst(taskBindings)[0]
       || null;
@@ -418,8 +425,14 @@ export function TaskExecutionAction({ task, repositoryFolder, trigger, openReque
     return reset;
   };
 
+  const showBlockingTurn = (blocking: SessionBinding) => {
+    onBlockedByBinding?.(blocking);
+    toast.info('Opened the blocking task turn', { description: 'Omvra switched supervision to the exact task turn that is using execution capacity.' });
+  };
+
   const startWork = async (replaceBinding = false) => {
     if (!resolvedRepositoryFolder || !resolution?.profile || (!replaceBinding && blockers.length > 0) || operationBusy) return;
+    setModelDifference(null);
     setOperationBusy(true);
     setError(null);
     console.info('[agent-runtime:ui] session-start.requested', { taskId: task.id, executionProfileId: resolution.profile.id });
@@ -462,8 +475,7 @@ export function TaskExecutionAction({ task, repositoryFolder, trigger, openReque
       if (!result?.ok) {
         if (result.error === 'ACP_EXECUTION_ALREADY_ACTIVE') {
           if (result.binding && onBlockedByBinding) {
-            onBlockedByBinding(result.binding as SessionBinding);
-            toast.info('Opened the blocking task turn', { description: 'Omvra switched supervision to the exact task turn that is using execution capacity.' });
+            showBlockingTurn(result.binding as SessionBinding);
             return;
           }
           const current = await refreshSession();
@@ -476,8 +488,8 @@ export function TaskExecutionAction({ task, repositoryFolder, trigger, openReque
         throw new Error(result?.message || result?.blockers?.[0]?.message || result?.error || 'The work session could not be started.');
       }
       setBinding(result.binding as SessionBinding);
+      setModelDifference(result.modelDifference || null);
       await refreshSession();
-      toast.success('Agent started working', { description: task.title });
       console.info('[agent-runtime:ui] session-start.completed', { taskId: task.id, bindingId: result.binding?.id || null });
     } catch (caught) {
       reportRuntimeError('session-start', caught, 'The work session could not be started.');
@@ -559,10 +571,13 @@ export function TaskExecutionAction({ task, repositoryFolder, trigger, openReque
           await resetTaskSessionCache();
           return;
         }
+        if (result.error === 'ACP_EXECUTION_ALREADY_ACTIVE' && result.binding && onBlockedByBinding) {
+          showBlockingTurn(result.binding as SessionBinding);
+          return;
+        }
         throw new Error(result?.message || result?.error || 'Work could not be resumed.');
       }
       await refreshSession();
-      toast.success('Agent resumed work', { description: task.title });
     } catch (caught) {
       reportRuntimeError('session-resume', caught, 'Work could not be resumed.');
     } finally {
@@ -581,10 +596,13 @@ export function TaskExecutionAction({ task, repositoryFolder, trigger, openReque
           await resetTaskSessionCache();
           return;
         }
+        if (result.error === 'ACP_EXECUTION_ALREADY_ACTIVE' && result.binding && onBlockedByBinding) {
+          showBlockingTurn(result.binding as SessionBinding);
+          return;
+        }
         throw new Error(result.message || result.error || 'Work could not be continued.');
       }
       await refreshSession();
-      toast.success('Agent continued work', { description: task.title });
     } catch (caught) {
       reportRuntimeError('session-continue-task', caught, 'Work could not be continued.');
     } finally {
@@ -621,27 +639,41 @@ export function TaskExecutionAction({ task, repositoryFolder, trigger, openReque
         void startWork(true);
         return;
       }
+      // Opening a task whose agent is working only shows it.
+      if (isAgentRuntimeTurnInFlight(binding)) return;
       if (binding.state === 'interrupted') void resumeSession();
       else if (binding.state === 'ready') void continueTaskSession();
       return;
     }
     if (!preflight || !resolution?.profile || !workspace) return;
     setStartRequested(false);
-    if (blockers.length > 0) {
+    if (blockers.length > 0 || modelFallbacks.length > 0) {
       return;
     }
     void startWork();
   }, [activeAttempt, binding?.id, binding?.state, binding?.workspacePath, loading, open, operationBusy, preflight, resolution?.profile?.id, resolvedRepositoryFolder, sessionLoaded, startRequested, workspace]);
 
   const authenticationRequired = observation?.authentication === 'required' || preflight?.connection?.state === 'signed-out' || !authenticationRechecked && taskNeedsProviderSignIn(binding, latestFailureClass, agentOutput);
-  const presentation = getTaskExecutionPresentation({ binding, taskStatus: task.status, loading,
-    authenticationRequired, blocked: !binding && blockers.length > 0, conflict: binding?.state === 'failed' && latestFailureClass === 'conflict',
-    mcpUnavailable: mcpReadOnly === true || preflight?.blockers?.some(blocker => blocker.code?.includes('MCP')) === true,
-    waitingForPermission: !terminalBinding && pendingRequests.some(request => request.responseKind === 'codex-approval' || request.fields.length === 0),
+  const currentProfile = runtimeState?.profiles?.find(profile => profile.id === binding?.runtimeProfileId) || resolution?.profile;
+  const provider = currentProfile ? agentProviderOf(currentProfile.integrationMode as AgentRuntimeProfile['integrationMode']) : 'other';
+  const providerName = provider === 'claude' ? 'Claude' : provider === 'codex' ? 'Codex' : currentProfile?.name || 'the agent';
+  const agent = agentName || providerName;
+  const rows = deliveredOutput?.rows ?? NO_ROWS;
+  const steps = deliveredOutput?.steps ?? NO_STEPS;
+  const about = [modelDifference?.actual || preflight?.model?.effective || providerName, (binding?.workspacePath || resolvedRepositoryFolder).replace(/^\/Users\/[^/]+/, '~')].filter(Boolean).join(' · ');
+  const turnInFlight = isAgentRuntimeTurnInFlight(binding || undefined);
+  const sessionState = getSessionState({ binding, taskStatus: task.status, loading, blocked: blockers.length > 0 || authenticationRequired });
+  const openRequests = terminalBinding ? [] : pendingRequests;
+  const canResume = binding?.state === 'interrupted' && hasCapability('resume');
+  const sessionText = describeSession(sessionState, {
+    agent, provider: providerName, binding, steps, canResume, taskStatus: task.status,
+    needsInput: openRequests.some(request => request.fields.length > 0),
+    setup: loading ? 'Preparing your work session…' : about,
   });
-  const responseLabel = lastBatchCompleted
-    ? binding?.taskExecution?.batchNumber ? `Batch ${binding.taskExecution.batchNumber} completed` : 'Last batch completed'
-    : isTurnActive ? 'Latest update' : 'Latest response';
+  const canStop = !terminalBinding && turnState !== 'cancelling' && turnInFlight && hasCapability('cancel');
+  const runningSince = turnInFlight ? binding?.turn?.startedAt || binding?.turn?.createdAt : undefined;
+  const waitingAction = openRequests.length && openRequests[0].fields.length === 0 ? rows.findLast(row => row.kind === 'action' && row.state === 'running') as Extract<TerminalRow, { kind: 'action' }> | undefined : undefined;
+  const messagesOff = !binding || terminalBinding || binding.state === 'interrupted' || taskAlreadyComplete || authenticationRequired || pendingRequests.length > 0 || ['connecting', 'stopping'].includes(sessionState);
   const checkAuthentication = async () => {
     if (!resolution?.profile || !resolvedRepositoryFolder || checkingAuthentication) return;
     setCheckingAuthentication(true);
@@ -663,131 +695,126 @@ export function TaskExecutionAction({ task, repositoryFolder, trigger, openReque
         <Play />
         {activeAttempt ? 'Open supervision' : 'Start work'}
       </ContextMenuItem>}
-      <Sheet open={open} onOpenChange={nextOpen => { setOpen(nextOpen); if (!nextOpen) setStartRequested(false); }}>
+      <AgentSetupWizard
+        open={open && Boolean(agentSetup)}
+        task={agentSetup || undefined}
+        onClose={() => { setStartRequested(false); setOpen(false); }}
+        onConnected={() => {
+          // The checks run again with the new connection, and the pending start then begins the one session.
+          setPreflight(null);
+          setStartRequested(true);
+          setAgentSetup(false);
+          setSetupsFinished(count => count + 1);
+        }}
+      />
+      <Sheet open={open && agentSetup === false} onOpenChange={nextOpen => { setOpen(nextOpen); if (!nextOpen) setStartRequested(false); }}>
         <SheetContent
-          className="omvra-settings-sheet !bottom-2 !left-auto !right-2 !top-2 !h-auto !w-[min(650px,calc(100vw-16px))] !translate-x-0 !translate-y-0 gap-0 overflow-hidden rounded-[24px] border border-slate-200 bg-white p-0 shadow-[0_12px_32px_rgba(0,0,0,0.07)] sm:max-w-none"
+          className="omvra-settings-sheet !bottom-[var(--omvra-space-window-sheet)] !left-auto !right-[var(--omvra-space-window-sheet)] !top-[var(--omvra-space-window-sheet)] !h-auto !w-[min(650px,calc(100vw-16px))] !translate-x-0 !translate-y-0 gap-3 overflow-hidden rounded-l-[var(--omvra-radius-dialog)] rounded-r-[var(--omvra-radius-sheet)] border border-slate-200 bg-card px-6 pb-5 pt-6 shadow-[0_12px_32px_rgba(0,0,0,0.07)] sm:max-w-none"
           overlayClassName="omvra-settings-overlay"
           showClose={false}
+          onEscapeKeyDown={event => {
+            // While the agent works, the terminal promises that Esc stops it. Otherwise Esc minimizes.
+            if (tab !== 'session' || !canStop) return;
+            event.preventDefault();
+            void runSessionOperation('cancel');
+          }}
         >
-          <SheetHeader className="shrink-0 flex-row items-center justify-between gap-3 px-[18px] pb-2 pt-[18px] text-left">
-            <SheetTitle className="min-w-0 truncate text-sm font-medium tracking-[-0.14px] text-slate-600" title={task.title}>{task.title}</SheetTitle>
-            <SheetDescription className="sr-only">{executionDescription}</SheetDescription>
-            <SheetClose aria-label="Minimize supervision" className="flex shrink-0 items-center gap-1 rounded-lg bg-black/5 px-2 py-1.5 text-xs font-semibold text-zinc-500 outline-none hover:bg-black/10 focus-visible:ring-2 focus-visible:ring-blue-500">
-              <Minimize2 className="size-4" strokeWidth={1.25} aria-hidden="true" />Minimize
-            </SheetClose>
-          </SheetHeader>
-          <div ref={activityRef} onScroll={event => { const node = event.currentTarget; setAwayFromLatest(node.scrollHeight - node.scrollTop - node.clientHeight > 40); }} className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 pb-3 pt-3 text-xs text-slate-600" aria-label="Agent activity">
-            {!agentOutput && binding?.latestSummary && <p className="rounded-xl bg-muted p-3 text-sm">{binding.latestSummary}</p>}
-            {agentOutput && <div className="rounded-xl bg-white p-3 shadow-[0_1px_3px_rgba(0,0,0,0.1),0_0_0.5px_1px_rgba(113,113,113,0.15)]">
-              <span className="inline-flex rounded-full bg-[#f9f9f9] px-2 py-1 text-xs shadow-[0_0_1px_1px_rgba(0,0,0,0.15)]">{responseLabel}</span>
-              <p className="mt-5 whitespace-pre-wrap break-words leading-5">{agentOutput}</p>
-            </div>}
-            {visibleActivity.length ? visibleActivity.map(item => <div key={item.id} className="flex items-start justify-between gap-4" title={item.detail}>
-              <span className={`min-w-0 font-semibold ${item.tone === 'danger' ? 'text-red-600' : ''}`}>{item.label === 'Task instructions accepted' ? item.detail : item.label}{item.count > 1 ? ` × ${item.count}` : ''}</span>
-              {'observedAt' in item && item.observedAt && <time className="shrink-0 text-slate-400" dateTime={item.observedAt}>{new Date(item.observedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</time>}
-            </div>) : !agentOutput && !binding?.latestSummary && <p className="px-3">{loading ? 'Preparing your work session…' : inputRequestUnavailable ? 'The session is waiting for a request Omvra can no longer retrieve.' : binding ? 'The agent has not started work yet.' : 'No session is running. Choose Start task to create a fresh work session.'}</p>}
-            {mcpReadOnly && <ExecutionNotice tone="warning" title="Task access is read-only">The agent can inspect this task but cannot change its description or status. Select Task Write under Settings → MCP Access, then restart the listener.</ExecutionNotice>}
-            {error && <div className="mb-3"><ExecutionNotice tone="danger" title={getAttentionState('failed').label} nextStep={getAttentionState('failed').nextStep}>{error}</ExecutionNotice></div>}
-            {!error && !authenticationRequired && blockers.length > 0 && <div className="mb-3"><ExecutionHint tone={taskAlreadyComplete ? 'warning' : 'danger'} title={taskAlreadyComplete ? 'Task already complete' : 'Action needed before work starts'} body={`${blockers.join(' ')} ${taskAlreadyComplete ? 'Reopen or move the task to In progress, then start work.' : getAttentionState('blocked').nextStep}`} /></div>}
-            {inputRequestUnavailable && <ExecutionNotice tone="warning" title="Input request unavailable" nextStep={!resolvedRepositoryFolder ? 'Check the repository folder on this task or its project, and confirm that the folder exists.' : !resolution?.profile ? 'Choose an available agent runtime before restarting.' : 'Restart clears this task’s session cache and starts a fresh work session.'} assertive>
-              <div>Omvra no longer has an answerable request for this session. The unanswered turn cannot continue.</div>
-              {resolvedRepositoryFolder && resolution?.profile && <button type="button" onClick={() => void startWork(true)} disabled={operationBusy || loading} className="mt-3 min-h-9 rounded-md border border-[var(--omvra-color-border-default)] bg-[var(--omvra-color-surface-default)] px-3 py-1.5 text-xs font-semibold text-[var(--omvra-color-text-primary)] hover:bg-[var(--omvra-color-surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--omvra-color-focus)] disabled:opacity-50">Restart task</button>}
-            </ExecutionNotice>}
-            {/* Retained diagnostics for a future detail view; no underlying task/session data is removed. */}
-            <div hidden>
-            {!binding && <div className="grid gap-2 sm:grid-cols-2">
-              <div className="rounded-md border border-slate-200 p-3">
-                <div className="flex items-center gap-2 text-xs font-semibold text-slate-500"><Server className="size-3.5" />Agent connection</div>
-                <div className="mt-1 font-medium text-slate-900">{loading ? 'Checking…' : resolution?.profile?.name || 'Not configured'}</div>
-                {resolution?.profile && <div className="text-xs text-slate-500">{runtimeLabel(resolution.profile.integrationMode)} · {resolution.source}</div>}
+          <SheetHeader className="shrink-0 flex-row items-start gap-3 p-0 text-left">
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <div className="flex min-w-0 items-center gap-2">
+                <SheetTitle className="min-w-0 truncate text-[0.9375rem] font-medium leading-5 text-[var(--omvra-color-text-body)]" title={task.title}>{task.title}</SheetTitle>
+                <Badge variant={BADGE_VARIANTS[SESSION_BADGES[sessionState].tone]}>{SESSION_BADGES[sessionState].label}</Badge>
               </div>
-              <div className="rounded-md border border-slate-200 p-3">
-                <div className="flex items-center gap-2 text-xs font-semibold text-slate-500"><Folder className="size-3.5" />Working directory</div>
-                <div className={`mt-1 truncate font-medium ${resolvedRepositoryFolder ? 'text-slate-900' : 'text-amber-700'}`} title={resolvedRepositoryFolder || undefined}>{resolvedRepositoryFolder || (loading ? 'Resolving…' : 'Not configured')}</div>
-                <div className="text-xs text-slate-500">{repositorySource}</div>
-              </div>
-            </div>}
-            {!binding && observation && (
-              <ExecutionNotice tone={observation.error ? 'warning' : 'info'} title="Connection details">
-                <span>{observation.availability || 'unknown'} · sign-in {observation.authentication || 'unknown'} · {observation.state || 'unknown'}.</span>
-                {observation.error && <span className="mt-1 block text-rose-700">Last connection check: {observation.error}</span>}
-              </ExecutionNotice>
-            )}
-            {!binding && preflight?.model && (preflight.model.requested || preflight.model.effective) && (
-              <ExecutionNotice tone="info" title="Model">
-                {preflight.model.effective || preflight.model.requested || 'Agent default'}{preflight.model.requested && preflight.model.effective && preflight.model.requested !== preflight.model.effective ? ` · requested ${preflight.model.requested}` : ''}.
-              </ExecutionNotice>
-            )}
-            {!binding && warnings.length > 0 && (
-              <ExecutionNotice tone="info" title="Check before starting">
-                <ul className="space-y-1">{warnings.map(warning => <li key={`${warning.code || 'warning'}-${warning.message}`}>{warning.message}</li>)}</ul>
-              </ExecutionNotice>
-            )}
-              {binding && <div>                <div className="mt-3 rounded-lg bg-slate-50 p-3">
-                  <div className="text-xs font-semibold text-slate-700">Work stages</div>
-                  <div className="mt-3 grid gap-2 text-xs">
-                    <div className="flex items-center gap-2"><span className={`size-2 rounded-full ${binding.state === 'starting' ? 'bg-blue-500' : ['closed', 'failed', 'interrupted'].includes(binding.state) ? 'bg-slate-300' : 'bg-emerald-500'}`} /><span className="font-medium text-slate-700">Agent connection</span><span className="ml-auto text-slate-500">{binding.state === 'starting' ? 'Connecting' : ['closed', 'failed'].includes(binding.state) ? 'Closed' : binding.state === 'interrupted' ? 'Interrupted' : 'Connected'}</span></div>
-                    <div className="flex items-center gap-2"><span className={`size-2 rounded-full ${instructionsSent ? 'bg-emerald-500' : 'bg-slate-300'}`} /><span className="font-medium text-slate-700">Task instructions</span><span className="ml-auto text-slate-500">{instructionsSent ? 'Sent and accepted' : 'Not sent yet'}</span></div>
-                    <div className="flex items-center gap-2"><span className={`size-2 rounded-full ${isTurnActive ? 'bg-emerald-500' : latestTurnCompleted ? 'bg-amber-400' : 'bg-slate-300'}`} /><span className="font-medium text-slate-700">Agent work</span><span className="ml-auto text-slate-500">{isTurnActive ? 'In progress' : latestTurnCompleted ? 'Batch finished' : binding.state === 'closed' ? 'Session closed' : 'Not started'}</span></div>
-                  </div>
-                </div>
-</div>}
-              {executionNotice && <ExecutionHint tone={executionNotice.tone} title={executionNotice.title} body={executionNotice.body} />}
-              <span>{executionTitle} · {taskStatusLabel(task.status)} · {taskExecutionLabel[taskExecutionState || '']} · {sessionSummary?.detail}</span>
-              <button type="button" onClick={() => void copyAgentOutput()}>Copy output</button>
+              <p className="truncate text-xs font-medium leading-[1.125rem] text-[var(--omvra-color-text-secondary)]">{[taskPlace, agentName].filter(Boolean).join(' · ')}</p>
+              <SheetDescription className="sr-only">{executionDescription}</SheetDescription>
             </div>
-          </div>
-          <div className="shrink-0 space-y-3 px-[18px] pb-[18px]">
-            {authenticationRequired && <div className="max-h-[35vh] overflow-y-auto rounded-xl bg-white p-3.5 text-slate-600 shadow-[0_0_1px_1px_rgba(0,0,0,0.1),0_6px_14px_rgba(0,0,0,0.05)]">
-              <div className="flex items-center gap-1 text-sm font-medium"><ShieldCheck className="size-[18px]" strokeWidth={1.25} />Model provider authentication</div>
-              <p className="mt-3 text-xs leading-4">Sign in to {resolution?.profile?.name || 'your model provider'} to connect the agent and continue this task.</p>
-              {showSignInHelp && <p className="mt-3 text-xs leading-4">Sign in using your provider’s CLI or app on this computer, then select Check connection. Omvra will use that existing sign-in.</p>}
-              <div className="mt-4 flex justify-end gap-2">
-                <button type="button" onClick={() => setOpen(false)} className="rounded-lg bg-black/5 px-2.5 py-1.5 text-xs font-semibold text-zinc-500">Later</button>
-                <button type="button" onClick={() => showSignInHelp ? void checkAuthentication() : setShowSignInHelp(true)} disabled={checkingAuthentication} className="rounded-lg bg-black/5 px-2.5 py-1.5 text-xs font-semibold text-zinc-500 disabled:opacity-40">{checkingAuthentication ? 'Checking…' : showSignInHelp ? 'Check connection' : 'Sign In'}</button>
-              </div>
-            </div>}
-            {!terminalBinding && pendingRequests.length > 0 && <div className="max-h-[35vh] overflow-y-auto"><RuntimePermissionCard
-              requests={pendingRequests}
-              busy={requestBusy}
-              getValue={(request, field) => requestFieldValue(request, field, requestValues)}
-              isMissing={(request, field) => requestFieldIsMissing(request, field, requestValues)}
-              onValueChange={(request, field, value) => setRequestValues(current => ({ ...current, [requestValueKey(request, field.name)]: value }))}
-              onRespond={(request, action, optionId) => void respondToRequest(request, action, optionId)}
-            /></div>}
-            <div>
-              <div className="mx-0.5 -mb-2 flex min-h-[39px] flex-wrap items-center justify-between gap-x-2 rounded-t-xl bg-[#eaebec] px-2.5 pb-3 pt-1 text-xs font-medium text-zinc-500">
-                <div className="flex min-w-0 flex-wrap items-center gap-3" role="status">
-                  <span className="inline-flex items-center gap-1.5" title={sessionSummary?.detail || observation?.error}>
-                    <span className={`flex size-4 items-center justify-center rounded-full ${presentation.connection === 'Connected' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-slate-400/10 text-slate-400'}`}><span className="size-2 rounded-full bg-current" /></span>{presentation.connection}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    {presentation.status === 'Working' ? <AtomSpinner size={16} /> : presentation.status === 'Waiting for approval' || presentation.status === 'Waiting for input' ? <Hourglass className="size-4" strokeWidth={1.25} aria-hidden="true" /> : null}{presentation.status}
-                  </span>
-                </div>
-                <div className="ml-auto flex items-center gap-1">
-                  {awayFromLatest && <button type="button" onClick={() => activityRef.current?.scrollTo({ top: activityRef.current.scrollHeight, behavior: 'instant' })} className="rounded px-1.5 py-1 hover:bg-black/5">Jump to latest</button>}
-              {resolution?.profile?.integrationMode === 'external-handoff' && <button type="button" onClick={() => void openExternal()} disabled={operationBusy || !resolvedRepositoryFolder} className="rounded-md px-1.5 py-1 text-xs font-medium text-zinc-500 outline-none hover:bg-black/5 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-blue-500">Open externally</button>}
-              {!awayFromLatest && !inputRequestUnavailable && task.status !== 'done' && binding && <button type="button" onClick={() => void startWork(true)} disabled={operationBusy || loading || blockers.length > 0 || !resolvedRepositoryFolder || isAgentRuntimeTurnInFlight(binding)} className="rounded-md px-1.5 py-1 text-xs font-medium text-zinc-500 outline-none hover:bg-black/5 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-blue-500" title="Clear this task’s session cache and start a fresh work attempt">Restart</button>}
-              {!awayFromLatest && task.status !== 'done' && binding?.state === 'ready' && <button type="button" onClick={() => void continueTaskSession()} disabled={operationBusy || isAgentRuntimeTurnInFlight(binding)} className="rounded-md px-1.5 py-1 text-xs font-medium text-zinc-500 outline-none hover:bg-black/5 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-blue-500">{operationBusy ? 'Continuing…' : 'Continue'}</button>}
-              {task.status !== 'done' && !authenticationRequired && (binding?.state === 'interrupted' || binding?.state === 'failed' || binding?.state === 'closed' || !binding) && <button type="button" onClick={() => void (binding?.state === 'interrupted' && hasCapability('resume') ? resumeSession() : startWork(Boolean(binding && !terminalBinding)))} disabled={operationBusy || (binding?.state === 'interrupted' ? !resolvedRepositoryFolder : loading || blockers.length > 0 || activeAttempt)} className="rounded-md px-1.5 py-1 text-xs font-medium text-zinc-500 outline-none hover:bg-black/5 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-blue-500">{binding?.state === 'interrupted' && hasCapability('resume') ? 'Resume' : binding?.state === 'closed' ? 'Restart' : binding?.state === 'failed' ? 'Restart' : activeAttempt ? 'Work in progress' : operationBusy ? 'Starting…' : 'Start task'}</button>}
-
-                </div>
-              </div>
+            <SheetClose asChild><Button variant="tertiary" type="button" aria-label="Minimize supervision">Minimize</Button></SheetClose>
+          </SheetHeader>
+          <TabList label="Task session" id="task-session" value={tab} tabs={TABS} className="shrink-0 !gap-5 border-b border-[var(--omvra-color-border-subtle)]" onChange={value => setTab(value as SessionTab)} />
+          {tab === 'session' && <TabPanel id="task-session" value={tab} className="flex min-h-0 flex-1 flex-col gap-3">
+            <SessionBar state={sessionState} title={sessionText.title} detail={sessionText.detail} steps={steps} since={sessionState === 'working' ? runningSince : undefined}>
+              {resolution?.profile?.integrationMode === 'external-handoff' && <Button variant="tertiary" type="button" onClick={() => void openExternal()} disabled={operationBusy || !resolvedRepositoryFolder}>Open externally</Button>}
+              {canStop && <Button variant="tertiary" type="button" onClick={() => void runSessionOperation('cancel')} disabled={operationBusy}>Stop</Button>}
+              {!inputRequestUnavailable && task.status !== 'done' && binding && !terminalBinding && !turnInFlight && <Button variant="tertiary" type="button" onClick={() => void startWork(true)} disabled={operationBusy || loading || blockers.length > 0 || !resolvedRepositoryFolder || isAgentRuntimeTurnInFlight(binding)} title="Start a new session from the saved task context">Restart</Button>}
+              {task.status !== 'done' && binding?.state === 'ready' && !turnInFlight && <Button variant="confirm" type="button" onClick={() => void continueTaskSession()} disabled={operationBusy}>{operationBusy ? 'Continuing…' : 'Continue'}</Button>}
+              {task.status !== 'done' && !authenticationRequired && (binding?.state === 'interrupted' || terminalBinding || !binding) && <Button variant="confirm" type="button" onClick={() => void (canResume ? resumeSession() : startWork(Boolean(binding && !terminalBinding)))} disabled={operationBusy || (binding?.state === 'interrupted' ? !resolvedRepositoryFolder : loading || blockers.length > 0 || activeAttempt)}>{canResume ? 'Resume' : binding ? 'Restart' : activeAttempt ? 'Work in progress' : operationBusy ? 'Starting…' : 'Start task'}</Button>}
+            </SessionBar>
+            <div className="flex max-h-[45%] shrink-0 flex-col gap-2 overflow-y-auto empty:hidden">
+              {error && <div><ExecutionNotice tone="danger" title={getAttentionState('failed').label} nextStep={getAttentionState('failed').nextStep}>{error}</ExecutionNotice></div>}
+              {!error && !authenticationRequired && blockers.length > 0 && !turnInFlight && <ExecutionNotice tone={taskAlreadyComplete ? 'warning' : 'danger'} title={taskAlreadyComplete ? 'Task already complete' : 'Action needed before work starts'}>{`${blockers.join(' ')} ${taskAlreadyComplete ? 'Reopen or move the task to In progress, then start work.' : getAttentionState('blocked').nextStep}`}</ExecutionNotice>}
+              {authenticationRequired && <ExecutionNotice tone="warning" title={`Sign in to ${providerName}`} actionLabel={checkingAuthentication ? 'Checking…' : showSignInHelp ? 'Check connection' : 'How to sign in'} onAction={() => { if (checkingAuthentication) return; if (showSignInHelp) void checkAuthentication(); else setShowSignInHelp(true); }}>
+                {showSignInHelp ? 'Sign in using your provider’s CLI or app on this computer, then select Check connection. Omvra will use that sign-in.' : 'The agent needs it to connect and continue this task.'}
+              </ExecutionNotice>}
+              {inputRequestUnavailable && <ExecutionNotice tone="warning" title="Input request unavailable" nextStep={!resolvedRepositoryFolder ? 'Check the repository folder on this task or its project, and confirm that the folder exists.' : !resolution?.profile ? 'Choose an available agent runtime before restarting.' : 'Restart clears this task’s session cache and starts a fresh work session.'} assertive>
+                <div>Omvra no longer has an answerable request for this session. The unanswered turn cannot continue.</div>
+                {resolvedRepositoryFolder && resolution?.profile && <Button variant="tertiary" size="sm" className="mt-3" type="button" onClick={() => void startWork(true)} disabled={operationBusy || loading}>Restart task</Button>}
+              </ExecutionNotice>}
+              {mcpReadOnly && <ExecutionNotice tone="warning" title="Task access is read-only" actionLabel="Change access" onAction={onOpenMcpSettings && (() => { setOpen(false); setStartRequested(false); onOpenMcpSettings(); })}>The agent can inspect this task but cannot change its description or status. Choose Task Write under Settings → MCP to allow that. It applies right away.</ExecutionNotice>}
+              {!binding && !loading && blockers.length === 0 && modelFallbacks.length > 0 && <ExecutionNotice tone="warning" title="The agent’s model is not available here" nextStep="Choose Start task to go ahead, or change the agent or its connection.">{modelFallbacks.map(warning => warning.message).join(' ')}</ExecutionNotice>}
+              {modelDifference && <ExecutionNotice tone="warning" title="A different model is running">The connection started {modelDifference.actual} instead of {modelDifference.expected}.</ExecutionNotice>}
+            </div>
+            <SessionTerminal
+              state={sessionState}
+              provider={provider}
+              agent={agent}
+              about={about}
+              rows={rows}
+              steps={steps}
+              savedMessage={agentOutput || binding?.latestSummary || undefined}
+              since={runningSince}
+              canStop={canStop}
+              note={sessionText.note}
+              request={openRequests.length > 0 && <TerminalRequest
+                agent={agent}
+                requests={openRequests}
+                action={waitingAction}
+                busy={requestBusy}
+                getValue={(request, field) => requestFieldValue(request, field, requestValues)}
+                isMissing={(request, field) => requestFieldIsMissing(request, field, requestValues)}
+                onValueChange={(request, field, value) => setRequestValues(current => ({ ...current, [requestValueKey(request, field.name)]: value }))}
+                onRespond={(request, action, optionId) => void respondToRequest(request, action, optionId)}
+              />}
+            >
               <TaskSessionComposer
                 value={steerText}
-                running={isAgentRuntimeTurnInFlight(binding)}
+                running={turnInFlight}
                 busy={operationBusy || requestBusy}
-                disabled={!binding || terminalBinding || binding.state === 'interrupted' || taskAlreadyComplete || authenticationRequired || pendingRequests.length > 0}
-                canSubmit={!taskAlreadyComplete && Boolean(binding) && !terminalBinding && pendingRequests.length === 0 && !authenticationRequired && Boolean(steerText.trim()) && (isTurnActive ? hasCapability('steer') : hasCapability('prompt'))}
-                canStop={!terminalBinding && turnState !== 'cancelling' && isAgentRuntimeTurnInFlight(binding) && hasCapability('cancel')}
-                placeholder="Write optional follow-ups"
+                disabled={messagesOff}
+                canSubmit={!messagesOff && Boolean(steerText.trim()) && (isTurnActive ? hasCapability('steer') : hasCapability('prompt'))}
+                placeholder={sessionText.placeholder}
                 onChange={setSteerText}
                 onSubmit={() => void runSessionOperation(isTurnActive && hasCapability('steer') ? 'steer' : 'prompt')}
-                onStop={() => void runSessionOperation('cancel')}
               />
-            </div>
-          </div>
+            </SessionTerminal>
+            <p className="shrink-0 text-xs font-medium leading-[1.125rem] text-[var(--omvra-color-text-secondary)]">Live output. It isn’t saved with the task; only the agent’s last message is kept.</p>
+          </TabPanel>}
+          {tab === 'details' && <TabPanel id="task-session" value={tab} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pb-1">
+            <dl className="omvra-session-facts">
+              <dt>Status</dt><dd>{taskStatusLabel(task.status)}</dd>
+              {agentName && <><dt>Agent</dt><dd>{agentName}</dd></>}
+              <dt>Connection</dt><dd>{currentProfile ? `${currentProfile.name} · ${runtimeLabel(currentProfile.integrationMode)}` : loading ? 'Checking…' : 'Not configured'}</dd>
+              <dt>Model</dt><dd>{preflight?.model ? `${modelLabel} · ${MODEL_SOURCE_LABELS[preflight.model.source || 'connection']}` : 'Not known yet'}</dd>
+              <dt>Folder</dt><dd>{binding?.workspacePath || resolvedRepositoryFolder || (loading ? 'Resolving…' : 'Not configured')}<span className="block text-xs text-[var(--omvra-color-text-secondary)]">{repositorySource}</span></dd>
+              {observation?.error && <><dt>Last check</dt><dd>{observation.error}</dd></>}
+              {warnings.length > 0 && <><dt>Before you start</dt><dd>{warnings.map(warning => <p key={`${warning.code || 'warning'}-${warning.message}`}>{warning.message}</p>)}</dd></>}
+            </dl>
+            <div className="text-sm text-[var(--omvra-color-text-body)]">{task.notes ? <MarkdownContent content={task.notes} /> : <p className="text-[var(--omvra-color-text-secondary)]">This task has no description.</p>}</div>
+          </TabPanel>}
+          {tab === 'history' && <TabPanel id="task-session" value={tab} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pb-1">
+            {runs.length ? runs.map(run => {
+              const badge = SESSION_BADGES[getSessionState({ binding: run.id === binding?.id ? binding : run, taskStatus: 'in-progress', loading: false, blocked: false })];
+              const message = run.id === binding?.id ? binding.latestSummary : run.latestSummary;
+              return <article key={run.id} className="omvra-session-run">
+                <div className="flex items-center justify-between gap-3">
+                  <time className="text-xs font-medium text-[var(--omvra-color-text-secondary)]" dateTime={run.updatedAt}>{run.updatedAt ? new Date(run.updatedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'Unknown time'}</time>
+                  <Badge variant={BADGE_VARIANTS[badge.tone]}>{badge.label}</Badge>
+                </div>
+                <p className="whitespace-pre-wrap text-sm leading-5 text-[var(--omvra-color-text-body)] [overflow-wrap:anywhere]">{message || 'No message from the agent yet.'}</p>
+              </article>;
+            }) : <p className="text-sm text-[var(--omvra-color-text-secondary)]">No agent has worked on this task yet.</p>}
+            {agentOutput && <Button variant="tertiary" size="sm" type="button" className="self-start" onClick={() => void copyAgentOutput()}>Copy last message</Button>}
+            <p className="text-xs leading-[1.125rem] text-[var(--omvra-color-text-secondary)]">The agent’s last message is kept on this computer for up to 30 days. Restart replaces the task’s earlier sessions.</p>
+          </TabPanel>}
         </SheetContent>
       </Sheet>
     </>

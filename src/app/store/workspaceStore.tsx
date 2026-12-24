@@ -28,6 +28,8 @@ import {
   type MarkdownAppearance,
 } from '../utils/markdownAppearance.ts';
 import { getDefaultStatusId } from '../utils/mcpPreferences.ts';
+import type { Appearance } from '../utils/appearance.ts';
+import type { SkillFallback, SkillRoot } from '../utils/skillRoots.ts';
 import { type StatusColumnState } from '../utils/workspaceSanitizers.ts';
 import {
   type GoalPolicyV1,
@@ -59,9 +61,11 @@ export interface AppPreferences {
   pipelineLoadStatusIds: TaskStatus[];
   cleanupGoalArtifacts: boolean;
   goalAuditArchiveDirectory: string;
-  skillRoots: Array<{ root: string; source?: string }>;
+  skillRoots: SkillRoot[];
+  skillFallback: SkillFallback;
   customScrollbarsEnabled: boolean;
   condensedUI: boolean;
+  appearance: Appearance;
   performanceLoggingEnabled: boolean;
   updateChannel: 'stable' | 'rc';
   markdownAppearance: MarkdownAppearance;
@@ -91,6 +95,7 @@ export interface WorkspaceStoreValue {
   goalPolicy: GoalPolicyV1;
   setGoalPolicy: Dispatch<SetStateAction<GoalPolicyV1>>;
   replaceWorkspaceSnapshot: (snapshot: WorkspaceSnapshot) => void;
+  mergeWorkspaceSnapshot: (snapshot: WorkspaceSnapshot) => void;
   saveMilestone: (milestone: ProjectMilestone) => void;
   deleteMilestone: (milestoneId: string) => void;
   syncMilestoneTaskLinks: (milestone: ProjectMilestone) => void;
@@ -105,7 +110,9 @@ export interface WorkspaceStoreValue {
   togglePipelineLoadStatus: (statusId: TaskStatus) => void;
   setCleanupGoalArtifacts: (enabled: boolean) => void;
   setGoalAuditArchiveDirectory: (directory: string) => void;
-  setExternalSkillsDirectory: (directory: string) => void;
+  setSkillRoots: (roots: SkillRoot[]) => void;
+  setSkillFallback: (fallback: SkillFallback) => void;
+  setAppearance: (appearance: Appearance) => void;
   setCustomScrollbarsEnabled: (enabled: boolean) => void;
   setCondensedUI: (enabled: boolean) => void;
   setPerformanceLoggingEnabled: (enabled: boolean) => void;
@@ -113,10 +120,7 @@ export interface WorkspaceStoreValue {
   resetGoalPolicy: () => void;
   setUpdateChannel: (channel: AppPreferences['updateChannel']) => void;
   setMarkdownAppearance: (updates: Partial<MarkdownAppearance>) => void;
-  setMcpAgentAccessEnabled: (enabled: boolean) => void;
   setMcpServerAddress: (address: string) => void;
-  setMcpBindHost: (host: string) => void;
-  setMcpPort: (port: number) => void;
   setMcpAccessToken: (token: string) => void;
   setMcpAccessTokenTtlMinutes: (ttl: number) => void;
   setMcpCapabilityProfile: (profile: AppPreferences['mcpCapabilityProfile']) => void;
@@ -136,8 +140,10 @@ export function createDefaultAppPreferences(
     cleanupGoalArtifacts: false,
     goalAuditArchiveDirectory: '',
     skillRoots: [],
+    skillFallback: 'chain',
     customScrollbarsEnabled: true,
     condensedUI: false,
+    appearance: 'light',
     performanceLoggingEnabled: false,
     updateChannel: 'stable',
     markdownAppearance: { ...DEFAULT_MARKDOWN_APPEARANCE },
@@ -170,6 +176,8 @@ export function WorkspaceStoreProvider({ children }: PropsWithChildren) {
     initialState.hasHydratedCanonicalWorkspace
   );
 
+  const [replacement, setReplacement] = useState(0);
+
   useAutoArchive(tasks, statusColumns, preferences.autoArchivePolicy, hasHydratedCanonicalWorkspace, setTasks);
 
   const persistence = useWorkspacePersistence({
@@ -181,6 +189,12 @@ export function WorkspaceStoreProvider({ children }: PropsWithChildren) {
     preferences,
     goalPolicy,
     hasHydratedCanonicalWorkspace,
+    replacement,
+    setTasks,
+    setTimelineSwimlanes,
+    setPeople,
+    setMilestones,
+    setStatusColumns,
   });
 
   useCanonicalWorkspaceHydration({
@@ -199,7 +213,7 @@ export function WorkspaceStoreProvider({ children }: PropsWithChildren) {
     preferencesRef: persistence.preferencesRef,
     goalPolicyRef: persistence.goalPolicyRef,
     pendingCanonicalWritesRef: persistence.pendingCanonicalWritesRef,
-    suppressNextPersistRef: persistence.suppressNextPersistRef,
+    changeTracker: persistence.changeTracker,
   });
 
   const actions = useWorkspaceActions({
@@ -212,6 +226,7 @@ export function WorkspaceStoreProvider({ children }: PropsWithChildren) {
     setStatusColumns,
     setPreferences,
     setGoalPolicy,
+    setReplacement,
     createDefaultPreferences: createDefaultAppPreferences,
   });
 

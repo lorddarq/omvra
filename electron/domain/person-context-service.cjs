@@ -1,3 +1,5 @@
+const { readAgentPreferences } = require('./agent-model-choice.cjs');
+
 function createPersonContextService({
   agentInstructionsBoundaryNote,
   buildAgentInstructionsFieldSemantics,
@@ -24,6 +26,16 @@ function createPersonContextService({
     throw new TypeError("createPersonContextService requires agentInstructionsBoundaryNote.");
   }
 
+  // Absent preferences stay absent, so agents without them read exactly as before.
+  function preferenceFields(person) {
+    const { model, provider, skills } = readAgentPreferences(person);
+    return {
+      modelPreference: model || undefined,
+      providerPreference: provider || undefined,
+      preferredSkills: skills.length ? skills : undefined,
+    };
+  }
+
   function normalizePersonForMcp(person) {
     if (!person || typeof person !== 'object') return person;
     const kind = person.kind === 'agentic' ? 'agentic' : 'human';
@@ -36,6 +48,7 @@ function createPersonContextService({
   
     return {
       ...person,
+      ...preferenceFields(person),
       kind,
       availableForSubagentDelegation: kind === 'agentic' && person.availableForSubagentDelegation === true,
       agentInstructions: agentInstructions || undefined,
@@ -258,6 +271,7 @@ function createPersonContextService({
         kind: person.kind,
         agentInstructions: normalizeString(person.agentInstructions).trim() || undefined,
         agentOperationalInstructions: normalizeString(person.agentOperationalInstructions).trim() || undefined,
+        ...preferenceFields(person),
       },
       filters: {
         status: filters.status || null,

@@ -1,3 +1,5 @@
+import type { Appearance } from '../utils/appearance';
+import type { SkillFallback, SkillRoot } from '../utils/skillRoots';
 import type { AutoArchivePolicy } from '../types';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import {
@@ -14,9 +16,12 @@ import type { MarkdownAppearance } from '../utils/markdownAppearance';
 import type { GoalPolicyV1 } from '../utils/goalPolicy';
 import { DeferredSurface } from './DeferredSurface';
 import { McpHealthCheckResult } from '../services/mcp/types';
+import type { McpServiceResult } from '../hooks/useMcpPanelState';
+import type { McpPreferencesShape } from '../utils/mcpPreferences';
 
 const TaskDialog = lazy(() => import('./dialogs/TaskDialog').then(module => ({ default: module.TaskDialog })));
 const TaskDetailsDialog = lazy(() => import('./dialogs/TaskDetailsDialog').then(module => ({ default: module.TaskDetailsDialog })));
+import type { SettingsPageId } from './settings/settingsPages';
 const loadMilestoneDialog = () => import('./dialogs/MilestoneDialog').then(module => ({ default: module.MilestoneDialog }));
 const loadMilestoneDetailsDialog = () => import('./dialogs/MilestoneDetailsDialog').then(module => ({ default: module.MilestoneDetailsDialog }));
 const loadSwimlaneDialog = () => import('./dialogs/SwimlaneDialog').then(module => ({ default: module.SwimlaneDialog }));
@@ -27,7 +32,7 @@ export interface AppPanelDialogState {
   isTaskDetailsOpen: boolean;
   isSwimlaneDialogOpen: boolean;
   isPreferencesOpen: boolean;
-  preferencesInitialAnchor?: string;
+  settingsPage: SettingsPageId;
   selectedTask: Task | null;
   detailsTask: Task | null;
   selectedMilestone: ProjectMilestone | null;
@@ -39,6 +44,7 @@ export interface AppPanelDialogState {
   defaultSwimlaneId?: string;
   defaultAssigneeId?: string;
   isMilestoneDialogOpen: boolean;
+  defaultMilestoneProjectId?: string;
 }
 
 export interface AppPanelWorkspaceState {
@@ -53,12 +59,12 @@ export interface AppPanelWorkspaceState {
 export interface PreferencesPanelState {
   cleanupGoalArtifacts: boolean;
   goalAuditArchiveDirectory: string;
-  externalSkillsDirectory: string;
+  skillRoots: SkillRoot[];
+  skillFallback: SkillFallback;
   customScrollbarsEnabled: boolean;
   condensedUI: boolean;
+  appearance: Appearance;
   goalPolicy: GoalPolicyV1;
-  executionLoadStatusIds: TaskStatus[];
-  pipelineLoadStatusIds: TaskStatus[];
   updateChannel: 'stable' | 'rc';
   markdownAppearance: MarkdownAppearance;
   showCompletedTimelineTasks: boolean;
@@ -114,10 +120,8 @@ export interface WorkspaceAdminActions {
   onCloseSwimlaneDialog: () => void;
   onSaveSwimlane: (swimlaneData: Partial<TimelineSwimlane>) => void;
   onDeleteSwimlane: (swimlaneId: string) => void;
-  onAddPerson: (personData: Omit<Person, 'id'>) => void;
-  onUpdatePerson: (personId: string, updates: Pick<Person, 'name' | 'role' | 'kind' | 'agentInstructions' | 'agentOperationalInstructions' | 'availableForSubagentDelegation'>) => void;
-  onDeletePerson: (personId: string) => void;
   onClosePreferences: () => void;
+  onSettingsPageChange: (page: SettingsPageId) => void;
   onNukeLocalData: () => void;
   onExportWorkspaceBackup: () => Promise<boolean>;
   onExportGoalPolicyBackup: () => Promise<boolean>;
@@ -128,7 +132,9 @@ export interface WorkspaceAdminActions {
   onShowCompletedTimelineTasksChange: (show: boolean) => void;
   onCleanupGoalArtifactsChange: (enabled: boolean) => void;
   onGoalAuditArchiveDirectoryChange: (directory: string) => void;
-  onExternalSkillsDirectoryChange: (directory: string) => void;
+  onSkillRootsChange: (roots: SkillRoot[]) => void;
+  onSkillFallbackChange: (fallback: SkillFallback) => void;
+  onAppearanceChange: (appearance: Appearance) => void;
   onCustomScrollbarsEnabledChange: (enabled: boolean) => void;
   onCondensedUIChange: (enabled: boolean) => void;
   onGoalPolicyChange: (updates: {
@@ -139,14 +145,11 @@ export interface WorkspaceAdminActions {
   }) => void;
   onResetGoalPolicy: () => void;
   onUpdateStatusColumn: (columnId: string, updates: Partial<Omit<StatusColumn, 'id'>>) => void;
-  onMcpAgentAccessToggle: (enabled: boolean) => void;
+  onApplyMcpSettings: (changes: Partial<McpPreferencesShape>) => Promise<McpServiceResult>;
   onMcpAddressChange: (address: string) => void;
-  onMcpBindHostChange: (host: string) => void;
-  onMcpPortChange: (port: number) => void;
   onMcpAccessTokenChange: (token: string) => void;
   onMcpAccessTokenRotate: () => void;
   onMcpAccessTokenTtlMinutesChange: (ttl: number) => void;
-  onMcpCapabilityProfileChange: (profile: 'read_only' | 'task_write' | 'admin') => void;
   onRestartMcpServer: () => void;
   onRunMcpHealthCheck: () => void;
   onRefreshMcpAuditLog: () => void;
@@ -242,34 +245,33 @@ export function AppPanels({
         )}
       </Suspense>
 
-      {shouldRenderMilestoneDetailsDialog && <DeferredSurface load={loadMilestoneDetailsDialog} errorLabel="Milestone details" fallback={<div role="status" className="p-6 text-sm text-gray-500">Loading milestone details...</div>} componentProps={{
-        isOpen: Boolean(dialogs.detailsMilestone), onClose: milestoneActions.onCloseMilestoneDetails, onEdit: milestoneActions.onEditMilestoneFromDetails, onDelete: milestoneActions.onDeleteMilestone, onArchive: milestoneActions.onArchiveMilestone, onRestore: milestoneActions.onRestoreMilestone, onTaskClick: milestoneActions.onMilestoneTaskClick, milestone: workspace.milestones.find(milestone => milestone.id === dialogs.detailsMilestone?.id) ?? dialogs.detailsMilestone, projects: workspace.timelineSwimlanes, tasks: workspace.tasks, statusColumns: workspace.statusColumns, readModel: workspace.readModel,
+      {shouldRenderMilestoneDetailsDialog && <DeferredSurface load={loadMilestoneDetailsDialog} errorLabel="Milestone details" fallback={<div role="status" className="p-6 text-sm text-[var(--omvra-color-text-secondary)]">Loading milestone details...</div>} componentProps={{
+        isOpen: Boolean(dialogs.detailsMilestone), onClose: milestoneActions.onCloseMilestoneDetails, onEdit: milestoneActions.onEditMilestoneFromDetails, onArchive: milestoneActions.onArchiveMilestone, onRestore: milestoneActions.onRestoreMilestone, onTaskClick: milestoneActions.onMilestoneTaskClick, milestone: workspace.milestones.find(milestone => milestone.id === dialogs.detailsMilestone?.id) ?? dialogs.detailsMilestone, projects: workspace.timelineSwimlanes, tasks: workspace.tasks, statusColumns: workspace.statusColumns, readModel: workspace.readModel,
       }} />}
 
-      {shouldRenderMilestoneDialog && <DeferredSurface load={loadMilestoneDialog} errorLabel="Milestone dialog" fallback={<div role="status" className="p-6 text-sm text-gray-500">Loading milestone dialog...</div>} componentProps={{
-        isOpen: dialogs.isMilestoneDialogOpen, onClose: milestoneActions.onCloseMilestoneDialog, onSave: milestoneActions.onSaveMilestone, onDelete: milestoneActions.onDeleteMilestone, onUpdateTaskDependencies: milestoneActions.onUpdateRoadmapTaskDependencies, milestone: dialogs.selectedMilestone, projects: workspace.timelineSwimlanes, statusColumns: workspace.statusColumns, tasks: workspace.tasks, readModel: workspace.readModel,
+      {shouldRenderMilestoneDialog && <DeferredSurface load={loadMilestoneDialog} errorLabel="Milestone dialog" fallback={<div role="status" className="p-6 text-sm text-[var(--omvra-color-text-secondary)]">Loading milestone dialog...</div>} componentProps={{
+        isOpen: dialogs.isMilestoneDialogOpen, defaultProjectId: dialogs.defaultMilestoneProjectId, onClose: milestoneActions.onCloseMilestoneDialog, onSave: milestoneActions.onSaveMilestone, onDelete: milestoneActions.onDeleteMilestone, onUpdateTaskDependencies: milestoneActions.onUpdateRoadmapTaskDependencies, milestone: workspace.milestones.find(milestone => milestone.id === dialogs.selectedMilestone?.id) ?? dialogs.selectedMilestone, milestones: workspace.milestones, projects: workspace.timelineSwimlanes, statusColumns: workspace.statusColumns, tasks: workspace.tasks, people: workspace.people,
       }} />}
 
-      {shouldRenderSwimlaneDialog && <DeferredSurface load={loadSwimlaneDialog} errorLabel="Swimlane dialog" fallback={<div role="status" className="p-6 text-sm text-gray-500">Loading swimlane dialog...</div>} componentProps={{
-        isOpen: dialogs.isSwimlaneDialogOpen, onClose: adminActions.onCloseSwimlaneDialog, onSave: adminActions.onSaveSwimlane, onDelete: adminActions.onDeleteSwimlane, swimlane: dialogs.selectedSwimlane,
+      {shouldRenderSwimlaneDialog && <DeferredSurface load={loadSwimlaneDialog} errorLabel="Swimlane dialog" fallback={<div role="status" className="p-6 text-sm text-[var(--omvra-color-text-secondary)]">Loading swimlane dialog...</div>} componentProps={{
+        isOpen: dialogs.isSwimlaneDialogOpen, onClose: adminActions.onCloseSwimlaneDialog, onSave: adminActions.onSaveSwimlane, onDelete: adminActions.onDeleteSwimlane, swimlane: dialogs.selectedSwimlane, tasks: workspace.tasks, milestones: workspace.milestones,
       }} />}
 
-      {shouldRenderPreferences && <DeferredSurface load={loadPreferencesPanel} errorLabel="Preferences" fallback={<div role="status" className="p-6 text-sm text-gray-500">Loading preferences...</div>} componentProps={{
+      {shouldRenderPreferences && <DeferredSurface load={loadPreferencesPanel} errorLabel="Settings" fallback={<div role="status" className="p-6 text-sm text-[var(--omvra-color-text-secondary)]">Loading settings…</div>} componentProps={{
         isOpen: dialogs.isPreferencesOpen, onClose: adminActions.onClosePreferences,
-        initialAnchor: dialogs.preferencesInitialAnchor,
+        page: dialogs.settingsPage, onPageChange: adminActions.onSettingsPageChange,
         statusColumns: workspace.statusColumns,
         cleanupGoalArtifacts: preferences.cleanupGoalArtifacts,
         goalAuditArchiveDirectory: preferences.goalAuditArchiveDirectory,
-        externalSkillsDirectory: preferences.externalSkillsDirectory,
+        skillRoots: preferences.skillRoots,
+        skillFallback: preferences.skillFallback,
         customScrollbarsEnabled: preferences.customScrollbarsEnabled,
         condensedUI: preferences.condensedUI,
+        appearance: preferences.appearance,
         goalPolicy: preferences.goalPolicy,
-        executionLoadStatusIds: preferences.executionLoadStatusIds,
-        pipelineLoadStatusIds: preferences.pipelineLoadStatusIds,
         updateChannel: preferences.updateChannel,
         markdownAppearance: preferences.markdownAppearance,
         showCompletedTimelineTasks: preferences.showCompletedTimelineTasks,
-        people: workspace.people,
         tasks: workspace.tasks,
         milestones: workspace.milestones,
         timelineSwimlanes: workspace.timelineSwimlanes,
@@ -290,15 +292,14 @@ export function AppPanels({
         onShowCompletedTimelineTasksChange: adminActions.onShowCompletedTimelineTasksChange,
         onCleanupGoalArtifactsChange: adminActions.onCleanupGoalArtifactsChange,
         onGoalAuditArchiveDirectoryChange: adminActions.onGoalAuditArchiveDirectoryChange,
-        onExternalSkillsDirectoryChange: adminActions.onExternalSkillsDirectoryChange,
+        onSkillRootsChange: adminActions.onSkillRootsChange,
+        onSkillFallbackChange: adminActions.onSkillFallbackChange,
+        onAppearanceChange: adminActions.onAppearanceChange,
         onCustomScrollbarsEnabledChange: adminActions.onCustomScrollbarsEnabledChange,
         onCondensedUIChange: adminActions.onCondensedUIChange,
         onGoalPolicyChange: adminActions.onGoalPolicyChange,
         onResetGoalPolicy: adminActions.onResetGoalPolicy,
         onUpdateStatusColumn: adminActions.onUpdateStatusColumn,
-        onAddPerson: adminActions.onAddPerson,
-        onUpdatePerson: adminActions.onUpdatePerson,
-        onDeletePerson: adminActions.onDeletePerson,
         mcpAgentAccessEnabled: preferences.mcpAgentAccessEnabled,
         mcpAddress: preferences.mcpAddress,
         mcpBindHost: preferences.mcpBindHost,
@@ -310,14 +311,11 @@ export function AppPanels({
         mcpListenerStatus: preferences.mcpListenerStatus,
         mcpAuditLog: preferences.mcpAuditLog,
         mcpAuditSummary: preferences.mcpAuditSummary,
-        onMcpAgentAccessToggle: adminActions.onMcpAgentAccessToggle,
+        onApplyMcpSettings: adminActions.onApplyMcpSettings,
         onMcpAddressChange: adminActions.onMcpAddressChange,
-        onMcpBindHostChange: adminActions.onMcpBindHostChange,
-        onMcpPortChange: adminActions.onMcpPortChange,
         onMcpAccessTokenChange: adminActions.onMcpAccessTokenChange,
         onMcpAccessTokenRotate: adminActions.onMcpAccessTokenRotate,
         onMcpAccessTokenTtlMinutesChange: adminActions.onMcpAccessTokenTtlMinutesChange,
-        onMcpCapabilityProfileChange: adminActions.onMcpCapabilityProfileChange,
         onRestartMcpServer: adminActions.onRestartMcpServer,
         mcpHealthResult: preferences.mcpHealthResult,
         mcpHealthCheckRunning: preferences.mcpHealthCheckRunning,

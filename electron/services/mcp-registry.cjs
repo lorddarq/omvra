@@ -12,15 +12,16 @@ const READ_TOOL_DEFINITIONS = [
   },
   {
     name: 'tasks.list',
-    description: 'Lists tasks with optional filters (status, assigneeId, search, projectId).',
+    description: 'Lists tasks with optional filters (status, assigneeId, search, projectId). Returns active tasks and, when a search also matches archived tasks, their number in archivedMatches. Archived tasks are the record of earlier work: before concluding that something was never done or decided, search them with archiveVisibility "archived". They return as summaries, newest first; use tasks.get for the full record.',
     inputSchema: {
       type: 'object',
       additionalProperties: true,
       properties: {
-        archiveVisibility: { type: 'string', enum: ['active', 'archived', 'all'], default: 'active' },
+        archiveVisibility: { type: 'string', enum: ['active', 'archived', 'all'], default: 'active', description: 'Active tasks, archived tasks as summaries, or both.' },
+        archivedLimit: { type: 'number', default: 50, description: 'The most archived summaries to return, up to 500.' },
         status: { type: 'string' },
         assigneeId: { type: 'string' },
-        search: { type: 'string' },
+        search: { type: 'string', description: 'Text to find in titles, notes, agent summaries and comments.' },
         projectId: { type: 'string' },
       },
     },
@@ -194,7 +195,7 @@ const READ_TOOL_DEFINITIONS = [
   },
   {
     name: 'skills.list',
-    description: 'Lists the read-only skills bundled with the local Omvra app, including stage and persona compatibility.',
+    description: 'Lists the skills Omvra can read: the folders turned on in Settings first, then the skills bundled with the app. Includes source, trust, stage and persona compatibility.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
@@ -203,7 +204,7 @@ const READ_TOOL_DEFINITIONS = [
   },
   {
     name: 'skills.get',
-    description: 'Reads one skill from the local Omvra bundled skills catalog by skillId.',
+    description: 'Reads one skill by skillId, from the folders turned on in Settings first, then the skills bundled with Omvra.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
@@ -661,6 +662,7 @@ const WRITE_TOOL_DEFINITIONS = [
         taskId: { type: 'string' },
         minutes: { type: 'number' },
         note: { type: 'string' },
+        actorPersonId: { type: 'string', description: 'The person or agent who did the work. Shared tasks are split by this time.' },
         expectedRevision: { anyOf: [{ type: 'string' }, { type: 'number' }] },
       },
       required: ['taskId', 'minutes', 'expectedRevision'],

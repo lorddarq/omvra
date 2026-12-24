@@ -40,7 +40,7 @@ app.on('window-all-closed',()=>{});
   await waitFor("!!document.querySelector('#data-policy-events')");
   assert.equal(await js("document.querySelectorAll('label[for^=data-policy]').length"),11);
   await click('Prune now');await waitFor("!!document.querySelector('[role=dialog]')");
-  assert.match(await js("document.querySelector('[role=dialog]').textContent"),/Runtime events: 450/);
+  assert.match(await js("document.querySelector('[role=dialog]').textContent"),/Runtime events to delete450/);
   assert.match(await js("document.querySelector('[role=dialog]').textContent"),/Protected sessions: 2/);
   // Real keyboard events move inside the dialog and Escape cancels without touching history.
   win.webContents.sendInputEvent({type:'keyDown',keyCode:'Tab'});win.webContents.sendInputEvent({type:'keyUp',keyCode:'Tab'});
@@ -50,7 +50,7 @@ app.on('window-all-closed',()=>{});
   await waitFor("!document.querySelector('[role=dialog]')");
   assert.equal((await repo.metrics()).counts.events,450);
   await click('Compact database');await waitFor("!!document.querySelector('[role=dialog]')");
-  assert.match(await js("document.querySelector('[role=dialog]').textContent"),/Zero history rows/);
+  assert.match(await js("document.querySelector('[role=dialog]').textContent"),/No history is deleted/);
   await click('Confirm');await waitFor("document.body.textContent.includes('Compaction: deferred')");
   assert.equal((await repo.metrics()).counts.events,450);
   await click('Prune now');await waitFor("!!document.querySelector('[role=dialog]')");

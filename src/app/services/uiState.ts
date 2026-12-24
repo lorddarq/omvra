@@ -2,9 +2,13 @@ import type { TimelineSwimlane, Person } from '../types.ts';
 import type { AllViewStates, ViewType } from '../hooks/useViewState.ts';
 import {
   DEFAULT_STATES,
+  type CalendarViewState,
   type KanbanViewState,
   type RoadmapViewState,
   type LoopsViewState,
+  type ProjectsViewState,
+  type PeopleViewState,
+  type AgentsViewState,
   type TimelineViewState,
 } from '../hooks/useViewState.ts';
 import {
@@ -12,15 +16,21 @@ import {
   sanitizeKanbanTaskFilters,
   type KanbanTaskFilters,
 } from '../utils/taskFilters.ts';
-import { getJSONBatch, persistJSONBatchWithElectronMirror } from '../utils/storage.ts';
+import { parseISODateLocal, toLocalISODate } from '../utils/date.ts';
+import { getJSONBatch, persistJSONBatchWithElectronMirror, persistJSONWithElectronMirror } from '../utils/storage.ts';
 
 export const TIMELINE_VIEW_STATE_KEY = 'omvra_viewstate_timeline';
+export const CALENDAR_VIEW_STATE_KEY = 'omvra_viewstate_calendar';
 export const KANBAN_VIEW_STATE_KEY = 'omvra_viewstate_kanban';
 export const ROADMAP_VIEW_STATE_KEY = 'omvra_viewstate_roadmap';
+export const PROJECTS_VIEW_STATE_KEY = 'omvra_viewstate_projects';
+export const PEOPLE_VIEW_STATE_KEY = 'omvra_viewstate_people';
+export const AGENTS_VIEW_STATE_KEY = 'omvra_viewstate_agents';
 export const LOOPS_VIEW_STATE_KEY = 'omvra_viewstate_loops';
 export const TIMELINE_MONTH_WIDTHS_KEY = 'omvra.monthWidths.v1';
 export const TIMELINE_LEFT_COL_WIDTH_KEY = 'omvra.leftColWidth.v1';
 export const TIMELINE_SHOW_COMPLETED_KEY = 'omvra.timelineShowCompleted.v1';
+export const SIDEBAR_COLLAPSED_KEY = 'omvra.sidebarCollapsed.v1';
 
 const DEFAULT_TIMELINE_LEFT_COL_WIDTH = 282;
 const MIN_TIMELINE_LEFT_COL_WIDTH = 260;
@@ -36,6 +46,8 @@ export interface UiStateSnapshot {
   viewStates: AllViewStates;
   timelineLayout: TimelineLayoutState;
   kanbanFilters: KanbanTaskFilters;
+  /** Null until the person has opened or closed the sidebar once. */
+  sidebarCollapsed: boolean | null;
 }
 
 export const DEFAULT_TIMELINE_LAYOUT_STATE: TimelineLayoutState = {
@@ -60,6 +72,15 @@ function sanitizeTimelineViewState(value: unknown): TimelineViewState {
   };
 }
 
+function sanitizeCalendarViewState(value: unknown): CalendarViewState {
+  if (!isRecord(value)) return { ...DEFAULT_STATES.calendar };
+  const date = typeof value.date === 'string' ? parseISODateLocal(value.date) : null;
+  return {
+    mode: value.mode === 'month' ? 'month' : 'week',
+    date: date ? toLocalISODate(date) : '',
+  };
+}
+
 function sanitizeKanbanViewState(value: unknown): KanbanViewState {
   if (!isRecord(value)) return { ...DEFAULT_STATES.kanban };
   return {
@@ -80,6 +101,21 @@ function sanitizeRoadmapViewState(value: unknown): RoadmapViewState {
   };
 }
 
+function sanitizePeopleViewState(value: unknown): PeopleViewState {
+  return { selectedPersonId: isRecord(value) && typeof value.selectedPersonId === 'string' ? value.selectedPersonId : '' };
+}
+
+function sanitizeProjectsViewState(value: unknown): ProjectsViewState {
+  return {
+    selectedProjectId: isRecord(value) && typeof value.selectedProjectId === 'string' ? value.selectedProjectId : '',
+    tab: isRecord(value) && value.tab === 'allocation' ? 'allocation' : 'tasks',
+  };
+}
+
+function sanitizeAgentsViewState(value: unknown): AgentsViewState {
+  return { selectedAgentId: isRecord(value) && typeof value.selectedAgentId === 'string' ? value.selectedAgentId : '' };
+}
+
 function sanitizeLoopsViewState(value: unknown): LoopsViewState {
   if (!isRecord(value)) return { ...DEFAULT_STATES.loops };
   return {
@@ -94,8 +130,12 @@ function sanitizeLoopsViewState(value: unknown): LoopsViewState {
 export function sanitizeViewStates(value: Partial<Record<ViewType, unknown>> | null | undefined): AllViewStates {
   return {
     timeline: sanitizeTimelineViewState(value?.timeline),
+    calendar: sanitizeCalendarViewState(value?.calendar),
     kanban: sanitizeKanbanViewState(value?.kanban),
     roadmap: sanitizeRoadmapViewState(value?.roadmap),
+    projects: sanitizeProjectsViewState(value?.projects),
+    people: sanitizePeopleViewState(value?.people),
+    agents: sanitizeAgentsViewState(value?.agents),
     loops: sanitizeLoopsViewState(value?.loops),
   };
 }
@@ -132,12 +172,17 @@ export async function loadUiStateSnapshot(
 ): Promise<UiStateSnapshot> {
   const stored = await getJSONBatch([
     TIMELINE_VIEW_STATE_KEY,
+    CALENDAR_VIEW_STATE_KEY,
     KANBAN_VIEW_STATE_KEY,
     ROADMAP_VIEW_STATE_KEY,
+    PROJECTS_VIEW_STATE_KEY,
+    PEOPLE_VIEW_STATE_KEY,
+    AGENTS_VIEW_STATE_KEY,
     LOOPS_VIEW_STATE_KEY,
     TIMELINE_LEFT_COL_WIDTH_KEY,
     TIMELINE_MONTH_WIDTHS_KEY,
     TIMELINE_SHOW_COMPLETED_KEY,
+    SIDEBAR_COLLAPSED_KEY,
     'omvra.filters.v1',
   ]);
   const timelineState = stored[TIMELINE_VIEW_STATE_KEY] as Record<string, unknown> | null | undefined;
@@ -153,8 +198,12 @@ export async function loadUiStateSnapshot(
     viewStates: sanitizeViewStates({
       // Pixel offsets belong to the current session; fresh launches start at Today.
       timeline: { ...timelineState, scrollLeft: 0 },
+      calendar: stored[CALENDAR_VIEW_STATE_KEY],
       kanban: kanbanState,
-      roadmap: roadmapState,
+      roadmap: { ...roadmapState, scrollLeft: 0, scrollTop: 0 },
+      projects: stored[PROJECTS_VIEW_STATE_KEY],
+      people: stored[PEOPLE_VIEW_STATE_KEY],
+      agents: stored[AGENTS_VIEW_STATE_KEY],
       loops: loopsState,
     }),
     timelineLayout: sanitizeTimelineLayoutState({
@@ -163,6 +212,7 @@ export async function loadUiStateSnapshot(
       showCompleted,
     }),
     kanbanFilters: sanitizeKanbanTaskFilters(kanbanFilters, projects, people),
+    sidebarCollapsed: typeof stored[SIDEBAR_COLLAPSED_KEY] === 'boolean' ? stored[SIDEBAR_COLLAPSED_KEY] : null,
   };
 }
 
@@ -172,4 +222,8 @@ export function persistTimelineLayoutState(layout: TimelineLayoutState): void {
     [TIMELINE_MONTH_WIDTHS_KEY]: layout.monthWidths,
     [TIMELINE_SHOW_COMPLETED_KEY]: layout.showCompleted,
   });
+}
+
+export function persistSidebarCollapsed(collapsed: boolean): void {
+  void persistJSONWithElectronMirror(SIDEBAR_COLLAPSED_KEY, collapsed);
 }

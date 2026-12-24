@@ -1,5 +1,9 @@
+import { Textarea } from '../ui/textarea';
+import { NativeCheckbox } from '../ui/native-checkbox';
+import { Button } from '../ui/button';
 import { toast } from 'sonner';
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import type { LoopsViewState } from '../../hooks/useViewState';
 import type { GoalAgentConfiguration, GoalArtifactReference, GoalConditionBranch, GoalConnectorSide, GoalElement, GoalElementType, GoalPolicy, GoalPolicyDimension, GoalPolicyDimensionOverride, GoalRecord, GoalRuntimeProjection, GoalSchedule, Person, ProjectMilestone, SupportingArtifactType, Task, TimelineSwimlane } from '../../types.ts';
 import type { GoalPolicyV1 } from '../../utils/goalPolicy.ts';
 import { GOAL_TEMPLATES, instantiateGoalTemplate, type GoalTemplate } from '../../data/goalTemplates.ts';
@@ -20,6 +24,7 @@ import { DeleteGoalDialog, NewGoalDialog, ResetGoalExecutionDialog } from '../go
 import { GoalsInspector } from '../goals/GoalsInspector';
 import { GoalsInspectorIdentity } from '../goals/GoalsInspectorIdentity';
 import { GoalsArtifactEditor } from '../goals/GoalsArtifactEditor';
+import { GoalsSkillsSection } from '../goals/GoalsSkillsSection';
 import { GoalsConnectorInspector } from '../goals/GoalsConnectorInspector';
 import { GoalsPolicyEditor } from '../goals/GoalsPolicyEditor';
 import { GoalsRuntimeStatus } from '../goals/GoalsRuntimeStatus';
@@ -34,13 +39,13 @@ import { getAttentionState, getExecutionAttentionState } from '../../utils/atten
 
 const STORAGE_KEY = 'omvra.goals.v1';
 const GOAL_ID = 'goal-lights-off-factory';
-const ARTIFACT_SELECT_CLASS = 'h-9 rounded-xl border-[#e5e7eb] bg-white px-3 text-sm font-medium text-[#71717a] shadow-[0_1px_2px_rgba(0,0,0,0.04)] focus-visible:ring-gray-200';
+const ARTIFACT_SELECT_CLASS = 'omvra-field omvra-field--select';
 
 function goalExecutionAttention(state: string) {
   return getExecutionAttentionState(state) ?? { ...getAttentionState('needs-input'), label: state.replace(/-/g, ' ') };
 }
 
-export function GoalsView({ people = [], tasks = [], milestones = [], projects = [], workspacePolicy, goalAuditArchiveDirectory = '', onGoalAuditArchiveDirectoryChange }: { people?: Person[]; tasks?: Task[]; milestones?: ProjectMilestone[]; projects?: TimelineSwimlane[]; workspacePolicy?: GoalPolicyV1; goalAuditArchiveDirectory?: string; onGoalAuditArchiveDirectoryChange?: (directory: string) => void }) {
+export function GoalsView({ people = [], tasks = [], milestones = [], projects = [], workspacePolicy, goalAuditArchiveDirectory = '', skillSettingsKey = '', onGoalAuditArchiveDirectoryChange, initialViewState, onViewStateChange }: { initialViewState?: LoopsViewState; onViewStateChange?: (state: LoopsViewState) => void; people?: Person[]; tasks?: Task[]; milestones?: ProjectMilestone[]; projects?: TimelineSwimlane[]; workspacePolicy?: GoalPolicyV1; goalAuditArchiveDirectory?: string; skillSettingsKey?: string; onGoalAuditArchiveDirectoryChange?: (directory: string) => void }) {
   const [goals, setGoals] = useState<GoalRecord[]>(() => readGoals(STORAGE_KEY));
   const goalsRef = useRef<GoalRecord[]>([]);
   goalsRef.current = goals;
@@ -51,8 +56,9 @@ export function GoalsView({ people = [], tasks = [], milestones = [], projects =
   const canonicalWrite = useRef(Promise.resolve());
   const [selectedGoalId, setSelectedGoalId] = useState('');
   const [selectedElementId, setSelectedElementId] = useState('');
-  const [zoom, setZoom] = useState(1);
-  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [restoredView] = useState(initialViewState);
+  const [zoom, setZoom] = useState(restoredView?.zoom ?? 1);
+  const [pan, setPan] = useState({ x: restoredView?.panX ?? 0, y: restoredView?.panY ?? 0 });
   const [spacePressed, setSpacePressed] = useState(false);
   const spaceHeldRef = useRef(false);
   const panSessionRef = useRef<{ pointerId: number; startX: number; startY: number; originX: number; originY: number } | null>(null);
@@ -146,10 +152,14 @@ export function GoalsView({ people = [], tasks = [], milestones = [], projects =
       if (selectedElementId) setSelectedElementId('');
       return;
     }
-    const nextGoal = goals.find(goal => goal.id === selectedGoalId) ?? goals[0];
+    const wantedGoalId = selectedGoalId || restoredView?.selectedGoalId;
+    const nextGoal = goals.find(goal => goal.id === wantedGoalId) ?? goals[0];
     if (nextGoal.id !== selectedGoalId) setSelectedGoalId(nextGoal.id);
     if (!nextGoal.elements.some(element => element.id === selectedElementId)) setSelectedElementId(nextGoal.elements[0]?.id ?? '');
-  }, [goals, selectedElementId, selectedGoalId]);
+  }, [goals, restoredView, selectedElementId, selectedGoalId]);
+  useEffect(() => {
+    if (selectedGoalId) onViewStateChange?.({ selectedGoalId, zoom, panX: pan.x, panY: pan.y });
+  }, [onViewStateChange, pan, selectedGoalId, zoom]);
   useEffect(() => {
     if (!activeGoal || !canvasRef.current) return;
     const frame = requestAnimationFrame(() => {
@@ -713,7 +723,7 @@ export function GoalsView({ people = [], tasks = [], milestones = [], projects =
   };
 
   return (
-  <section className="goals-view relative h-full min-h-0 overflow-clip bg-[var(--omvra-color-surface-canvas)] text-slate-700">
+  <section className="goals-view relative h-full min-h-0 overflow-clip bg-[var(--omvra-color-surface-canvas)] text-[var(--omvra-color-text-body)]">
     <GoalsSidebar
       goals={goals}
       selectedGoalId={selectedGoalId}
@@ -751,7 +761,7 @@ export function GoalsView({ people = [], tasks = [], milestones = [], projects =
       onStartConnector={() => { setConnectorMode(true); setConnectorSourceId(null); setConnectorSourceBranch(undefined); }}
     />
     <GoalsCanvasSurface canvasRef={canvasRef} spacePressed={spacePressed} panMode={panMode} pan={pan} zoom={zoom} emptyState={!activeGoal ? <GoalsCanvasEmptyState onNewGoal={openNewGoalDialog} /> : undefined} onPointerDown={beginCanvasPan} onPointerMove={moveCanvasPan} onPointerUp={endCanvasPan} onPointerCancel={endCanvasPan} onLostPointerCapture={event => { if (panSessionRef.current?.pointerId === event.pointerId) panSessionRef.current = null; }}>
-        {runtimeProjection?.execution?.state && (() => { const attention = goalExecutionAttention(runtimeProjection.execution.state); const toneClass = attention.tone === 'danger' ? 'border-red-200 bg-red-50' : attention.tone === 'warning' ? 'border-amber-200 bg-amber-50' : attention.tone === 'success' ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-white/95'; return <div role={attention.tone === 'danger' ? 'alert' : 'status'} className={`absolute left-4 top-4 z-10 max-w-[min(520px,calc(100%-2rem))] rounded-md border px-3 py-2 text-xs text-slate-600 shadow-sm ${toneClass}`}><div className="flex items-start gap-3"><span aria-hidden="true" className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border border-current text-[10px] font-bold">{attention.symbol}</span><span className="min-w-0"><span className="font-semibold text-slate-800">{attention.label}</span><span className="mt-0.5 block text-[11px] text-slate-500">{attention.description}</span>{runtimeProjection.execution.state === 'working' && runtimeProjection.execution.workerDelegationStatus === 'required' && <span className="mt-1 block text-[11px] text-amber-700">Subagent recruitment required before dependent work proceeds.</span>}<span className="mt-1 block text-[11px] text-slate-600"><span className="font-semibold text-slate-700">Next step:</span> {attention.nextStep}</span></span><button type="button" onClick={() => setResetExecutionDialogOpen(true)} className="shrink-0 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:border-slate-300 hover:bg-slate-50">Reset execution</button></div></div>; })()}
+        {runtimeProjection?.execution?.state && (() => { const attention = goalExecutionAttention(runtimeProjection.execution.state); const toneClass = attention.tone === 'danger' ? 'border-red-200 bg-red-50' : attention.tone === 'warning' ? 'border-amber-200 bg-amber-50' : attention.tone === 'success' ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-card/95'; return <div role={attention.tone === 'danger' ? 'alert' : 'status'} className={`absolute left-4 top-4 z-10 max-w-[min(520px,calc(100%-2rem))] rounded-md border px-3 py-2 text-xs text-[var(--omvra-color-text-body)] shadow-sm ${toneClass}`}><div className="flex items-start gap-3"><span aria-hidden="true" className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border border-current text-[10px] font-bold">{attention.symbol}</span><span className="min-w-0"><span className="font-semibold text-[var(--omvra-color-text-heading)]">{attention.label}</span><span className="mt-0.5 block text-[11px] text-[var(--omvra-color-text-secondary)]">{attention.description}</span>{runtimeProjection.execution.state === 'working' && runtimeProjection.execution.workerDelegationStatus === 'required' && <span className="mt-1 block text-[11px] text-amber-700">Subagent recruitment required before dependent work proceeds.</span>}<span className="mt-1 block text-[11px] text-[var(--omvra-color-text-body)]"><span className="font-semibold text-[var(--omvra-color-text-body)]">Next step:</span> {attention.nextStep}</span></span><Button variant="tertiary" size="sm" type="button" onClick={() => setResetExecutionDialogOpen(true)}>Reset execution</Button></div></div>; })()}
         <GoalsConnectorLayer connections={connections} elements={activeGoal?.elements ?? []} selectedElementId={selectedElement?.id} connectorPath={connection => goalConnectorPath(activeGoal?.elements ?? [], connection, canvasElementHeights)} onSelectConnector={connectionId => { setSelectedElementId(connectionId); setConnectorMode(false); setConnectorSourceId(null); setConnectorSourceBranch(undefined); }} onMoveSelection={moveCanvasSelection} />
         <GoalsCanvasNodes elements={activeGoal?.elements ?? []} selectedElementId={selectedElement?.id} connectorMode={connectorMode} connectorSourceId={connectorSourceId} connectorSourceSide={connectorSourceSide} connectorSourceBranch={connectorSourceBranch} panMode={panMode} spaceHeld={spaceHeldRef.current} canvasElementHeight={element => goalCanvasElementHeight(element, canvasElementHeights)} getElementTitle={element => getElementTitle(element, people)} getElementBody={element => getElementBody(element, people)} isConnected={elementId => isGoalElementConnected(activeGoal?.elements ?? [], elementId)} isExecutionLocked={isRuntimeExecutionLocked} nodeClass={nodeClass} elementIcon={elementIcon} conditionPositiveLabel={conditionPositiveLabel} conditionNegativeLabel={conditionNegativeLabel} readinessForElement={readinessForElement} readinessLabel={readinessLabel} readinessChipClass={readinessChipClass} isCompletionElement={isCompletionElement} compactChipClass={compactChipClass} statusChipClass={statusChipClass} statusLabel={statusLabel} StatusIcon={StatusIcon} runtimeStatusForElement={element => runtimeStatusForElement(element, runtimeProjection)} onSelectElement={setSelectedElementId} onNodeClick={element => { if (connectorMode) { if (connectorSourceId) connectNodes(element.id); else beginConnection(element.id, 'right'); } else setSelectedElementId(element.id); }} onMoveSelection={moveCanvasSelection} onStartDrag={(element, event) => { if (spaceHeldRef.current || panMode || connectorMode || isRuntimeExecutionLocked(element)) return; setSelectedElementId(element.id); setDrag({ id: element.id, startX: event.clientX, startY: event.clientY, originX: element.x, originY: element.y }); }} onConnectNode={connectNodes} onBeginConnection={beginConnection} />
     </GoalsCanvasSurface>
@@ -761,47 +771,48 @@ export function GoalsView({ people = [], tasks = [], milestones = [], projects =
         <GoalsInspectorIdentity element={selectedElement} activeGoal={activeGoal} people={people} selectedAgent={selectedAgent} selectedAgentMissing={Boolean(selectedAgentMissing)} selectedAgentConfiguration={selectedAgentConfiguration} selectedAgentMode={selectedAgentMode} onUpdateElement={updateElement} onUpdateGoal={updateGoal} onUpdateAgentName={updateAgentName} />
         {selectedElement.type === 'goal' && <GoalsProjectBindingsSection goal={activeGoal} projects={projects} />}
         <GoalsRequirementsSection goal={activeGoal} element={selectedElement} />
+        {activeGoal && (selectedElement.type === 'goal' || selectedElement.type === 'subgoal' || selectedElement.type === 'agent') && <GoalsSkillsSection key={selectedElement.id} goalId={activeGoal.id} element={selectedElement} locked={selectedElementLocked} recorded={runtimeProjection?.execution?.contractPacket?.skillReferences} lookupKey={`${skillSettingsKey}${JSON.stringify([activeGoal.projectBindings, projects.map(project => project.repositoryFolder)])}`} onUpdateElement={updateElement} />}
         <GoalsAgentSection element={selectedElement} people={people} selectedAgent={selectedAgent} selectedAgentMissing={Boolean(selectedAgentMissing)} selectedAgentConfiguration={selectedAgentConfiguration} selectedAgentMode={selectedAgentMode} onUpdateConfiguration={updateAgentConfiguration} />
         <GoalsControlFlowSection element={selectedElement} retryTargetTitle={selectedRetryTarget ? activeGoal?.elements.find(element => element.id === selectedRetryTarget)?.title ?? 'Missing node' : undefined} onUpdateElement={updateElement} />
         {selectedElement.type === 'deliverable' && (
           <GoalsDeliverableSection>
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Delivery contract</p>
-            <p className="mt-1 text-[11px] text-slate-400">These instructions are authoritative for this Goal revision. Notes provide context only.</p>
-            <label className="mt-3 block text-xs font-medium text-slate-600">Outcome kind
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--omvra-color-text-muted)]">Delivery contract</p>
+            <p className="mt-1 text-[11px] text-[var(--omvra-color-text-muted)]">These instructions are authoritative for this Goal revision. Notes provide context only.</p>
+            <label className="mt-3 block text-xs font-medium text-[var(--omvra-color-text-body)]">Outcome kind
               <Select value={selectedElement.deliverySpec?.outcomeKind ?? 'other'} onValueChange={value => updateElement({ deliverySpec: { ...(selectedElement.deliverySpec ?? { instructions: '' }), outcomeKind: value as NonNullable<GoalElement['deliverySpec']>['outcomeKind'] } })}>
                 <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
                 <SelectContent><SelectItem value="file">File</SelectItem><SelectItem value="summary">Summary</SelectItem><SelectItem value="conclusion">Conclusion</SelectItem><SelectItem value="resolution">Resolution</SelectItem><SelectItem value="other">Other</SelectItem></SelectContent>
               </Select>
             </label>
-            <label className="mt-3 block text-xs font-medium text-slate-600">Delivery instructions<textarea value={selectedElement.deliverySpec?.instructions ?? ''} onChange={event => updateElement({ deliverySpec: { ...(selectedElement.deliverySpec ?? { outcomeKind: 'other' }), instructions: event.target.value } })} rows={5} placeholder="Describe how this outcome should be delivered, where, and in what form." className="mt-1 w-full resize-y rounded-md border border-slate-200 bg-zinc-50 px-2.5 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" /></label>
+            <label className="mt-3 block text-xs font-medium text-[var(--omvra-color-text-body)]">Delivery instructions<Textarea className="mt-1 resize-y" value={selectedElement.deliverySpec?.instructions ?? ''} onChange={event => updateElement({ deliverySpec: { ...(selectedElement.deliverySpec ?? { outcomeKind: 'other' }), instructions: event.target.value } })} rows={5} placeholder="Describe how this outcome should be delivered, where, and in what form." /></label>
             <div className="mt-3 grid grid-cols-2 gap-2">
-              <label className="block text-xs font-medium text-slate-600">Format<Input value={selectedElement.deliverySpec?.format ?? ''} onChange={event => updateElement({ deliverySpec: { ...(selectedElement.deliverySpec ?? { outcomeKind: 'other', instructions: '' }), format: event.target.value || undefined } })} placeholder="e.g. PDF" className="mt-1" /></label>
-              <label className="block text-xs font-medium text-slate-600">Recipient<Input value={selectedElement.deliverySpec?.recipient ?? ''} onChange={event => updateElement({ deliverySpec: { ...(selectedElement.deliverySpec ?? { outcomeKind: 'other', instructions: '' }), recipient: event.target.value || undefined } })} placeholder="Person or team" className="mt-1" /></label>
+              <label className="block text-xs font-medium text-[var(--omvra-color-text-body)]">Format<Input value={selectedElement.deliverySpec?.format ?? ''} onChange={event => updateElement({ deliverySpec: { ...(selectedElement.deliverySpec ?? { outcomeKind: 'other', instructions: '' }), format: event.target.value || undefined } })} placeholder="e.g. PDF" className="mt-1" /></label>
+              <label className="block text-xs font-medium text-[var(--omvra-color-text-body)]">Recipient<Input value={selectedElement.deliverySpec?.recipient ?? ''} onChange={event => updateElement({ deliverySpec: { ...(selectedElement.deliverySpec ?? { outcomeKind: 'other', instructions: '' }), recipient: event.target.value || undefined } })} placeholder="Person or team" className="mt-1" /></label>
             </div>
-            <label className="mt-3 block text-xs font-medium text-slate-600">Destination<Input value={selectedElement.deliverySpec?.destination ?? ''} onChange={event => updateElement({ deliverySpec: { ...(selectedElement.deliverySpec ?? { outcomeKind: 'other', instructions: '' }), destination: event.target.value || undefined } })} placeholder="Workspace, folder, URL, or channel" className="mt-1" /></label>
-            <label className="mt-3 block text-xs font-medium text-slate-600">Acceptance criteria<textarea value={(selectedElement.deliverySpec?.acceptanceCriteria ?? []).join('\n')} onChange={event => updateElement({ deliverySpec: { ...(selectedElement.deliverySpec ?? { outcomeKind: 'other', instructions: '' }), acceptanceCriteria: event.target.value.split(/\r?\n/).map(value => value.trim()).filter(Boolean) } })} rows={4} placeholder="One criterion per line" className="mt-1 w-full resize-y rounded-md border border-slate-200 px-2.5 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" /></label>
-            <label className="mt-3 block text-xs font-medium text-slate-600">Expected artifact count <span className="font-normal text-slate-400">(optional)</span><Input type="number" min={0} step={1} value={selectedElement.deliverySpec?.expectedArtifactCount ?? ''} onChange={event => updateElement({ deliverySpec: { ...(selectedElement.deliverySpec ?? { outcomeKind: 'other', instructions: '' }), expectedArtifactCount: event.target.value === '' ? undefined : Math.max(0, Math.floor(Number(event.target.value))) } })} className="mt-1" /></label>
-            <label className="mt-3 block text-xs font-medium text-slate-600">Acceptance state
+            <label className="mt-3 block text-xs font-medium text-[var(--omvra-color-text-body)]">Destination<Input value={selectedElement.deliverySpec?.destination ?? ''} onChange={event => updateElement({ deliverySpec: { ...(selectedElement.deliverySpec ?? { outcomeKind: 'other', instructions: '' }), destination: event.target.value || undefined } })} placeholder="Workspace, folder, URL, or channel" className="mt-1" /></label>
+            <label className="mt-3 block text-xs font-medium text-[var(--omvra-color-text-body)]">Acceptance criteria<Textarea className="mt-1 resize-y" value={(selectedElement.deliverySpec?.acceptanceCriteria ?? []).join('\n')} onChange={event => updateElement({ deliverySpec: { ...(selectedElement.deliverySpec ?? { outcomeKind: 'other', instructions: '' }), acceptanceCriteria: event.target.value.split(/\r?\n/).map(value => value.trim()).filter(Boolean) } })} rows={4} placeholder="One criterion per line" /></label>
+            <label className="mt-3 block text-xs font-medium text-[var(--omvra-color-text-body)]">Expected artifact count <span className="font-normal text-[var(--omvra-color-text-muted)]">(optional)</span><Input type="number" min={0} step={1} value={selectedElement.deliverySpec?.expectedArtifactCount ?? ''} onChange={event => updateElement({ deliverySpec: { ...(selectedElement.deliverySpec ?? { outcomeKind: 'other', instructions: '' }), expectedArtifactCount: event.target.value === '' ? undefined : Math.max(0, Math.floor(Number(event.target.value))) } })} className="mt-1" /></label>
+            <label className="mt-3 block text-xs font-medium text-[var(--omvra-color-text-body)]">Acceptance state
               <Select value={selectedElement.deliverableStatus ?? 'planned'} onValueChange={value => updateElement({ deliverableStatus: value as GoalElement['deliverableStatus'] })}>
                 <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
                 <SelectContent><SelectItem value="planned">Planned</SelectItem><SelectItem value="in-progress">In progress</SelectItem><SelectItem value="ready-for-review">Ready for review</SelectItem><SelectItem value="accepted">Accepted</SelectItem><SelectItem value="rejected">Rejected</SelectItem></SelectContent>
               </Select>
             </label>
             <div className="mt-4 rounded-md border border-slate-200 bg-zinc-50 p-2.5">
-              <p className="text-[11px] font-semibold text-slate-700">Delivered outputs</p>
-              <p className="mt-1 text-[11px] text-slate-500">Runtime handoff records appear here after execution. Supporting artifacts are kept on separate nodes.</p>
+              <p className="text-[11px] font-semibold text-[var(--omvra-color-text-body)]">Delivered outputs</p>
+              <p className="mt-1 text-[11px] text-[var(--omvra-color-text-secondary)]">Runtime handoff records appear here after execution. Supporting artifacts are kept on separate nodes.</p>
               {(runtimeProjection?.handoffs ?? []).filter(handoff => !handoff.deliverableId || handoff.deliverableId === selectedElement.id).length === 0
-                ? <p className="mt-2 text-[11px] text-slate-400">No terminal handoff recorded yet.</p>
-                : <div className="mt-2 space-y-2">{(runtimeProjection?.handoffs ?? []).filter(handoff => !handoff.deliverableId || handoff.deliverableId === selectedElement.id).map(handoff => <div key={handoff.id} className="rounded-md border border-slate-200 bg-white px-2.5 py-2"><p className="text-[10px] text-slate-400">{handoff.deliveredAt ? new Date(handoff.deliveredAt).toLocaleString() : 'Recorded handoff'}</p>{(handoff.producedArtifactReferences ?? []).map((reference, index) => <p key={`${handoff.id}-${index}`} className="mt-1 truncate text-xs font-medium text-slate-700">{reference.label ?? reference.locator ?? 'Produced output'}{reference.format ? ` · ${reference.format}` : ''}</p>)}</div>)}</div>}
+                ? <p className="mt-2 text-[11px] text-[var(--omvra-color-text-muted)]">No terminal handoff recorded yet.</p>
+                : <div className="mt-2 space-y-2">{(runtimeProjection?.handoffs ?? []).filter(handoff => !handoff.deliverableId || handoff.deliverableId === selectedElement.id).map(handoff => <div key={handoff.id} className="rounded-md border border-slate-200 bg-card px-2.5 py-2"><p className="text-[10px] text-[var(--omvra-color-text-muted)]">{handoff.deliveredAt ? new Date(handoff.deliveredAt).toLocaleString() : 'Recorded handoff'}</p>{(handoff.producedArtifactReferences ?? []).map((reference, index) => <p key={`${handoff.id}-${index}`} className="mt-1 truncate text-xs font-medium text-[var(--omvra-color-text-body)]">{reference.label ?? reference.locator ?? 'Produced output'}{reference.format ? ` · ${reference.format}` : ''}</p>)}</div>)}</div>}
             </div>
           </GoalsDeliverableSection>
         )}
         <GoalsConditionSection element={selectedElement} positiveLabel={conditionPositiveLabel(selectedElement)} negativeLabel={conditionNegativeLabel(selectedElement)} onUpdateElement={updateElement} />
         {selectedElement.type === 'subgoal' && (
           <section className="mt-5 border-t border-slate-100 pt-4">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Handoff</p>
-            <label className="mt-3 flex items-center gap-2 text-xs font-medium text-slate-600"><input type="checkbox" checked={selectedElement.handoffRequired === true} onChange={event => updateElement({ handoffRequired: event.target.checked })} /> Require handoff before the next step</label>
-            <label className="mt-3 block text-xs font-medium text-slate-600">Handoff notes<textarea value={selectedElement.handoffNotes ?? ''} onChange={event => updateElement({ handoffNotes: event.target.value })} rows={3} placeholder="What must be passed to the next step?" className="mt-1 w-full resize-none rounded-md border border-slate-200 px-2.5 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" /></label>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--omvra-color-text-muted)]">Handoff</p>
+            <label className="mt-3 flex items-center gap-2 text-xs font-medium text-[var(--omvra-color-text-body)]"><NativeCheckbox checked={selectedElement.handoffRequired === true} onChange={event => updateElement({ handoffRequired: event.target.checked })} /> Require handoff before the next step</label>
+            <label className="mt-3 block text-xs font-medium text-[var(--omvra-color-text-body)]">Handoff notes<Textarea className="mt-1" value={selectedElement.handoffNotes ?? ''} onChange={event => updateElement({ handoffNotes: event.target.value })} rows={3} placeholder="What must be passed to the next step?" /></label>
           </section>
         )}
         {selectedElement.type === 'goal' && <GoalsScheduleSection schedule={activeSchedule} latestOccurrence={runtimeProjection?.scheduleOccurrences?.slice().reverse().find(occurrence => occurrence.scheduleId === activeSchedule?.id)} onCreate={createSchedule} onUpdate={updateSchedule} onDelete={deleteSchedule} />}

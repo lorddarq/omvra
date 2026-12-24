@@ -7,6 +7,7 @@ const {
   saveProfile,
 } = require('../domain/agent-runtime-profile-service.cjs');
 const { openExternalHandoff, testConnection } = require('../services/agent-runtime-service.cjs');
+const { checkAgentSetup, findAgentApps, saveAgentSetup } = require('../services/agent-runtime-setup-service.cjs');
 
 function resultOf(action) {
   try {
@@ -25,6 +26,7 @@ function registerAgentRuntimeIpcHandlers({
   confirmAgentExecutionStart,
   createAgentRuntimeSessionBinding,
   evaluateAgentRuntimeGovernance,
+  readAgentWorkHistory,
   listAgentRuntimeSessions,
   prepareAgentExecution,
   recoverOrphanedTaskExecution = null,
@@ -117,6 +119,7 @@ function registerAgentRuntimeIpcHandlers({
   handle('agent-runtime/sessions/update-binding', (_, payload) => updateAgentRuntimeSessionBinding(payload));
   handle('agent-runtime/sessions/append-event', (_, payload) => appendAgentRuntimeEvent(payload));
   handle('agent-runtime/sessions/evaluate-governance', (_, payload) => evaluateAgentRuntimeGovernance(payload));
+  handle('agent-runtime/sessions/work-history', () => readAgentWorkHistory());
   handle('agent-runtime/sessions/append-outcome', (_, payload) => appendAgentRuntimeOutcome(payload));
   handle('agent-runtime/sessions/prepare-archive', (_, bindingId) => prepareAgentRuntimeSessionArchive(bindingId));
   handle('agent-runtime/sessions/start', async (_, payload = {}) => logged('session-start', { taskId: payload.taskId || null }, () => startAgentRuntimeSession(payload)));
@@ -136,6 +139,20 @@ function registerAgentRuntimeIpcHandlers({
       return { ok: false, state: 'unavailable', error: error?.message || String(error) };
     }
   });
+  const setup = action => async (_, payload) => {
+    try { return { ok: true, value: await action(payload) }; }
+    catch (error) { return { ok: false, error: error?.message || String(error) }; }
+  };
+  handle('agent-runtime/setup/find-apps', setup(() => findAgentApps()));
+  // The person has just seen this result, so saving the same setup does not start the app again.
+  let lastCheck = null;
+  const setupKey = ({ profile, workspacePath } = {}) => JSON.stringify([profile, workspacePath]);
+  handle('agent-runtime/setup/check', setup(async (payload) => {
+    const result = await checkAgentSetup(payload);
+    if (payload?.stage !== 'location') lastCheck = { key: setupKey(payload), result };
+    return result;
+  }));
+  handle('agent-runtime/setup/save', setup(payload => saveAgentSetup(store, payload, { checked: lastCheck?.key === setupKey(payload) ? lastCheck.result : null })));
   handle('agent-runtime/open-external', async (_, payload) => {
     try {
       return await openExternalHandoff(store, payload, { shell });

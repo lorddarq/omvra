@@ -646,6 +646,22 @@ test('goals.lifecycle exposes governed revision-checked and idempotent commands'
   ]);
 });
 
+test('skills.list and skills.get read the folders set in Settings, after their checks', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'omvra-configured-skills-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(root, 'house.md'), '# House');
+  fs.writeFileSync(path.join(root, 'odd.md'), '# Odd');
+  fs.writeFileSync(path.join(root, 'manifest.json'), JSON.stringify({ schemaVersion: 1, skills: [
+    { skillId: 'house', path: 'house.md', trustStatus: 'trusted' }, { skillId: 'odd', path: 'odd.md' },
+  ] }));
+  const store = makeStoreFromFixture('workspace-basic', { [PREFERENCES_KEY]: { mcpAgentAccessEnabled: true, skillRoots: [{ root }] } });
+  const dispatch = createRequestDispatcher(store, { skillsRoot: path.resolve(__dirname, '../../src/skills') });
+  const call = (name, args) => dispatch({ jsonrpc: '2.0', id: name, method: 'tools/call', params: { name, arguments: args } }, makeReq());
+  assert.ok(call('skills.list', {}).result.structuredContent.skills.some(skill => skill.skillId === 'house' && skill.source === 'omvra-configured'));
+  assert.equal(call('skills.get', { skillId: 'house' }).result.structuredContent.content, '# House');
+  assert.equal(call('skills.get', { skillId: 'odd' }).error.code, -32602);
+});
+
 test('goals.lifecycle uses the configured skill root when the bundled root is unavailable', () => {
   const bundledRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'omvra-bundled-skills-'));
   const configuredRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'omvra-configured-skills-'));
@@ -1079,6 +1095,18 @@ test('tasks.list returns a successful Not found result for an empty filtered res
   assert.equal(response.result.isError, false);
   assert.deepEqual(response.result.structuredContent, { tasks: [] });
   assert.equal(response.result.content[0].text, 'Not found: no tasks matched the supplied filters.');
+});
+
+test('tasks.list points a search at archived tasks and returns them as summaries', () => {
+  const store = makeStoreFromFixture('workspace-basic');
+  store.set(TASKS_KEY, [...store.get(TASKS_KEY), { id: 'past', title: 'Earlier work', notes: 'Notes', status: 'done', archived: true, archivedAt: '2026-09-21T00:00:00.000Z', comments: [{ id: 'c', author: 'A', content: 'Decided on CNS', createdAt: '2026-09-20T00:00:00.000Z' }] }]);
+  const dispatch = createRequestDispatcher(store);
+  const call = args => dispatch({ jsonrpc: '2.0', id: 'archive-hint', method: 'tools/call', params: { name: 'tasks_list', arguments: args } }, makeReq()).result;
+  const hint = call({ search: 'CNS' });
+  assert.equal(hint.structuredContent.archivedMatches, 1);
+  assert.match(hint.content[0].text, /^No active tasks matched.*1 archived task also matches/);
+  const [past] = call({ search: 'CNS', archiveVisibility: 'archived' }).structuredContent.tasks;
+  assert.deepEqual([past.id, past.outcome, past.outcomeSource, past.matchedIn, past.notes], ['past', 'Decided on CNS', 'lastComment', ['comments'], undefined]);
 });
 
 test('underscore goals_update_artifacts alias dispatches to the canonical handler', () => {

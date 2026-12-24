@@ -8,7 +8,10 @@ import { TaskCheckboxIndicator } from './TaskCheckboxControl';
 
 interface MarkdownContentProps {
   content: string;
+  /** False shows a picture's description instead of loading it, for text that came from a file. */
+  images?: boolean;
 }
+
 
 type CodeComponentProps = ComponentPropsWithoutRef<'code'> & {
   inline?: boolean;
@@ -49,19 +52,19 @@ function openExternalLink(url: string) {
 }
 
 export const markdownComponents: Components = {
-  h1: ({ children }) => <h1 className="omvra-markdown-block break-words text-xl font-semibold text-gray-900 [overflow-wrap:anywhere]">{children}</h1>,
-  h2: ({ children }) => <h2 className="omvra-markdown-block break-words text-lg font-semibold text-gray-900 [overflow-wrap:anywhere]">{children}</h2>,
-  h3: ({ children }) => <h3 className="omvra-markdown-block break-words text-base font-semibold text-gray-900 [overflow-wrap:anywhere]">{children}</h3>,
-  h4: ({ children }) => <h4 className="omvra-markdown-block break-words text-sm font-semibold text-gray-900 [overflow-wrap:anywhere]">{children}</h4>,
-  h5: ({ children }) => <h5 className="omvra-markdown-block break-words text-sm font-semibold text-gray-900 [overflow-wrap:anywhere]">{children}</h5>,
-  h6: ({ children }) => <h6 className="omvra-markdown-block break-words text-sm font-semibold text-gray-900 [overflow-wrap:anywhere]">{children}</h6>,
-  p: ({ children }) => <p className="omvra-markdown-block break-words text-sm leading-relaxed text-gray-800 [overflow-wrap:anywhere]">{children}</p>,
+  h1: ({ children }) => <h1 className="omvra-markdown-block break-words text-xl font-semibold text-[var(--omvra-color-text-heading)] [overflow-wrap:anywhere]">{children}</h1>,
+  h2: ({ children }) => <h2 className="omvra-markdown-block break-words text-lg font-semibold text-[var(--omvra-color-text-heading)] [overflow-wrap:anywhere]">{children}</h2>,
+  h3: ({ children }) => <h3 className="omvra-markdown-block break-words text-base font-semibold text-[var(--omvra-color-text-heading)] [overflow-wrap:anywhere]">{children}</h3>,
+  h4: ({ children }) => <h4 className="omvra-markdown-block break-words text-sm font-semibold text-[var(--omvra-color-text-heading)] [overflow-wrap:anywhere]">{children}</h4>,
+  h5: ({ children }) => <h5 className="omvra-markdown-block break-words text-sm font-semibold text-[var(--omvra-color-text-heading)] [overflow-wrap:anywhere]">{children}</h5>,
+  h6: ({ children }) => <h6 className="omvra-markdown-block break-words text-sm font-semibold text-[var(--omvra-color-text-heading)] [overflow-wrap:anywhere]">{children}</h6>,
+  p: ({ children }) => <p className="omvra-markdown-block break-words text-sm leading-relaxed text-[var(--omvra-color-text-heading)] [overflow-wrap:anywhere]">{children}</p>,
   ul: ({ children }) => <ul className="omvra-markdown-content-list omvra-markdown-content-list-unordered min-w-0">{children}</ul>,
   ol: ({ children }) => <ol className="omvra-markdown-content-list omvra-markdown-content-list-ordered min-w-0">{children}</ol>,
   li: ({ children, className }) => {
     const isTaskItem = className?.includes('task-list-item');
     if (!isTaskItem) {
-      return <li className="omvra-markdown-list-item min-w-0 break-words text-sm text-gray-800 [overflow-wrap:anywhere]">{children}</li>;
+      return <li className="omvra-markdown-list-item min-w-0 break-words text-sm text-[var(--omvra-color-text-heading)] [overflow-wrap:anywhere]">{children}</li>;
     }
 
     const childNodes = Children.toArray(children);
@@ -70,7 +73,7 @@ export const markdownComponents: Components = {
     const [checkboxNode, ...contentNodes] = rowNodes;
 
     return (
-      <li className="omvra-markdown-list-item omvra-markdown-task-list-item min-w-0 list-none text-sm text-gray-800 [overflow-wrap:anywhere]">
+      <li className="omvra-markdown-list-item omvra-markdown-task-list-item min-w-0 list-none text-sm text-[var(--omvra-color-text-heading)] [overflow-wrap:anywhere]">
         <span className="omvra-markdown-task-list-row flex min-w-0 items-start gap-2">
           {checkboxNode}
           <span className="omvra-markdown-task-list-content min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
@@ -94,7 +97,7 @@ export const markdownComponents: Components = {
     );
   },
   blockquote: ({ children }) => (
-    <blockquote className="omvra-markdown-block min-w-0 break-words border-l-2 border-gray-300 pl-3 text-sm text-gray-700 [overflow-wrap:anywhere]">{children}</blockquote>
+    <blockquote className="omvra-markdown-block min-w-0 break-words border-l-2 border-[light-dark(var(--color-gray-300),var(--omvra-color-border-control))] pl-3 text-sm text-[var(--omvra-color-text-body)] [overflow-wrap:anywhere]">{children}</blockquote>
   ),
   pre: ({ children }) => {
     const textContent = flattenMarkdownText(children).replace(/\n$/, '');
@@ -154,7 +157,9 @@ export const markdownComponents: Components = {
   hr: () => <hr className="omvra-markdown-block border-gray-200" />,
 };
 
-export function MarkdownContent({ content }: MarkdownContentProps) {
+const componentsWithoutImages: Components = { ...markdownComponents, img: ({ alt }) => <span>{alt}</span> };
+
+export function MarkdownContent({ content, images = true }: MarkdownContentProps) {
   const markdownAppearance = useWorkspaceSelector(state => state.preferences.markdownAppearance);
 
   return (
@@ -162,7 +167,7 @@ export function MarkdownContent({ content }: MarkdownContentProps) {
       className="omvra-markdown-content min-w-0 max-w-full overflow-hidden"
       style={getMarkdownAppearanceCssVariables(markdownAppearance)}
     >
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={images ? markdownComponents : componentsWithoutImages}>
         {content}
       </ReactMarkdown>
     </div>

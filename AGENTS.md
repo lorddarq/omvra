@@ -80,13 +80,14 @@ npm run mcp:stdio                     # Run the MCP server over stdio (for local
 
 Each of the above (except the provider/action glue) has a colocated `*.test.ts`. Treat this store as the source of truth for workspace state in the renderer; `App.tsx` composes hooks (`src/app/hooks/use*.ts`, one per concern — tasks, people, projects, status columns, MCP diagnostics, etc.) on top of it rather than owning raw state itself.
 
-Persistence is **electron-store**, not raw browser `localStorage`, and it goes through the main process (`electron/services/workspace-service.cjs`) via IPC (`electron/ipc/store.cjs`), not directly from the renderer. Storage keys keep the version-suffix convention:
+Persistence is **electron-store**, not raw browser `localStorage`, and it goes through the main process (`electron/services/workspace-service.cjs`) via IPC (`electron/ipc/store.cjs`), not directly from the renderer. A workspace can also live in a local SQLite database behind the same store interface (`electron/services/workspace-{open,move,store,database}.cjs`); see `docs/architecture/workspace-storage-portability.md`. Declare every new storage key in `electron/services/workspace-keys.cjs`. The development app (`omvra-store-dev`) shares its data folder with the installed app but has its own lock and browser cache in `dev-session/`, so both can run; only one of them can use a given MCP port. Storage keys keep the version-suffix convention:
 
 - `omvra.tasks.v1`, `omvra.swimlanes.v1`, `omvra.people.v1`, `omvra.milestones.v1`, `omvra.statusColumns.v1`, `omvra.preferences.v1`
 - `omvra.taskContributionAttempts.v1`, `omvra.taskCollaborationEvents.v1`, `omvra.taskContextEntries.v1`
 - `omvra.goals.v1`, `omvra.goalExecutions.v1`, `omvra.goalEvidence.v1`, `omvra.goalReconciliations.v1`, `omvra.goalScheduleOccurrences.v1`, `omvra.goalMutationCommands.v1`, `omvra.goalArtifactAudit.v1`, `omvra.goalProjectBindingAudit.v1`
 - `omvra.agentRuntimeProfiles.v1`, `omvra.acpSessionBindings.v1` (agent runtime profiles and live session bindings)
 - `omvra.mcp.audit.v1` (bounded, redacted MCP audit log)
+- `omvra.mcpConnectedApps.v1` (apps that connected over MCP: name, version, port and times, never a token)
 
 A `__mcpRevision` field on governed records enforces optimistic concurrency for MCP-driven writes — do not bypass it.
 
@@ -111,7 +112,7 @@ A `__mcpRevision` field on governed records enforces optimistic concurrency for 
 - **`TaskExecutionAction.tsx`** is the central component for starting/supervising an agent session against a task: preflight checks (agent connection, working directory, model resolution), session lifecycle (start / resume / steer / cancel / close), a live activity feed, and permission-request handling.
 - **`AgentSessionSupervisor.tsx`** is the app-level, singleton session supervisor (see `docs/architecture/agent-session-supervisor-and-concurrency.md`). Launch surfaces (Kanban, Roadmap, Timeline, Task Details, Goals) send an open/start *request*; they do not own the session's lifecycle, and closing a launch surface must not kill the session. Only one active agent session is allowed workspace-wide in the current release, enforced in the main process.
 - **`RuntimePermissionCard.tsx`** / **`runtimePermissionResponse.ts`**: renders and answers structured permission/elicitation requests from a running agent (Codex-style `{decision}` vs ACP-style `{action, content}` responses differ — see `buildPermissionResponse`).
-- Runtime profiles (`AgentRuntimeSettings.tsx`) configure exact executable path, fixed args, integration mode (`acp-local-stdio | codex-app-server-stdio | claude-stream-json-stdio | external-handoff`), and per-runtime options (Codex `approvalPolicy`, Claude `permissionMode`).
+- Runtime profiles (`settings/AcpSettings.tsx`) configure exact executable path, fixed args, integration mode (`acp-local-stdio | codex-app-server-stdio | claude-stream-json-stdio | external-handoff`), and per-runtime options (Codex `approvalPolicy`, Claude `permissionMode`).
 
 ### shadcn/ui and Styling
 
@@ -125,6 +126,7 @@ A `__mcpRevision` field on governed records enforces optimistic concurrency for 
 
 - `store.cjs` — electron-store get/set/export
 - `attachments.cjs` — file attachment pick/verify/embed
+- `workspace-folder.cjs` — check, link and unlink the folder a workspace is shared through
 - `documents.cjs` — document handling
 - `external-links.cjs` — `open-external` with protocol validation
 - `agent-runtime.cjs` — agent runtime profiles, resolution, preflight, session start/resume/steer/cancel/close/respond, session listing/events
@@ -142,7 +144,7 @@ Business logic behind these registrars lives in `electron/domain/` (pure, heavil
 Two protocols are deliberately kept independent — do not couple them:
 
 1. **Runtime/session protocol** (ACP, Codex app-server, Claude stream-json): local stdio child processes Omvra launches directly and supervises (`electron/services/agent-runtime-protocol-client.cjs`, `agent-runtime-session-runner.cjs`). Carries live turn state, prompts, permission requests, cancellation. A session ending/closing/crashing **never** submits, accepts, or completes task/Goal work — only explicit governed commands do.
-2. **MCP** (`electron/services/mcp-*.cjs`): an HTTP endpoint Omvra exposes so an agent can read/write the workspace under policy (`read_only | task_write | admin` capability profiles). The selected runtime owns its own MCP registry/credentials; Omvra never injects `mcp_servers`/`--mcp-config` beyond exposing its one endpoint, and issues scoped bearer grants per session (`agent-runtime-mcp-grant.cjs`).
+2. **MCP** (`electron/services/mcp-*.cjs`): an HTTP endpoint Omvra exposes so an agent can read/write the workspace under policy (`read_only | task_write | admin` capability profiles). The selected runtime owns its own MCP registry/credentials; Omvra never injects `mcp_servers`/`--mcp-config` beyond exposing its one endpoint, and issues scoped bearer grants per session (`agent-runtime-mcp-grant.cjs`). The service only listens on this computer, and refuses web pages from other sites unless they send a valid token. Access and token are read for every request; only turning it on or off, the host and the port need a restart (`applyMcpSettings` in `useMcpPanelState.ts` does that).
 
 Authoritative contracts:
 - `docs/architecture/acp-runtime-session-lifecycle-contract.md` — runtime profiles, session binding state machine, recovery/crash/cancel rules, MCP ownership boundary
@@ -187,7 +189,7 @@ Authoritative contracts:
 3. **Runtime/session vs. task/Goal state are separate authorities**: never infer task completion, contribution acceptance, or Goal completion from ACP session/turn state alone — see the session lifecycle contract.
 4. **One active agent session workspace-wide** in the current release; enforce and surface this, don't silently allow a second concurrent start.
 5. **MCP configuration is provider-owned**: never inject `mcp_servers`/`--mcp-config`/credentials into a runtime launch beyond Omvra's own scoped endpoint grant.
-6. **No provider credentials, raw prompts/responses, transcripts, or hidden reasoning** persist anywhere in workspace records, audit, or backup — only bounded, redacted summaries.
+6. **No provider credentials, raw prompts/responses, transcripts, or hidden reasoning** persist anywhere in workspace records, audit, or backup — only bounded, redacted summaries. One exception: the agent's last message of each run is kept in the local agent history (`electron/domain/agent-closing-message.cjs`: secrets removed, at most 4 KB), never in task records, audit, notifications or backup.
 7. **Task visibility**: `swimlaneOnly` controls whether a task appears only in Swimlanes or in both views; `swimlaneId` optionally links a task to a timeline swimlane.
 8. **Status colors**: Tailwind classes defined in constants; always pair with `getReadableTextClassFor()`.
 9. **Error handling**: `electron/main.cjs` catches renderer crashes/load failures and surfaces them via dialog boxes.

@@ -16,12 +16,12 @@ test('[Goals runtime status] the inspector names the execution state, its meanin
   );
   assert.match(
     source,
-    /\{attention && <span className="mt-2 block rounded-md border border-slate-200 bg-slate-50 px-2\.5 py-2 text-\[11px\] text-slate-600"><span className="font-semibold text-slate-700">Next step: <\/span>\{attention\.nextStep\}<\/span>\}/,
+    /\{attention && <span className="[^"]*"><span className="[^"]*">Next step: <\/span>\{attention\.nextStep\}<\/span>\}/,
     'Whenever an attention state is known, the panel must render an explicit "Next step" line, not leave the state unexplained',
   );
   assert.match(
     source,
-    /\{onResetExecution && <button type="button" onClick=\{onResetExecution\}/,
+    /\{onResetExecution && <Button [^>]*onClick=\{onResetExecution\}/,
     'A reset-execution recovery action must be offered whenever the caller wired one up, so a stuck runtime state is never a dead end',
   );
 });
@@ -35,7 +35,7 @@ test('[Goals runtime status] blocked worker delegation is called out separately 
   );
   assert.match(
     source,
-    /\{workerDelegationDescription\(runtimeProjection\?\.execution\?\.workerDelegationStatus\) && <span className="mt-2 block rounded-md border border-amber-100 bg-amber-50 px-2\.5 py-2 text-\[11px\] text-amber-800">/,
+    /\{workerDelegationDescription\(runtimeProjection\?\.execution\?\.workerDelegationStatus\) && <span className="[^"]*">/,
     'Worker delegation status must render in its own amber callout inside the execution block, not be folded silently into the main state description',
   );
 });
@@ -46,7 +46,7 @@ test('[Goals canvas] the empty canvas explains what to do next instead of showin
   assert.match(source, />Start with a Goal<\/h2>/, 'The empty canvas must name the concrete next action (starting a Goal)');
   assert.match(
     source,
-    /<Button type="button" onClick=\{onNewGoal\} className="mt-4 text-xs"><Plus className="size-3\.5" \/> New goal<\/Button>/,
+    /<Button type="button" onClick=\{onNewGoal\} className="[^"]*"><Plus className="[^"]*" \/> New goal<\/Button>/,
     'The empty canvas must offer a working "New goal" action rather than only descriptive text',
   );
 });
@@ -55,12 +55,12 @@ test('[Goals canvas] an active execution banner keeps the reset action beside it
   const source = readComponent('views/GoalsView.tsx');
   assert.match(
     source,
-    /<span className="mt-1 block text-\[11px\] text-slate-600"><span className="font-semibold text-slate-700">Next step:<\/span> \{attention\.nextStep\}<\/span>/,
+    /<span className="[^"]*"><span className="[^"]*">Next step:<\/span> \{attention\.nextStep\}<\/span>/,
     'The canvas-level execution banner must render the same "Next step" contract as the inspector panel',
   );
   assert.match(
     source,
-    /<button type="button" onClick=\{\(\) => setResetExecutionDialogOpen\(true\)\} className="shrink-0 rounded-md border border-slate-200 bg-white px-2 py-1 text-\[11px\] font-semibold text-slate-600 hover:border-slate-300 hover:bg-slate-50">Reset execution<\/button>/,
+    /<Button [^>]*onClick=\{\(\) => setResetExecutionDialogOpen\(true\)\}[^>]*>Reset execution<\/Button>/,
     'The banner must keep a working Reset execution action beside the next-step text so a blocked or failed run is always recoverable from the canvas',
   );
 });

@@ -1,3 +1,4 @@
+import { Textarea } from '../ui/textarea';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { AlertTriangle, ChevronsUpDown, FileText, RefreshCw, Trash2 } from 'lucide-react';
 import { Task, TaskStatus, TimelineSwimlane, Person, TaskSize, TaskComplexity, TaskPriority, StatusColumn, ProjectMilestone, TaskAttachment, TaskCollaborationV1 } from '../../types';
@@ -22,21 +23,19 @@ import {
   SelectValue,
 } from '@/app/components/ui/select';
 import { normalizeTaskNotesForSave } from '../../utils/taskNotes';
+import { describeTaskFields, getEditedTaskFields, getOverwrittenTaskFields } from '../../utils/taskEditMerge';
 import { TaskDependenciesSection } from '../TaskDependenciesSection';
 import { AnchoredPanel, AnchoredPanelSection } from '../AnchoredPanel';
 import { DialogSurface } from './DialogSurface';
 import { EmptyStateCard } from '../EmptyStateCard';
-import {
-  taskEditFieldClassName,
-  taskEditIconFieldClassName,
-  taskEditIconSelectClassName,
-  taskEditLabelClassName,
-  taskEditSelectClassName,
-  taskEditTextAreaClassName,
-} from '../taskFormStyles';
+import { EMPTY_STATES, noSearchMatch } from '../emptyStates';
+import { taskEditIconSelectClassName } from '../taskFormStyles';
 import { TASK_PRIORITY_ICONS } from '../taskPriorityIcons';
 import { NodesIcon } from '../icons/NodesIcon';
 import { AttachmentIcon } from '../icons/AttachmentIcon';
+import { getAttachmentPlace, isWorkspaceAttachment, pickAttachments } from '../../services/taskAttachments';
+import { showLinkedInstead } from '../TaskAttachmentsSection';
+import { LinkFolderAgain } from '../LinkFolderAgain';
 import { BasicInfoIcon } from '../icons/BasicInfoIcon';
 import { DescriptionIcon } from '../icons/DescriptionIcon';
 import { FolderIcon } from '../icons/FolderIcon';
@@ -46,17 +45,6 @@ import { FeatheredScrollList } from '../FeatheredScrollList';
 import { LOAD_CLASSIFICATIONS, ROADMAP_STAGES, getDefaultColumnSemantics } from '../../utils/statusColumnSemantics';
 import { TaskAssignmentPopover } from '../TaskAssignmentPopover';
 import { TaskContextHistorySection } from '../TaskContextHistorySection';
-
-function getFileNameFromPath(filePath: string): string {
-  const normalized = filePath.replace(/\\/g, '/');
-  return normalized.split('/').filter(Boolean).pop() || filePath;
-}
-
-function toFileUri(filePath: string): string {
-  const normalized = filePath.replace(/\\/g, '/');
-  const prefixed = normalized.match(/^[A-Za-z]:\//) ? `/${normalized}` : normalized;
-  return `file://${encodeURI(prefixed)}`;
-}
 
 function formatAttachmentSize(size?: number): string {
   if (!Number.isFinite(size) || !size) return '';
@@ -71,12 +59,11 @@ function formatTaskDateDisplay(value: string): string {
   return `${day}/${month}/${year}`;
 }
 
-function getAssignmentSourceToken(task?: Task | null): string {
+function getAssignmentSourceToken(task?: Pick<Task, 'assigneeId' | 'collaboration'> | null): string {
   if (!task) return '';
   return JSON.stringify({
     assigneeId: task.assigneeId,
     collaboration: task.collaboration,
-    mcpUpdatedAt: task.mcpUpdatedAt,
   });
 }
 
@@ -137,6 +124,7 @@ export function TaskDialog({
   const [collaboration, setCollaboration] = useState<TaskCollaborationV1 | undefined>();
   const [isAssignmentOpen, setIsAssignmentOpen] = useState(false);
   const [assignmentSourceToken, setAssignmentSourceToken] = useState('');
+  const [overwriteWarning, setOverwriteWarning] = useState<string[]>([]);
   const [attachments, setAttachments] = useState<TaskAttachment[]>([]);
   const [repositoryFolder, setRepositoryFolder] = useState('');
   const [attachmentAvailabilityByPath, setAttachmentAvailabilityByPath] = useState<Record<string, boolean | undefined>>({});
@@ -146,6 +134,12 @@ export function TaskDialog({
   const currentPersistedTask = task?.id ? tasks.find(candidate => candidate.id === task.id) : undefined;
   const currentAssignmentSourceToken = getAssignmentSourceToken(currentPersistedTask);
   const hasAssignmentConflict = Boolean(task && assignmentSourceToken && currentAssignmentSourceToken !== assignmentSourceToken);
+  // An untouched assignment is not sent on save, so a newer one elsewhere does not block other edits.
+  const isAssignmentEdited = Boolean(task) && getAssignmentSourceToken({
+    assigneeId: assigneeId === 'unassigned' ? undefined : assigneeId,
+    collaboration,
+  }) !== getAssignmentSourceToken(task);
+  const isSaveBlockedByAssignment = hasAssignmentConflict && isAssignmentEdited;
   const normalizedProjectSearchQuery = projectSearchQuery.trim().toLowerCase();
   const filteredSwimlanes = useMemo(
     () => normalizedProjectSearchQuery
@@ -206,6 +200,7 @@ export function TaskDialog({
   };
 
   useEffect(() => {
+    setOverwriteWarning([]);
     if (task) {
       const initialProjectIds = getTaskProjectIds(task);
       setTitle(task.title);
@@ -313,38 +308,16 @@ export function TaskDialog({
   };
 
   const handleAddAttachments = async () => {
-    const pickedPaths = await window.electron?.attachments?.pick?.();
-    if (!Array.isArray(pickedPaths) || pickedPaths.length === 0) return;
-
-    const existingPaths = new Set(attachments.map(attachment => attachment.path));
-    const nextAttachments = await Promise.all(
-      pickedPaths
-        .filter(filePath => typeof filePath === 'string' && filePath.trim() && !existingPaths.has(filePath))
-        .map(async (filePath): Promise<TaskAttachment> => {
-          const verified = await window.electron?.attachments?.verify?.(filePath).catch(() => null);
-          return {
-            id: `attachment-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
-            name: getFileNameFromPath(filePath),
-            path: filePath,
-            uri: toFileUri(filePath),
-            size: verified?.exists && Number.isFinite(Number(verified.size)) ? Number(verified.size) : undefined,
-            addedAt: new Date().toISOString(),
-          };
-        })
-    );
-
-    if (nextAttachments.length > 0) {
-      setAttachments(previousAttachments => [...previousAttachments, ...nextAttachments]);
-    }
+    const { added, linkedInstead } = await pickAttachments(attachments);
+    if (added.length > 0) setAttachments(previousAttachments => [...previousAttachments, ...added]);
+    showLinkedInstead(linkedInstead);
   };
 
   const handleRemoveAttachment = (attachmentId: string) => {
     setAttachments(previousAttachments => previousAttachments.filter(attachment => attachment.id !== attachmentId));
   };
 
-  const handleSave = () => {
-    if (!title.trim() || hasInvalidDateRange || hasAssignmentConflict) return;
-
+  const buildTaskData = (): Partial<Task> => {
     const taskData: Partial<Task> = {
       ...(task && { id: task.id }),
       title: title.trim(),
@@ -369,9 +342,21 @@ export function TaskDialog({
       repositoryFolder: repositoryFolder.trim() || undefined,
     };
 
-    Object.assign(taskData, normalizeTaskDateRangeForSave(startDate, endDate));
+    return Object.assign(taskData, normalizeTaskDateRangeForSave(startDate, endDate));
+  };
 
-    onSave(taskData);
+  const handleSave = () => {
+    if (!title.trim() || hasInvalidDateRange || isSaveBlockedByAssignment) return;
+
+    const edited = getEditedTaskFields(buildTaskData(), task);
+    const overwritten = task && currentPersistedTask ? getOverwrittenTaskFields(edited, task, currentPersistedTask) : [];
+    // The first press explains what would be replaced; pressing Save again confirms it.
+    if (overwritten.length > 0 && JSON.stringify(overwritten) !== JSON.stringify(overwriteWarning)) {
+      setOverwriteWarning(overwritten);
+      return;
+    }
+
+    onSave(edited);
     onClose();
   };
 
@@ -406,10 +391,9 @@ export function TaskDialog({
       if (!nextOpen && !isAssignmentOpen) onClose();
     }}>
       <DialogSurface
-        showClose={false}
+        tint="none"
         aria-describedby={undefined}
-        overlayClassName="omvra-settings-overlay"
-        className="flex h-[min(920px,calc(100vh-2rem))] min-h-0 w-[min(837px,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden rounded-[24px] border-0 bg-white p-2 shadow-[0_2px_8px_rgba(0,0,0,0.10),0_-6px_12px_rgba(0,0,0,0.10),0_14px_28px_rgba(0,0,0,0.10)] sm:max-w-none"
+        className="flex h-[min(920px,calc(100vh-2rem))] min-h-0 w-[min(837px,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden rounded-[24px] border-0 bg-card p-2 shadow-[0_2px_8px_rgba(0,0,0,0.10),0_-6px_12px_rgba(0,0,0,0.10),0_14px_28px_rgba(0,0,0,0.10)] sm:max-w-none"
       >
         <DialogTitle className="sr-only">{task ? 'Edit Task' : 'Create Task'}</DialogTitle>
         <DialogDescription className="sr-only">
@@ -427,15 +411,20 @@ export function TaskDialog({
                 {task && onDelete && (
                   <Button
                     type="button"
-                    variant="destructive"
+                    variant="destructive-subtle"
                     onClick={handleDelete}
-                    className="h-8 gap-1 rounded-xl border-[#b50000]/10 bg-[#c40000]/10 px-3 text-sm font-medium text-[#cd0000] hover:bg-[#c40000]/15 hover:text-[#cd0000]"
                   >
                     <Trash2 className="size-4" />
                     Delete
                   </Button>
                 )}
               </div>
+              {overwriteWarning.length > 0 && (
+                <p role="alert" className="flex min-w-0 items-start gap-1.5 text-xs leading-4 text-[light-dark(#b45309,var(--omvra-color-feedback-warning))]">
+                  <AlertTriangle aria-hidden="true" className="mt-0.5 size-3 shrink-0" />
+                  <span>{describeTaskFields(overwriteWarning)} changed while you were editing. Update again to replace the newer version, or cancel to keep it.</span>
+                </p>
+              )}
               <div className="flex w-full shrink-0 items-center justify-end gap-3 sm:w-auto">
                 <Button
                   type="button"
@@ -445,11 +434,11 @@ export function TaskDialog({
                 >
                   Cancel
                 </Button>
-                <Button
+                <Button variant={task ? 'confirm' : 'primary'}
                   type="button"
                   size="sm"
                   onClick={handleSave}
-                  disabled={!title.trim() || hasInvalidDateRange || hasAssignmentConflict}
+                  disabled={!title.trim() || hasInvalidDateRange || isSaveBlockedByAssignment}
                 >
                   <RefreshCw className="size-4" />
                   {task ? 'Update' : 'Create'}
@@ -465,21 +454,20 @@ export function TaskDialog({
             <div className="space-y-5">
               <div className="grid grid-cols-1 gap-x-2 gap-y-5 md:grid-cols-[minmax(0,1fr)_144px]">
                 <div className="space-y-1">
-                  <Label htmlFor="title" className={taskEditLabelClassName}>Task name</Label>
+                  <Label htmlFor="title">Task name</Label>
                   <Input
                     id="title"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder=""
                     autoFocus
-                    className={taskEditFieldClassName}
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <Label htmlFor="status" className={taskEditLabelClassName}>Status</Label>
+                  <Label htmlFor="status">Status</Label>
                   <Select value={status} onValueChange={(value) => setStatus(value as TaskStatus)}>
-                    <SelectTrigger id="status" className={taskEditSelectClassName}>
+                    <SelectTrigger id="status">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -537,7 +525,7 @@ export function TaskDialog({
                 </div>
 
                 <div className="flex min-h-6 items-center justify-between gap-2">
-                  <p className="text-xs leading-4 text-[#71717a]" aria-live="polite">
+                  <p className="text-xs leading-4 text-[var(--omvra-color-text-secondary)]" aria-live="polite">
                     {isUnscheduled ? 'Unscheduled. This task stays off the Timeline until it has dates.' : ''}
                   </p>
                   {!isUnscheduled && (
@@ -559,9 +547,9 @@ export function TaskDialog({
 
               <div className="grid grid-cols-2 gap-x-2 gap-y-5 md:grid-cols-[minmax(0,1fr)_72px_120px_72px]">
                 <div className="space-y-1">
-                  <Label htmlFor="task-priority" className={taskEditLabelClassName}>Priority</Label>
+                  <Label htmlFor="task-priority">Priority</Label>
                   <Select value={priority} onValueChange={(value) => setPriority(value as TaskPriority)}>
-                    <SelectTrigger id="task-priority" className={taskEditIconSelectClassName}>
+                    <SelectTrigger id="task-priority" className="relative pl-8">
                       <img
                         src={selectedPriorityIcon.src}
                         alt=""
@@ -589,9 +577,9 @@ export function TaskDialog({
                 </div>
 
                 <div className="space-y-1">
-                  <Label htmlFor="task-size" className={taskEditLabelClassName}>Size</Label>
+                  <Label htmlFor="task-size">Size</Label>
                   <Select value={size} onValueChange={(value) => setSize(value as TaskSize)}>
-                    <SelectTrigger id="task-size" className={taskEditSelectClassName}>
+                    <SelectTrigger id="task-size">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -604,9 +592,9 @@ export function TaskDialog({
                 </div>
 
                 <div className="space-y-1">
-                  <Label htmlFor="task-complexity" className={taskEditLabelClassName}>Complexity</Label>
+                  <Label htmlFor="task-complexity">Complexity</Label>
                   <Select value={complexity} onValueChange={(value) => setComplexity(value as TaskComplexity)}>
-                    <SelectTrigger id="task-complexity" className={taskEditSelectClassName}>
+                    <SelectTrigger id="task-complexity">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -618,9 +606,9 @@ export function TaskDialog({
                 </div>
 
                 <div className="space-y-1">
-                  <Label htmlFor="task-blocked" className={taskEditLabelClassName}>Blocked</Label>
+                  <Label htmlFor="task-blocked">Blocked</Label>
                   <Select value={blocked ? 'yes' : 'no'} onValueChange={(value) => setBlocked(value === 'yes')}>
-                    <SelectTrigger id="task-blocked" className={taskEditSelectClassName}>
+                    <SelectTrigger id="task-blocked">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -642,7 +630,7 @@ export function TaskDialog({
                   setCollaboration(assignment.collaboration);
                 }}
                 onOpenChange={setIsAssignmentOpen}
-                conflictMessage={hasAssignmentConflict ? 'This task changed while you were editing. Reload the assignment before saving.' : undefined}
+                conflictMessage={hasAssignmentConflict ? 'The assignment changed while you were editing. Reload it before changing it.' : undefined}
                 onReload={currentPersistedTask ? () => {
                   setAssigneeId(currentPersistedTask.assigneeId ?? 'unassigned');
                   setCollaboration(currentPersistedTask.collaboration);
@@ -652,7 +640,7 @@ export function TaskDialog({
 
               <div className="grid grid-cols-1 gap-x-2 gap-y-5 md:grid-cols-[minmax(0,1fr)_200px]">
                 <div className="space-y-1">
-                  <Label htmlFor="project-search" className={taskEditLabelClassName}>Search Project:</Label>
+                  <Label htmlFor="project-search">Search Project:</Label>
                   <div className="relative">
                     <MagnifierIcon className="pointer-events-none absolute left-2 top-1/2 z-10 size-[18px] -translate-y-1/2" />
                     <Input
@@ -661,17 +649,16 @@ export function TaskDialog({
                       value={projectSearchQuery}
                       onChange={(event) => setProjectSearchQuery(event.target.value)}
                       placeholder="Search projects..."
-                      className={taskEditIconFieldClassName}
+                      className="pl-8"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1">
-                  <Label htmlFor="swimlane" className={taskEditLabelClassName}>Timeline Project</Label>
+                  <Label htmlFor="swimlane">Timeline Project</Label>
                   <Select value={swimlaneId} onValueChange={setSwimlaneId}>
                     <SelectTrigger
                       id="swimlane"
-                      className={taskEditSelectClassName}
                       disabled={projectIds.length === 0}
                     >
                       <SelectValue placeholder={projectIds.length ? 'Select project' : 'No project selected'} />
@@ -693,7 +680,7 @@ export function TaskDialog({
               </div>
 
               <FeatheredScrollList
-                className="max-h-36 rounded-[18px] border border-black/[0.06] bg-white shadow-[0_0_1px_rgba(0,0,0,0.06),0_1px_2px_rgba(0,0,0,0.06),0_2px_4px_rgba(0,0,0,0.04)]"
+                className="omvra-surface max-h-36"
                 scrollClassName="max-h-36"
               >
                 {filteredSwimlanes.length > 0 ? (
@@ -702,7 +689,7 @@ export function TaskDialog({
                     return (
                       <label
                         key={swimlane.id}
-                        className="flex h-10 cursor-pointer items-center gap-2 border-b border-black/[0.06] px-3 last:border-b-0 hover:bg-[#71717a]/5"
+                        className="flex h-10 cursor-pointer items-center gap-2 border-b border-ink/[0.06] px-3 last:border-b-0 hover:bg-[#71717a]/5"
                       >
                         <TaskCheckboxControl
                           checked={isChecked}
@@ -723,22 +710,17 @@ export function TaskDialog({
                             });
                           }}
                         />
-                        <FolderIcon className="size-4 shrink-0 text-[#71717a]" />
-                        <span className="min-w-0 flex-1 truncate text-sm font-medium text-[#3f3f46]">{swimlane.name}</span>
+                        <FolderIcon className="size-4 shrink-0 text-[var(--omvra-color-text-secondary)]" />
+                        <span className="min-w-0 flex-1 truncate text-sm font-medium text-[light-dark(#3f3f46,var(--omvra-color-text-body))]">{swimlane.name}</span>
                       </label>
                     );
                   })
                 ) : (
-                  <EmptyStateCard
-                    compact
-                    icon={<FolderIcon className="size-4 text-[#71717a]" />}
-                    title={`No projects match "${projectSearchQuery}"`}
-                    description="Try a different project name or clear the search to see all available timeline projects."
-                  />
+                  <EmptyStateCard compact {...noSearchMatch('projects', projectSearchQuery)} onAction={() => setProjectSearchQuery('')} />
                 )}
               </FeatheredScrollList>
 
-              <div className="flex min-h-6 flex-wrap items-center gap-1.5 text-xs font-medium text-[#71717a]">
+              <div className="flex min-h-6 flex-wrap items-center gap-1.5 text-xs font-medium text-[var(--omvra-color-text-secondary)]">
                 <span>Projects:</span>
                 {selectedProjectChips.length > 0 ? (
                   <>
@@ -746,7 +728,7 @@ export function TaskDialog({
                       <Badge
                         key={project.id}
                         variant="outline"
-                        className="max-w-[180px] rounded-full border-black/10 bg-[#71717a]/10 px-2 py-0.5 text-[11px] font-semibold text-[#71717a]"
+                        className="max-w-[180px]"
                         title={project.name}
                       >
                         <span className="truncate">{project.name}</span>
@@ -755,14 +737,13 @@ export function TaskDialog({
                     {remainingSelectedProjectCount > 0 && (
                       <Badge
                         variant="outline"
-                        className="rounded-full border-black/10 bg-[#71717a]/10 px-2 py-0.5 text-[11px] font-semibold text-[#71717a]"
                       >
                         {remainingSelectedProjectCount} More
                       </Badge>
                     )}
                   </>
                 ) : (
-                  <span className="text-[#a1a1aa]">None</span>
+                  <span className="text-[var(--omvra-color-text-muted)]">None</span>
                 )}
               </div>
             </div>
@@ -770,15 +751,15 @@ export function TaskDialog({
 
           <AnchoredPanelSection id="task-edit-execution" title="Execution">
             <div className="space-y-1">
-              <Label htmlFor="task-repository-folder" className={taskEditLabelClassName}>Repository folder override</Label>
+              <Label htmlFor="task-repository-folder">Repository folder override</Label>
               <Input
                 id="task-repository-folder"
                 value={repositoryFolder}
                 onChange={(event) => setRepositoryFolder(event.target.value)}
                 placeholder="Use the timeline project default"
-                className={taskEditFieldClassName}
               />
-              <p className="text-xs leading-4 text-[#71717a]">Used before the selected timeline project’s default working folder.</p>
+              <LinkFolderAgain record={task} folder={repositoryFolder} />
+              <p className="text-xs leading-4 text-[var(--omvra-color-text-secondary)]">Used before the selected timeline project’s default working folder.</p>
             </div>
           </AnchoredPanelSection>
 
@@ -790,13 +771,13 @@ export function TaskDialog({
               milestoneSelected={milestoneId !== NO_MILESTONE_VALUE}
               milestoneControl={(
                 <div className="space-y-1">
-                  <Label htmlFor="roadmap-milestone" className={taskEditLabelClassName}>Milestone</Label>
+                  <Label htmlFor="roadmap-milestone">Milestone</Label>
                   <Select
                     value={milestoneId}
                     onValueChange={setMilestoneId}
                     disabled={availableMilestones.length === 0}
                   >
-                    <SelectTrigger id="roadmap-milestone" className={taskEditSelectClassName}>
+                    <SelectTrigger id="roadmap-milestone">
                       <SelectValue placeholder={availableMilestones.length ? 'Select milestone' : 'No matching milestones'} />
                     </SelectTrigger>
                     <SelectContent>
@@ -823,8 +804,8 @@ export function TaskDialog({
               const roadmapStage = column?.roadmapStage ?? defaults.roadmapStage;
               const loadClassification = column?.loadClassification ?? defaults.loadClassification;
               return (
-                <div className="mt-3 rounded-xl border border-black/5 bg-[#f7f7f8] px-3 py-2 text-xs leading-5 text-[#71717a]">
-                  <div className="font-medium text-[#52525b]">Derived from “{column?.title ?? status}”</div>
+                <div className="mt-3 rounded-xl border border-ink/5 bg-[light-dark(#f7f7f8,var(--omvra-color-surface-subtle))] px-3 py-2 text-xs leading-5 text-[var(--omvra-color-text-secondary)]">
+                  <div className="font-medium text-[var(--omvra-color-text-body)]">Derived from “{column?.title ?? status}”</div>
                   <div>Roadmap: {ROADMAP_STAGES.find(item => item.value === roadmapStage)?.label}</div>
                   <div>Workload: {LOAD_CLASSIFICATIONS.find(item => item.value === loadClassification)?.label}</div>
                 </div>
@@ -838,17 +819,16 @@ export function TaskDialog({
           >
             <div className="space-y-2">
               <div className="flex items-baseline justify-between">
-                <Label htmlFor="notes" className={taskEditLabelClassName}>Notes & Details</Label>
-                <p className="hidden text-xs text-[#8a8a92] md:block">
+                <Label htmlFor="notes">Notes & Details</Label>
+                <p className="hidden text-xs text-[var(--omvra-color-text-muted)] md:block">
                   {task ? 'Edit the task details below.' : 'Enter the task details below.'}
                 </p>
               </div>
-              <textarea
+              <Textarea className="min-h-[125px] resize-y"
                 id="notes"
                 value={notes}
                 onChange={(event) => setNotes(event.target.value)}
                 placeholder="Write notes in markdown..."
-                className={taskEditTextAreaClassName}
               />
             </div>
           </AnchoredPanelSection>
@@ -866,14 +846,13 @@ export function TaskDialog({
           >
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-3">
-                <Label className={taskEditLabelClassName}>Attachments</Label>
+                <Label>Attachments</Label>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={handleAddAttachments}
                   disabled={!window.electron?.attachments?.pick}
-                  className="text-xs"
                 >
                   <AttachmentIcon className="size-4" />
                   Add files
@@ -881,7 +860,7 @@ export function TaskDialog({
               </div>
 
               {attachments.length > 0 ? (
-                <div className="max-h-72 space-y-1 overflow-y-auto rounded-xl border border-[#71717a]/10 bg-white p-2">
+                <div className="max-h-72 space-y-1 overflow-y-auto rounded-xl border border-[#71717a]/10 bg-card p-2">
                   {attachments.map(attachment => {
                     const sizeLabel = formatAttachmentSize(attachment.size);
                     const isMissing = attachmentAvailabilityByPath[attachment.path] === false;
@@ -894,24 +873,23 @@ export function TaskDialog({
                       >
                         <div className="min-w-0">
                           <div className="flex min-w-0 items-center gap-2">
-                            <div className="truncate text-xs font-medium text-[#6a7282]">{attachment.name}</div>
+                            <div className="truncate text-xs font-medium text-[var(--omvra-color-text-secondary)]">{attachment.name}</div>
                             {isMissing && (
-                              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700">
+                              <span className="omvra-pill omvra-tone-danger">
                                 <AlertTriangle className="size-3" />
                                 Missing
                               </span>
                             )}
                           </div>
-                          <div className={`truncate text-[11px] ${isMissing ? 'text-red-600' : 'text-[#8a8a92]'}`}>
-                            {attachment.path}
-                            {!isMissing && sizeLabel ? ` - ${sizeLabel}` : ''}
+                          <div className={`truncate text-[11px] ${isMissing ? 'text-red-600' : 'text-[var(--omvra-color-text-muted)]'}`}>
+                            {[!isMissing && sizeLabel, getAttachmentPlace(attachment.path, isMissing), !isWorkspaceAttachment(attachment.path) && attachment.path].filter(Boolean).join(' · ')}
                           </div>
                         </div>
                         <Button
                           type="button"
                           variant="outline"
                           onClick={() => handleRemoveAttachment(attachment.id)}
-                          className="h-7 shrink-0 gap-2 rounded-full px-2"
+                          className="shrink-0"
                           aria-label={`Remove ${attachment.name}`}
                         >
                           <Trash2 className="size-4" />
@@ -921,12 +899,7 @@ export function TaskDialog({
                   })}
                 </div>
               ) : (
-                <EmptyStateCard
-                  compact
-                  icon={<AttachmentIcon className="size-4" />}
-                  title="No files attached"
-                  description="Add files here to keep source material, exports, and supporting artifacts attached while editing."
-                />
+                <EmptyStateCard compact {...EMPTY_STATES.taskFilesEditor} />
               )}
             </div>
           </AnchoredPanelSection>
@@ -962,7 +935,7 @@ function TaskDateSelectField({ id, label, value, min, onChange }: TaskDateSelect
 
   return (
     <div className="space-y-1">
-      <Label htmlFor={id} className={taskEditLabelClassName}>{label}</Label>
+      <Label htmlFor={id}>{label}</Label>
       <div
         id={`${id}-trigger`}
         role="button"
@@ -976,11 +949,11 @@ function TaskDateSelectField({ id, label, value, min, onChange }: TaskDateSelect
           openDatePicker();
         }}
       >
-        <CalendarIcon className="pointer-events-none absolute left-2 top-1/2 size-4 -translate-y-1/2 text-[#71717a]" />
-        <span className="min-w-0 flex-1 truncate text-[#67676f]">
+        <CalendarIcon className="pointer-events-none absolute left-2 top-1/2 size-4 -translate-y-1/2 text-[var(--omvra-color-text-secondary)]" />
+        <span className="min-w-0 flex-1 truncate text-[var(--omvra-color-text-secondary)]">
           {formatTaskDateDisplay(value) || 'No date'}
         </span>
-        <ChevronsUpDown className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-[#71717a]" />
+        <ChevronsUpDown className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-[var(--omvra-color-text-secondary)]" />
         <input
           ref={inputRef}
           id={id}

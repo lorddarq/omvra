@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Filter, Flag, TriangleAlert } from 'lucide-react';
+import { TriangleAlert } from 'lucide-react';
 import { ProjectMilestone, StatusColumn, Task, TimelineSwimlane } from '../../types';
 import { getProjectVisual } from '../../utils/projectVisual';
+import { LONG_BAR_WIDTH } from '../../utils/trackAllocation';
+import { formatMonthLabel } from '../../utils/dateRange';
 import {
   getStatusVisual,
   getMilestoneProjectIds,
@@ -16,22 +18,22 @@ import {
   buildDateRangeFromDates,
   buildDateSequence,
   daysBetweenLocal,
+  findMonthInView,
   getMonthKey,
+  getMonthScrollLeft,
   startOfLocalDay,
 } from '../../utils/timeSurface';
 import type { WorkspaceReadModel } from '../../domain/workspaceReadModel';
-import { getRoadmapStage, getRoadmapStageProgress } from '../../utils/statusColumnSemantics';
 import { filterMilestonesByArchiveVisibility, filterTasksByArchiveVisibility } from '../../utils/archiving';
 import { useFixedTimeSurfaceNavigation } from '../../hooks/useFixedTimeSurfaceNavigation.ts';
-import { Badge } from '../ui/badge';
-import { Button } from '../ui/button';
+import { DayColumns } from '../DayColumns';
 import { EmptyStateCard } from '../EmptyStateCard';
-import {
-  MilestoneStatusComposition,
-} from '../MilestoneSections';
+import { EMPTY_STATES } from '../emptyStates';
+import { DayHeaderCell } from '../headers/DayHeaderCell';
 import { RoadmapMilestoneSidebar } from '../RoadmapMilestoneSidebar';
 import { RoadmapToolbar, type RoadmapDateWindow } from '../RoadmapToolbar';
 import { HorizontalScrollbar } from '../HorizontalScrollbar';
+import { TASK_PRIORITY_ICONS } from '../taskPriorityIcons';
 import { getAttentionState, type AttentionKind } from '../../utils/attention';
 import type { ArchiveVisibility } from '../../utils/archiving';
 
@@ -45,8 +47,13 @@ interface RoadmapViewProps {
   readModel?: WorkspaceReadModel;
   showCompleted: boolean;
   onAddMilestone: () => void;
+  /** Opens the milestone where its tasks can be linked. */
+  onLinkTasks: (milestone: ProjectMilestone) => void;
   onMilestoneClick: (milestone: ProjectMilestone) => void;
   onTaskClick: (task: Task) => void;
+  /** Where this view was when it was last open. Read once. */
+  initialScroll?: { scrollLeft: number; scrollTop: number };
+  onScroll?: (state: { scrollLeft: number; scrollTop: number }) => void;
 }
 
 interface RoadmapRow {
@@ -58,14 +65,29 @@ interface RoadmapRow {
   height: number;
 }
 
-const DAY_WIDTH = 52;
+const DAY_WIDTH = 60;
 const LEFT_WIDTH = 280;
-const HEADER_HEIGHT = 82;
-const MILESTONE_ROW_HEIGHT = 52;
-const TASK_ROW_HEIGHT = 48;
-const MILESTONE_ROW_GAP = 0;
-const MIN_ROADMAP_ROW_HEIGHT = 132;
+/** On a small window the milestone column gives room to the dates. */
+const NARROW_LEFT_WIDTH = 220;
+const NARROW_VIEWPORT = 900;
+const HEADER_HEIGHT = 48;
+const BAR_HEIGHT = 34;
+/** Space between a bar and the edges of its days. */
+const BAR_GAP = 4;
+const TASK_ROW_HEIGHT = 42;
+const ROW_PADDING_TOP = 12;
+/** Room under the bars for the deadline label. */
+const DEADLINE_HEIGHT = 38;
+const MIN_ROADMAP_ROW_HEIGHT = 152;
 const CHART_PADDING_BOTTOM = 24;
+
+/** From the end of a bar to the start of the bar that waits for it. The arrow always enters from the left. */
+function getDependencyPath(fromX: number, fromY: number, toX: number, toY: number): string {
+  if (toX - fromX >= 24) return `M ${fromX} ${fromY} H ${Math.min(toX - 12, fromX + 36)} V ${toY} H ${toX}`;
+  // The waiting bar starts before the other one ends: go around, between the rows.
+  const betweenY = toY + (toY > fromY ? -1 : 1) * TASK_ROW_HEIGHT / 2;
+  return `M ${fromX} ${fromY} H ${fromX + 12} V ${betweenY} H ${toX - 14} V ${toY} H ${toX}`;
+}
 
 function isMilestoneInDateWindow(milestone: ProjectMilestone, dateWindow: RoadmapDateWindow): boolean {
   if (dateWindow === 'all') return true;
@@ -157,10 +179,7 @@ function sortRoadmapTasks(tasks: Task[]): Task[] {
 }
 
 function getRoadmapRowHeight(taskCount: number): number {
-  return Math.max(
-    MIN_ROADMAP_ROW_HEIGHT,
-    MILESTONE_ROW_HEIGHT + Math.max(1, taskCount) * TASK_ROW_HEIGHT + MILESTONE_ROW_GAP
-  );
+  return Math.max(MIN_ROADMAP_ROW_HEIGHT, ROW_PADDING_TOP + taskCount * TASK_ROW_HEIGHT + DEADLINE_HEIGHT);
 }
 
 export function RoadmapView({
@@ -173,8 +192,11 @@ export function RoadmapView({
   readModel,
   showCompleted,
   onAddMilestone,
+  onLinkTasks,
   onMilestoneClick,
   onTaskClick,
+  initialScroll,
+  onScroll,
 }: RoadmapViewProps) {
   const chartScrollRef = useRef<HTMLDivElement>(null);
   const chartViewportRef = useRef<HTMLDivElement>(null);
@@ -185,7 +207,8 @@ export function RoadmapView({
   const [healthFilter, setHealthFilter] = useState<MilestoneHealth | 'all'>('all');
   const [dateWindow, setDateWindow] = useState<RoadmapDateWindow>('all');
   const [archiveVisibility, setArchiveVisibility] = useState<ArchiveVisibility>('active');
-  const [chartViewportHeight, setChartViewportHeight] = useState(0);
+  const [chartViewport, setChartViewport] = useState({ width: 0, height: 0 });
+  const [monthInView, setMonthInView] = useState(0);
   const enrichedMilestoneById = readModel?.milestonesById;
 
   const filteredMilestones = useMemo(() => {
@@ -224,21 +247,17 @@ export function RoadmapView({
   const hasActiveFilters = archiveVisibility !== 'active' || searchQuery.trim() !== '' || projectFilter !== 'all' || healthFilter !== 'all' || dateWindow !== 'all';
   const range = useMemo(() => getDateRange(filteredMilestones, tasks), [filteredMilestones, tasks]);
   const allDates = useMemo(() => buildDateSequence(range), [range]);
-  const monthGroups = useMemo(() => {
-    const groups: Array<{ key: string; label: string; startIndex: number; days: number }> = [];
+  const months = useMemo(() => {
+    const groups: Array<{ key: string; date: Date; startPx: number; endPx: number; width: number }> = [];
     allDates.forEach((date, index) => {
       const key = getMonthKey(date);
-      const existing = groups[groups.length - 1];
-      if (existing?.key === key) {
-        existing.days += 1;
-        return;
+      let month = groups[groups.length - 1];
+      if (month?.key !== key) {
+        month = { key, date, startPx: index * DAY_WIDTH, endPx: index * DAY_WIDTH, width: 0 };
+        groups.push(month);
       }
-      groups.push({
-        key,
-        label: date.toLocaleString(undefined, { month: 'long' }),
-        startIndex: index,
-        days: 1,
-      });
+      month.width += DAY_WIDTH;
+      month.endPx += DAY_WIDTH;
     });
     return groups;
   }, [allDates]);
@@ -256,25 +275,15 @@ export function RoadmapView({
     });
   }, [archiveVisibility, enrichedMilestoneById, filteredMilestones, projects, statusColumns, tasks]);
   const rows = useMemo<RoadmapRow[]>(() => {
-    const availableRowsHeight = Math.max(0, chartViewportHeight - HEADER_HEIGHT);
-    const baseHeights = rowSummaries.map(row => getRoadmapRowHeight(row.visibleLinkedTasks.length));
-    const totalBaseHeight = baseHeights.reduce((total, height) => total + height, 0);
-    const extraHeightPerRow = rowSummaries.length > 0 && totalBaseHeight < availableRowsHeight
-      ? (availableRowsHeight - totalBaseHeight) / rowSummaries.length
-      : 0;
     let top = HEADER_HEIGHT;
-
-    return rowSummaries.map((row, index) => {
-      const height = baseHeights[index] + extraHeightPerRow;
-      const positionedRow = {
-        ...row,
-        top,
-        height,
-      };
+    return rowSummaries.map(row => {
+      const height = getRoadmapRowHeight(row.visibleLinkedTasks.length);
+      const positionedRow = { ...row, top, height };
       top += height;
       return positionedRow;
     });
-  }, [chartViewportHeight, rowSummaries]);
+  }, [rowSummaries]);
+  const leftWidth = chartViewport.width > 0 && chartViewport.width < NARROW_VIEWPORT ? NARROW_LEFT_WIDTH : LEFT_WIDTH;
   const timelineWidth = allDates.length * DAY_WIDTH;
   const chartContentHeight = rows.length === 0
     ? 360
@@ -282,25 +291,39 @@ export function RoadmapView({
   const chartHeight = rows.length === 0
     ? 360
     : Math.max(
-        chartViewportHeight,
-        chartContentHeight + (chartContentHeight > chartViewportHeight ? CHART_PADDING_BOTTOM : 0)
+        chartViewport.height,
+        chartContentHeight + (chartContentHeight > chartViewport.height ? CHART_PADDING_BOTTOM : 0)
       );
   const handleRoadmapScrollFrame = useCallback(({ scrollLeft, scrollTop }: { scrollLeft: number; scrollTop: number }) => {
     const headerSurface = roadmapHeaderSurfaceRef.current;
     const sidebarSurface = roadmapSidebarSurfaceRef.current;
     if (headerSurface) headerSurface.style.transform = `translate3d(${-scrollLeft}px, 0, 0)`;
     if (sidebarSurface) sidebarSurface.style.transform = `translate3d(0, ${-scrollTop}px, 0)`;
-  }, []);
+    const viewportWidth = chartScrollRef.current?.clientWidth ?? 0;
+    setMonthInView(findMonthInView(months, scrollLeft, viewportWidth));
+    onScroll?.({ scrollLeft, scrollTop });
+  }, [months, onScroll]);
   const navigation = useFixedTimeSurfaceNavigation({
     scrollRef: chartScrollRef,
     rangeStart: range.start,
     dayCount: allDates.length,
     dayWidth: DAY_WIDTH,
     autoScrollKey: `${toLocalISODate(range.start)}:${toLocalISODate(range.end)}:${timelineWidth}`,
+    initialScroll,
     onScrollFrame: handleRoadmapScrollFrame,
   });
   const todayIndex = navigation.todayMarker?.index ?? -1;
-  const todayLeft = navigation.todayMarker?.center ?? null;
+  const dayColumns = useMemo(
+    () => allDates.map((date, index) => ({ date, left: index * DAY_WIDTH, width: DAY_WIDTH, isToday: index === todayIndex })),
+    [allDates, todayIndex],
+  );
+  const dayHeader = useMemo(() => allDates.map((date, index) => (
+    <DayHeaderCell key={date.getTime()} date={date} width={DAY_WIDTH} isToday={index === todayIndex} />
+  )), [allDates, todayIndex]);
+  const handleStepMonth = (direction: -1 | 1) => {
+    const chart = chartScrollRef.current;
+    if (chart) chart.scrollLeft = getMonthScrollLeft(months, monthInView + direction, chart.clientWidth);
+  };
 
   const resetFilters = () => {
     setSearchQuery('');
@@ -314,21 +337,23 @@ export function RoadmapView({
     const viewportNode = chartViewportRef.current;
     if (!viewportNode) return;
 
-    const updateViewportHeight = () => {
-      setChartViewportHeight(viewportNode.clientHeight);
+    const updateViewport = () => {
+      setChartViewport(current => current.width === viewportNode.clientWidth && current.height === viewportNode.clientHeight
+        ? current
+        : { width: viewportNode.clientWidth, height: viewportNode.clientHeight });
     };
-    updateViewportHeight();
+    updateViewport();
 
-    const observer = new ResizeObserver(updateViewportHeight);
+    const observer = new ResizeObserver(updateViewport);
     observer.observe(viewportNode);
 
     return () => {
       observer.disconnect();
     };
-  }, []);
+  }, [filteredMilestones.length === 0]);
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-col bg-gray-50">
+    <div className="flex h-full min-h-0 w-full flex-col bg-card">
       <RoadmapToolbar
         searchQuery={searchQuery}
         projectFilter={projectFilter}
@@ -338,7 +363,7 @@ export function RoadmapView({
         condensedUI={condensedUI}
         hasActiveFilters={hasActiveFilters}
         projects={projects}
-        showTimelineNavigation={todayLeft !== null}
+        periodLabel={filteredMilestones.length > 0 && months[monthInView] ? formatMonthLabel(months[monthInView].date) : ''}
         onSearchQueryChange={setSearchQuery}
         onProjectFilterChange={setProjectFilter}
         onHealthFilterChange={setHealthFilter}
@@ -346,94 +371,47 @@ export function RoadmapView({
         onArchiveVisibilityChange={setArchiveVisibility}
         onResetFilters={resetFilters}
         onAddMilestone={onAddMilestone}
-        onScrollTimelineLeft={navigation.scrollLeftByStep}
-        onScrollTimelineRight={navigation.scrollRightByStep}
+        onStepMonth={handleStepMonth}
         onScrollToToday={() => {
           navigation.scrollToToday();
         }}
       />
 
       <div className="min-h-0 flex-1 overflow-hidden">
-
         {milestones.length === 0 ? (
-          <EmptyStateCard
-            icon={<Flag className="size-5" />}
-            title="No roadmap milestones yet"
-            description="Create a milestone to group task work around a project delivery point, then track composition and date risk here."
-            action={<Button onClick={onAddMilestone}>Create first milestone</Button>}
-          />
+          <div className="empty-state-view"><EmptyStateCard {...EMPTY_STATES.milestones} onAction={onAddMilestone} /></div>
         ) : filteredMilestones.length === 0 ? (
-          <EmptyStateCard
-            icon={<Filter className="size-5" />}
-            title="No milestones match these filters or visibility settings"
-            description="Adjust the roadmap filters or enable completed work in Settings to bring milestones back into view."
-            action={<Button onClick={resetFilters} variant="outline">Reset filters</Button>}
-          />
+          <div className="empty-state-view"><EmptyStateCard {...EMPTY_STATES.milestonesFiltered} onAction={resetFilters} /></div>
         ) : (
-          <section className="flex h-full min-h-0 flex-col overflow-hidden border-t border-gray-200 bg-white">
+          <section className="flex h-full min-h-0 flex-col overflow-hidden bg-card">
             <div ref={chartViewportRef} className="relative min-h-0 flex-1 overflow-hidden">
               <RoadmapMilestoneSidebar
                 rows={rows}
-                leftWidth={LEFT_WIDTH}
+                leftWidth={leftWidth}
                 headerHeight={HEADER_HEIGHT}
                 chartHeight={chartHeight}
                 scrollContentRef={roadmapSidebarSurfaceRef}
                 statusColumns={statusColumns}
                 onAddMilestone={onAddMilestone}
                 onMilestoneClick={onMilestoneClick}
-                renderRollupBar={summary => (
-                  <MilestoneStatusComposition
-                    counts={summary.counts}
-                    totalTasks={summary.totalTasks}
-                    statusColumns={statusColumns}
-                  />
-                )}
               />
               <div
-                className={`absolute inset-x-0 top-0 z-50 h-[82px] select-none border-b border-gray-200 bg-white ${
+                className={`day-row absolute right-0 top-0 z-30 select-none overflow-hidden bg-card ${
                   navigation.isHeaderScrubbing ? 'cursor-grabbing' : 'cursor-grab'
                 }`}
+                style={{ left: leftWidth, height: HEADER_HEIGHT }}
                 onMouseDown={navigation.handleHeaderScrubStart}
               >
                 <div
                   ref={roadmapHeaderSurfaceRef}
-                  className="absolute top-0"
-                  style={{
-                    left: LEFT_WIDTH,
-                    width: timelineWidth,
-                    height: HEADER_HEIGHT,
-                  }}
+                  className="flex h-full"
+                  style={{ width: timelineWidth }}
                 >
-                  {monthGroups.map(month => (
-                    <div
-                      key={month.key}
-                      className="absolute top-0 flex h-10 items-center border-r border-gray-100 px-3 text-sm font-semibold text-gray-900"
-                      style={{
-                        left: month.startIndex * DAY_WIDTH,
-                        width: month.days * DAY_WIDTH,
-                      }}
-                    >
-                      {month.label}
-                    </div>
-                  ))}
-                  {allDates.map((date, index) => {
-                    const isToday = todayLeft !== null && index === todayIndex;
-                    return (
-                      <div
-                        key={date.toISOString()}
-                        className="absolute top-10 flex h-10 items-center justify-center border-r border-gray-100 text-xs text-gray-500"
-                        style={{ left: index * DAY_WIDTH, width: DAY_WIDTH }}
-                      >
-                        <span className={isToday ? 'rounded-md bg-gray-900 px-2 py-1 font-medium text-white' : ''}>
-                          {String(date.getDate()).padStart(2, '0')}
-                        </span>
-                      </div>
-                    );
-                  })}
+                  {dayHeader}
                 </div>
               </div>
 
-              <div ref={chartScrollRef} className={`${customScrollbarsEnabled ? 'roadmap-native-horizontal-scrollbar-hidden ' : ''}absolute bottom-0 right-0 top-0 overflow-auto`} style={{ left: LEFT_WIDTH }} onScroll={navigation.handleScroll}>
+              <div ref={chartScrollRef} className={`${customScrollbarsEnabled ? 'roadmap-native-horizontal-scrollbar-hidden ' : ''}roadmap-chart absolute bottom-0 right-0 top-0 overflow-auto`} style={{ left: leftWidth }} onScroll={navigation.handleScroll}>
                 <div
                   className="relative"
                   style={{
@@ -441,27 +419,7 @@ export function RoadmapView({
                     height: chartHeight,
                   }}
                 >
-                <div
-                  className="absolute"
-                  style={{ left: 0, top: HEADER_HEIGHT, width: timelineWidth, height: chartHeight - HEADER_HEIGHT }}
-                >
-                  {allDates.map((date, index) => (
-                    <div
-                      key={date.toISOString()}
-                      className={date.getDay() === 0 || date.getDay() === 6 ? 'absolute top-0 h-full bg-gray-50' : 'absolute top-0 h-full border-r border-gray-100'}
-                      style={{ left: index * DAY_WIDTH, width: DAY_WIDTH }}
-                    />
-                  ))}
-                </div>
-
-                {todayLeft !== null && (
-                  <div
-                    className="absolute z-10 w-px bg-gray-900"
-                    style={{ left: todayLeft, top: HEADER_HEIGHT, height: chartHeight - HEADER_HEIGHT }}
-                  >
-                    <span className="absolute -top-1 left-1/2 size-2 -translate-x-1/2 rounded-full bg-gray-900" />
-                  </div>
-                )}
+                <DayColumns days={dayColumns} />
 
                 <svg
                   className="pointer-events-none absolute z-10"
@@ -469,7 +427,7 @@ export function RoadmapView({
                 >
                   <defs>
                     <marker id="roadmap-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
-                      <path d="M0,0 L8,4 L0,8 Z" fill="#4b5563" />
+                      <path d="M0,0 L8,4 L0,8 Z" fill="light-dark(#4b5563, var(--omvra-color-icon-default))" />
                     </marker>
                   </defs>
                   {rows.flatMap(row => {
@@ -483,17 +441,16 @@ export function RoadmapView({
                       const dependencyTask = taskById.get(dependencyId) as Task;
                       const dependencyIndex = taskIndexById.get(dependencyId) || 0;
                       const taskIndex = taskIndexById.get(task.id) || 0;
-                      const fromX = getTaskLeft(dependencyTask, range.start) + getTaskWidth(dependencyTask);
-                      const toX = getTaskLeft(task, range.start);
-                      const fromY = row.top - HEADER_HEIGHT + MILESTONE_ROW_HEIGHT + dependencyIndex * TASK_ROW_HEIGHT + 23;
-                      const toY = row.top - HEADER_HEIGHT + MILESTONE_ROW_HEIGHT + taskIndex * TASK_ROW_HEIGHT + 23;
-                      const elbowX = Math.max(fromX + 12, Math.min(toX - 12, fromX + 36));
+                      const fromX = getTaskLeft(dependencyTask, range.start) + getTaskWidth(dependencyTask) - BAR_GAP;
+                      const toX = getTaskLeft(task, range.start) + BAR_GAP;
+                      const fromY = row.top - HEADER_HEIGHT + ROW_PADDING_TOP + dependencyIndex * TASK_ROW_HEIGHT + BAR_HEIGHT / 2;
+                      const toY = row.top - HEADER_HEIGHT + ROW_PADDING_TOP + taskIndex * TASK_ROW_HEIGHT + BAR_HEIGHT / 2;
                       return (
                         <path
                           key={`${row.milestone.id}-${dependencyId}-${task.id}`}
-                          d={`M ${fromX} ${fromY} H ${elbowX} V ${toY} H ${toX - 8}`}
+                          d={getDependencyPath(fromX, fromY, toX, toY)}
                           fill="none"
-                          stroke="#4b5563"
+                          stroke="light-dark(#4b5563, var(--omvra-color-icon-default))"
                           strokeWidth="1.5"
                           markerEnd="url(#roadmap-arrow)"
                         />
@@ -514,13 +471,14 @@ export function RoadmapView({
                   return (
                     <div key={row.milestone.id}>
                       <div
-                        className="absolute border-t border-gray-200"
+                        className="roadmap-row"
                         style={{ left: 0, top: row.top, width: timelineWidth, height: row.height }}
                       >
                         <button
                           type="button"
                           onClick={() => onMilestoneClick(row.milestone)}
-                          className="absolute top-4 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-900 shadow-sm hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900/20"
+                          className="roadmap-deadline"
+                          title={`${row.milestone.title} is due here`}
                           style={{ left: milestoneLeft }}
                         >
                           <span className="size-2 rotate-45" style={milestoneProjectVisual.markerStyle} />
@@ -528,20 +486,12 @@ export function RoadmapView({
                         </button>
 
                         {sortedTasks.length === 0 ? (
-                          <div className="absolute left-4 right-4 top-[64px]">
-                            <EmptyStateCard
-                              compact
-                              icon={<Flag className="size-4" />}
-                              title="No linked tasks yet"
-                              description="Link tasks to this milestone to show delivery progress and dependency context."
-                            />
-                          </div>
+                          <EmptyStateCard compact className="roadmap-row-empty" {...EMPTY_STATES.milestoneRow} onAction={() => onLinkTasks(row.milestone)} />
                         ) : sortedTasks.map((task, index) => {
                           const left = getTaskLeft(task, range.start);
                           const width = getTaskWidth(task);
                           const isLate = lateTaskIds.has(task.id);
                           const statusVisual = getStatusVisual(statusColumns, task.status);
-                          const roadmapProgress = getRoadmapStageProgress(getRoadmapStage(statusColumns, task.status));
                           const attentionKind: AttentionKind | undefined = task.blocked
                             ? 'blocked'
                             : task.status === 'under-review'
@@ -552,40 +502,35 @@ export function RoadmapView({
                           const attention = attentionKind ? getAttentionState(attentionKind) : undefined;
                           return (
                             <button
-                                  key={task.id}
-                                  type="button"
-                                  onClick={() => onTaskClick(task)}
-                                  className={`absolute z-20 flex h-8 items-center overflow-hidden rounded-md border bg-white text-left text-sm shadow-sm hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900/20 ${
-                                isLate ? 'border-red-300' : 'border-gray-300'
-                                  }`}
-                                  style={{
-                                    left,
-                                    top: MILESTONE_ROW_HEIGHT + index * TASK_ROW_HEIGHT + 9,
-                                    width,
-                                  }}
-                                  title={`${task.title} - ${attention?.label || statusVisual.label}${attention ? ` · ${attention.nextStep}` : ' · No attention action is pending.'}`}
-                                  aria-label={`${task.title}. Status: ${attention?.label || statusVisual.label}.${attention ? ` ${attention.description} Next action: ${attention.nextStep}` : ' No attention action is pending.'}`}
-                                >
-                              <span
-                                className={`absolute inset-y-0 left-0 opacity-45 ${statusVisual.backgroundClassName || ''}`}
-                                style={{
-                                  ...statusVisual.backgroundStyle,
-                                  width: `${roadmapProgress}%`,
-                                }}
-                                aria-hidden="true"
-                              />
-                              <span className="relative z-10 truncate px-3 text-gray-900">{task.title}</span>
-                              {attention && (
-                                <span className={`relative z-10 ml-auto mr-2 shrink-0 rounded border bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold ${attention.tone === 'danger' ? 'border-red-200 text-red-700' : attention.tone === 'warning' ? 'border-amber-200 text-amber-800' : 'border-blue-200 text-blue-700'}`}>
-                                  <span aria-hidden="true" className="mr-1">{attention.symbol}</span>{attention.label}
+                              key={task.id}
+                              type="button"
+                              onClick={() => onTaskClick(task)}
+                              className={`timeline-task-bar roadmap-task-bar ${statusVisual.backgroundClassName || ''} ${statusVisual.textClassName}`}
+                              data-late={isLate || undefined}
+                              data-long={width > LONG_BAR_WIDTH || undefined}
+                              style={{
+                                ...statusVisual.backgroundStyle,
+                                left: left + BAR_GAP,
+                                top: ROW_PADDING_TOP + index * TASK_ROW_HEIGHT,
+                                width: Math.max(8, width - BAR_GAP * 2),
+                              }}
+                              title={`${task.title} - ${attention?.label || statusVisual.label}${attention ? ` · ${attention.nextStep}` : ' · No attention action is pending.'}`}
+                              aria-label={`${task.title}. Status: ${attention?.label || statusVisual.label}.${attention ? ` ${attention.description} Next action: ${attention.nextStep}` : ' No attention action is pending.'}`}
+                            >
+                              <span className="timeline-task-label">
+                                <span className="timeline-task-priority shrink-0">
+                                  <img src={TASK_PRIORITY_ICONS[task.priority || 'normal'].src} alt="" aria-hidden="true" className="size-4" />
                                 </span>
-                              )}
-                              {isLate && (
-                                <span className="relative z-10 ml-auto pr-2 text-red-700">
-                                  <TriangleAlert className="size-3.5" />
-                                </span>
-                              )}
-                                </button>
+                                <span className="truncate">{task.title}</span>
+                                {attention && (
+                                  <span className="roadmap-task-attention" data-tone={attention.tone}>
+                                    <span aria-hidden="true">{attention.symbol}</span>
+                                    <span className="roadmap-task-attention-label">{attention.label}</span>
+                                  </span>
+                                )}
+                                {isLate && <span className="roadmap-task-attention" data-tone="danger"><TriangleAlert className="size-3" aria-hidden="true" /></span>}
+                              </span>
+                            </button>
                           );
                         })}
                       </div>

@@ -1,0 +1,42 @@
+/* EmptyStateCard. A page fills a view. A row sits inside a dialog section or a board. */
+.empty-state { display: flex; align-items: center; color: var(--omvra-color-text-secondary); font-family: var(--omvra-font-family); }
+.empty-state-picture, .empty-state-icon { flex: none; }
+.empty-state-icon { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: 0.625rem; background: var(--omvra-color-surface-control); }
+.empty-state-text { min-width: 0; }
+
+.empty-state[data-variant='page'] {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 32.25rem;
+  margin: 0 auto;
+  padding: 2rem;
+  flex-direction: column;
+  gap: 2rem;
+  border-radius: var(--omvra-radius-dialog);
+  text-align: center;
+}
+.empty-state[data-variant='page'] .empty-state-title { font: var(--omvra-font-weight-medium) var(--omvra-text-headline-small) var(--omvra-font-family); }
+.empty-state[data-variant='page'] .empty-state-description { margin-top: 0.25rem; font: var(--omvra-font-weight-medium) var(--omvra-text-body-relaxed) var(--omvra-font-family); text-wrap: balance; }
+
+.empty-state[data-variant='row'] {
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  padding: 0.75rem 0.75rem 0.75rem 1rem;
+  border-radius: var(--omvra-radius-surface);
+  background: var(--omvra-color-surface-canvas);
+  text-align: left;
+}
+.empty-state[data-variant='row'] .empty-state-text { flex: 1 1 12rem; }
+.empty-state[data-variant='row'] .empty-state-title { font: var(--omvra-font-weight-medium) var(--omvra-text-body) var(--omvra-font-family); }
+.empty-state[data-variant='row'] .empty-state-description { margin-top: 0.125rem; font: var(--omvra-font-weight-medium) var(--omvra-text-description-compact) var(--omvra-font-family); }
+
+/* A view that has nothing to show centres its message. */
+.empty-state-view { display: flex; height: 100%; min-height: 0; flex: 1; align-items: center; justify-content: center; overflow: auto; padding: 1.5rem; background: var(--omvra-color-surface-default); }
+/* A message over a grid that people can still use. */
+.empty-state--floating { background: var(--omvra-color-surface-default); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08), 0 0 0 1px light-dark(rgba(0, 0, 0, 0.08), var(--omvra-color-border-default)); }
+
+/* On a short window the picture goes first. */
+@media (max-height: 32rem) {
+  .empty-state[data-variant='page'] { gap: 1rem; padding: 1.25rem; }
+  .empty-state[data-variant='page'] .empty-state-picture { display: none; }
+}

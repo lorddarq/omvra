@@ -65,15 +65,8 @@ function readArray(store, key) {
 }
 
 function writeExecutionState(store, executions, events) {
-  const storedSnapshot = store?.store;
-  const storeDescriptor = Object.getOwnPropertyDescriptor(store, 'store')
-    || Object.getOwnPropertyDescriptor(Object.getPrototypeOf(store) || {}, 'store');
-  if (storedSnapshot && typeof storedSnapshot === 'object' && storeDescriptor?.set) {
-    store.store = {
-      ...storedSnapshot,
-      [EXECUTIONS_KEY]: executions,
-      [EVENTS_KEY]: events,
-    };
+  if (typeof store.setMany === 'function') {
+    store.setMany({ [EXECUTIONS_KEY]: executions, [EVENTS_KEY]: events });
     return;
   }
   store.set(EXECUTIONS_KEY, executions);
@@ -242,6 +235,33 @@ function buildAgentDelegations(store, goal) {
   });
 }
 
+// The folders of the Goal's bound projects, the primary one first.
+function readGoalRepositoryFolders(store, goal) {
+  const projects = readArray(store, 'omvra.swimlanes.v1');
+  const bindings = Array.isArray(goal?.projectBindings) ? goal.projectBindings : [];
+  return [...bindings]
+    .sort((a, b) => Number(b?.role === 'primary') - Number(a?.role === 'primary'))
+    .map(binding => projects.find(project => project?.id === binding?.projectId)?.repositoryFolder)
+    .filter(folder => typeof folder === 'string' && folder.trim());
+}
+
+// One lookup for both the preview in the Goal editor and the contract, so they cannot disagree.
+function resolveGoalSkills(store, goal, options = {}) {
+  const preferences = store.get(PREFERENCES_KEY) || {};
+  return resolveRequiredSkills(options.requirements || collectSkillRequirements(goal), {
+    skillsRoot: options.skillsRoot || preferences.skillsRoot,
+    skillRoots: preferences.skillRoots,
+    fallbackPolicy: preferences.skillFallback,
+    userDataPath: options.userDataPath || preferences.userDataPath,
+    agentSkills: options.agentSkills || preferences.agentSkills,
+    availableSkills: options.availableSkills || preferences.availableSkills,
+    repositoryFolders: readGoalRepositoryFolders(store, goal),
+  });
+}
+
+const skillFingerprint = references => JSON.stringify((Array.isArray(references) ? references : [])
+  .map(({ skillId, version, source, root, integrityHash }) => [skillId, version, source, root, integrityHash]));
+
 function buildContractPacket(store, goal, effectivePolicy, executionAttempt, now, options = {}) {
   const inputResolution = resolveGoalInputs(store, goal, {
     targetElementId: options.targetElementId,
@@ -254,14 +274,7 @@ function buildContractPacket(store, goal, effectivePolicy, executionAttempt, now
   const packet = buildGoalContractPacket({ goal, effectivePolicy, executionAttempt, now, inputResolution, capabilityResolution });
   const agentDelegations = buildAgentDelegations(store, goal);
   const skillRequirements = collectSkillRequirements(goal);
-  const preferences = store.get(PREFERENCES_KEY) || {};
-  const skillResolution = resolveRequiredSkills(skillRequirements, {
-    skillsRoot: options.skillsRoot || preferences.skillsRoot,
-    skillRoots: options.skillRoots || preferences.skillRoots,
-    userDataPath: options.userDataPath || preferences.userDataPath,
-    agentSkills: options.agentSkills || preferences.agentSkills,
-    availableSkills: options.availableSkills || preferences.availableSkills,
-  });
+  const skillResolution = resolveGoalSkills(store, goal, { ...options, requirements: skillRequirements });
   const recruitmentRequests = agentDelegations.filter(item => item.workAsSubagent === true && (item.status === 'recruitment-requested' || item.recruitmentFallback)).map(item => ({
     elementId: item.elementId,
     mode: item.mode,
@@ -419,6 +432,12 @@ function validateControlInputs({ store, goal, execution, command, payload }) {
         contractHash: payload.contractPacket?.contractHash,
       });
     }
+    if (skillFingerprint(execution.acknowledgedSkillReferences) !== skillFingerprint(payload.contractPacket?.skillReferences)) {
+      return failure('CONTRACT_STALE', 'A required skill changed after the contract was acknowledged. Review the resolved skills and acknowledge again.', {
+        skillReferences: payload.contractPacket?.skillReferences,
+        acknowledgedSkillReferences: execution.acknowledgedSkillReferences,
+      });
+    }
     const predecessors = Array.isArray(payload.predecessorStates) ? payload.predecessorStates : payload.predecessors;
     if (Array.isArray(predecessors) && predecessors.some(item => (item?.state || item) !== 'complete')) {
       return failure('DEPENDENCY_BLOCKED', 'A sequence predecessor is not complete.');
@@ -524,6 +543,12 @@ function createGoalLifecycleService({
       return failure('INTERDICTED', `Lifecycle command "${command}" is interdicted by policy.`);
     }
 
+    // The command says which skills the agent has, never where Omvra looks for its own.
+    const contractOptions = { ...payload, skillsRoot, userDataPath };
+    if (!payload.agentSkills && !payload.availableSkills) {
+      const reported = (existing?.contractPacket?.skillReferences || []).filter(reference => reference?.source === 'agent-runtime');
+      if (reported.length > 0) contractOptions.agentSkills = reported;
+    }
     const executionId = existing?.id || `execution_${randomUUID()}`;
     const execution = existing
       ? { ...existing }
@@ -542,16 +567,18 @@ function createGoalLifecycleService({
           policyRevision: effectivePolicy.sourceRevision,
           executionAttemptId: executionId,
           ...(latestExecution?.id ? { supersedesExecutionId: latestExecution.id } : {}),
-          contractPacket: buildContractPacket(store, goal, effectivePolicy, (latestExecution?.attempt || 0) + 1, now, { skillsRoot, userDataPath, ...payload }),
+          contractPacket: buildContractPacket(store, goal, effectivePolicy, (latestExecution?.attempt || 0) + 1, now, contractOptions),
           createdAt: now(),
         };
 
     const currentGoalRevision = goal.revision ?? goal.__mcpRevision ?? 0;
-    const refreshedContractPacket = buildContractPacket(store, goal, effectivePolicy, execution.attempt, now, { skillsRoot, userDataPath, ...payload });
+    const refreshedContractPacket = buildContractPacket(store, goal, effectivePolicy, execution.attempt, now, contractOptions);
     const contractPacket = command === 'dispatch'
       && execution.contractPacket
       && execution.goalRevision === currentGoalRevision
       && execution.contractPacket.contractHash === refreshedContractPacket.contractHash
+      && skillFingerprint(execution.contractPacket.skillReferences) === skillFingerprint(refreshedContractPacket.skillReferences)
+      && refreshedContractPacket.skillResolution.ok
       ? execution.contractPacket
       : refreshedContractPacket;
     const policyPayload = {
@@ -1047,4 +1074,5 @@ module.exports = {
   HANDOFFS_KEY,
   STATES,
   createGoalLifecycleService,
+  resolveGoalSkills,
 };

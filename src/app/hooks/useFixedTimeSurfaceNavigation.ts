@@ -15,7 +15,8 @@ interface UseFixedTimeSurfaceNavigationOptions {
   dayWidth: number;
   today?: Date;
   autoScrollKey?: string;
-  scrollStepPx?: number;
+  /** A position to return to instead of today. Read once, when the surface first opens. */
+  initialScroll?: { scrollLeft: number; scrollTop: number };
   onScrollFrame?: (state: { scrollLeft: number; scrollTop: number }) => void;
 }
 
@@ -28,8 +29,6 @@ interface UseFixedTimeSurfaceNavigationResult {
   handleScroll: () => void;
   scrollToDate: (date: Date, behavior?: ScrollBehavior) => number | null;
   scrollToToday: () => number | null;
-  scrollLeftByStep: () => void;
-  scrollRightByStep: () => void;
 }
 
 export function useFixedTimeSurfaceNavigation({
@@ -39,7 +38,7 @@ export function useFixedTimeSurfaceNavigation({
   dayWidth,
   today: referenceToday,
   autoScrollKey,
-  scrollStepPx = 200,
+  initialScroll,
   onScrollFrame,
 }: UseFixedTimeSurfaceNavigationOptions): UseFixedTimeSurfaceNavigationResult {
   const localToday = useLocalToday();
@@ -50,6 +49,7 @@ export function useFixedTimeSurfaceNavigation({
   const scrubStartXRef = useRef(0);
   const scrubStartScrollLeftRef = useRef(0);
   const autoScrolledKeyRef = useRef<string | null>(null);
+  const initialScrollRef = useRef(initialScroll && (initialScroll.scrollLeft > 0 || initialScroll.scrollTop > 0) ? initialScroll : null);
   const startupAutoScrollRafRef = useRef<number | null>(null);
   const startupAutoScrollTimersRef = useRef<number[]>([]);
   const scrollUpdateRafRef = useRef<number | null>(null);
@@ -150,20 +150,22 @@ export function useFixedTimeSurfaceNavigation({
     scrollToDate(today, 'auto')
   ), [scrollToDate, today]);
 
-  const scrollLeftByStep = useCallback(() => {
-    scrollRef.current?.scrollBy({ left: -scrollStepPx, behavior: 'smooth' });
-  }, [scrollRef, scrollStepPx]);
-
-  const scrollRightByStep = useCallback(() => {
-    scrollRef.current?.scrollBy({ left: scrollStepPx, behavior: 'smooth' });
-  }, [scrollRef, scrollStepPx]);
-
   useLayoutEffect(() => {
     if (!todayMarker) return;
 
     const nextKey = autoScrollKey
       ?? `${rangeStart.toISOString()}:${dayCount}:${dayWidth}:${todayMarker.center}`;
     if (autoScrolledKeyRef.current === nextKey) return;
+
+    const saved = initialScrollRef.current;
+    initialScrollRef.current = null;
+    if (saved && scrollRef.current) {
+      autoScrolledKeyRef.current = nextKey;
+      scrollRef.current.scrollLeft = saved.scrollLeft;
+      scrollRef.current.scrollTop = saved.scrollTop;
+      onScrollFrame?.({ scrollLeft: scrollRef.current.scrollLeft, scrollTop: scrollRef.current.scrollTop });
+      return;
+    }
 
     let cancelled = false;
     let attempts = 0;
@@ -206,7 +208,7 @@ export function useFixedTimeSurfaceNavigation({
       startupAutoScrollTimersRef.current.forEach(id => window.clearTimeout(id));
       startupAutoScrollTimersRef.current = [];
     };
-  }, [autoScrollKey, dayCount, dayWidth, rangeStart, scrollRef, scrollToDate, today, todayMarker]);
+  }, [autoScrollKey, dayCount, dayWidth, onScrollFrame, rangeStart, scrollRef, scrollToDate, today, todayMarker]);
 
   return {
     isHeaderScrubbing,
@@ -217,7 +219,5 @@ export function useFixedTimeSurfaceNavigation({
     handleScroll,
     scrollToDate,
     scrollToToday,
-    scrollLeftByStep,
-    scrollRightByStep,
   };
 }

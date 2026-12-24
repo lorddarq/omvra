@@ -49,7 +49,14 @@ export interface Person {
   agentInstructions?: string;
   agentOperationalInstructions?: string;
   availableForSubagentDelegation?: boolean;
+  /** The model this agent should run on. A connection that cannot offer it uses its own default. */
+  modelPreference?: string;
+  providerPreference?: AgentProvider;
+  /** Skill names, whether or not Omvra knows them. */
+  preferredSkills?: string[];
 }
+
+export type AgentProvider = 'claude' | 'codex' | 'acp';
 
 export type TaskContributionRole = 'contributor' | 'subagent';
 export type TaskContributionState = 'pending' | 'working' | 'submitted' | 'revision-requested' | 'accepted' | 'blocked';
@@ -118,6 +125,15 @@ export interface AutoArchivePolicy {
   enabledAt?: string;
 }
 
+/** Kept on a task when a person or agent is removed, so past figures can still name them. */
+export interface FormerContributor {
+  id: string;
+  name: string;
+  role?: string;
+  kind: PersonKind;
+  led: boolean;
+}
+
 export interface Task {
   completedAt?: string;
   autoArchiveSuppressed?: boolean;
@@ -139,6 +155,7 @@ export interface Task {
   projectIds?: string[]; // Projects this task belongs to
   assigneeId?: string; // Person assigned to this task
   collaboration?: TaskCollaborationV1;
+  formerContributors?: FormerContributor[];
   project?: string; // Project this task belongs to
   milestoneId?: string; // Primary roadmap milestone this task contributes to
   dependencyIds?: string[]; // Roadmap-only dependencies used for milestone planning arrows
@@ -149,6 +166,7 @@ export interface Task {
   attachments?: TaskAttachment[]; // Local file references attached to this task
   comments?: TaskComment[];
   repositoryFolder?: string;
+  needsFolder?: boolean; // Has a folder on another computer. Ignored once one is chosen here
   mcpUpdatedAt?: string;
   mcpLastActor?: string;
   archived?: boolean;
@@ -193,7 +211,7 @@ export type GoalDeliverableStatus = 'planned' | 'in-progress' | 'ready-for-revie
 export type SupportingArtifactType = 'document' | 'file' | 'url' | 'user-defined';
 
 export interface GoalRuntimeProjection {
-  execution?: { state?: string; revision?: number; attempt?: number; policyRevision?: number; executionAttemptId?: string; reconciliationRequired?: boolean; workerDelegationStatus?: 'not-required' | 'required' | 'fulfilled' | 'blocked'; workerDelegationResults?: Array<{ elementId: string; status: string; agentId?: string; agentName?: string }> } | null;
+  execution?: { state?: string; revision?: number; attempt?: number; policyRevision?: number; executionAttemptId?: string; reconciliationRequired?: boolean; contractPacket?: { skillReferences?: import('./utils/skillRoots.ts').SkillResolution[] }; workerDelegationStatus?: 'not-required' | 'required' | 'fulfilled' | 'blocked'; workerDelegationResults?: Array<{ elementId: string; status: string; agentId?: string; agentName?: string }> } | null;
   handoffs?: Array<{ id: string; deliverableId?: string; producedArtifactReferences?: Array<{ label?: string; locator?: string; format?: string }>; deliveryFacts?: Record<string, unknown>; deliveredAt?: string }>;
   effectivePolicy?: import('./utils/goalPolicy.ts').GoalPolicyV1 | null;
   policyRevision?: number;
@@ -366,6 +384,8 @@ export interface GoalElement {
   policy?: GoalPolicy;
   inputs?: GoalInputReference[];
   capabilities?: GoalCapabilityReference[];
+  /** Skills this node needs, by id. Where each one comes from is decided by Settings. */
+  requiredSkills?: import('./utils/skillRoots.ts').GoalSkillRequirement[];
   artifactReferences?: GoalArtifactReference[];
   deliverySpec?: GoalDeliverySpec;
   deliverableStatus?: GoalDeliverableStatus;
@@ -441,11 +461,13 @@ export interface TimelineSwimlane {
   subtitle?: string;
   color?: string;
   repositoryFolder?: string;
+  needsFolder?: boolean; // Has a folder on another computer. Ignored once one is chosen here
 }
 
 export interface StorageMeter {
   usedBytes: number;
-  totalBytes: number;
+  /** Null when the system does not report it. */
+  totalBytes: number | null;
   usagePercent: number;
   sourceLabel: string;
 }

@@ -2,10 +2,12 @@ import { type Dispatch, type RefObject, type SetStateAction, useCallback, useEff
 import { normalizeAutoArchivePolicy } from '../../../electron/domain/auto-archive.mjs';
 import type { Person, ProjectMilestone, Task, TaskStatus, TimelineSwimlane } from '../types.ts';
 import { swimlanes as defaultSwimlanes } from '../constants/swimlanes.ts';
-import { buildLocalMcpAddress, DEFAULT_MCP_BIND_HOST, DEFAULT_MCP_PORT } from '../constants/mcp.ts';
+import { buildLocalMcpAddress, DEFAULT_MCP_BIND_HOST, DEFAULT_MCP_PORT, normalizeMcpBindHost } from '../constants/mcp.ts';
 import { shouldBootstrapFromLocalStorage } from '../utils/canonicalHydration.js';
 import { DEFAULT_MARKDOWN_APPEARANCE, sanitizeMarkdownAppearance } from '../utils/markdownAppearance.ts';
 import { getDefaultStatusId } from '../utils/mcpPreferences.ts';
+import { sanitizeAppearance } from '../utils/appearance.ts';
+import { sanitizeSkillFallback, sanitizeSkillRoots } from '../utils/skillRoots.ts';
 import {
   getPortableStoreValue,
   hasAnyPortableLocalStorageData,
@@ -24,7 +26,9 @@ import {
   type StatusColumnState,
 } from '../utils/workspaceSanitizers.ts';
 import type { AppPreferences } from './workspaceStore.tsx';
-import { areSerializedValuesEqual, normalizeLoadStatusIds } from './workspaceSelectors.ts';
+import type { WorkspaceChangeTracker } from './workspaceChangeTracker.ts';
+import { showLoadFailed } from './workspaceSaveNotices.ts';
+import { normalizeLoadStatusIds } from './workspaceSelectors.ts';
 import {
   MILESTONES_KEY,
   PEOPLE_KEY,
@@ -118,11 +122,11 @@ export function readInitialWorkspaceState(seeds: WorkspaceSeeds): InitialWorkspa
     ),
     cleanupGoalArtifacts: Boolean(storedPreferences.cleanupGoalArtifacts),
     goalAuditArchiveDirectory: typeof storedPreferences.goalAuditArchiveDirectory === 'string' ? storedPreferences.goalAuditArchiveDirectory : '',
-    skillRoots: Array.isArray(storedPreferences.skillRoots)
-      ? storedPreferences.skillRoots.filter(item => item && typeof item.root === 'string' && item.root.trim()).map(item => ({ root: item.root.trim(), source: typeof item.source === 'string' ? item.source : 'omvra-configured' }))
-      : [],
+    skillRoots: sanitizeSkillRoots(storedPreferences.skillRoots),
+    skillFallback: sanitizeSkillFallback(storedPreferences.skillFallback),
     customScrollbarsEnabled: storedPreferences.customScrollbarsEnabled !== false,
     condensedUI: storedPreferences.condensedUI === true,
+    appearance: sanitizeAppearance(storedPreferences.appearance),
     performanceLoggingEnabled: storedPreferences.performanceLoggingEnabled === true,
     updateChannel: storedPreferences.updateChannel === 'rc' ? 'rc' : 'stable',
     markdownAppearance: sanitizeMarkdownAppearance(storedPreferences.markdownAppearance, DEFAULT_MARKDOWN_APPEARANCE),
@@ -130,7 +134,7 @@ export function readInitialWorkspaceState(seeds: WorkspaceSeeds): InitialWorkspa
     mcpCapabilityProfile: storedPreferences.mcpCapabilityProfile === 'task_write' || storedPreferences.mcpCapabilityProfile === 'admin'
       ? storedPreferences.mcpCapabilityProfile
       : 'read_only',
-    mcpBindHost: typeof storedPreferences.mcpBindHost === 'string' ? storedPreferences.mcpBindHost : DEFAULT_MCP_BIND_HOST,
+    mcpBindHost: normalizeMcpBindHost(typeof storedPreferences.mcpBindHost === 'string' ? storedPreferences.mcpBindHost : undefined),
     mcpPort: Number.isFinite(Number(storedPreferences.mcpPort)) ? Number(storedPreferences.mcpPort) : DEFAULT_MCP_PORT,
     mcpServerAddress: typeof storedPreferences.mcpServerAddress === 'string'
       ? storedPreferences.mcpServerAddress
@@ -216,7 +220,7 @@ interface WorkspaceHydrationOptions {
   preferencesRef: RefObject<AppPreferences>;
   goalPolicyRef: RefObject<GoalPolicyV1>;
   pendingCanonicalWritesRef: RefObject<Record<string, number>>;
-  suppressNextPersistRef: RefObject<Record<string, boolean>>;
+  changeTracker: WorkspaceChangeTracker;
 }
 
 export function useCanonicalWorkspaceHydration(options: WorkspaceHydrationOptions): void {
@@ -236,7 +240,7 @@ export function useCanonicalWorkspaceHydration(options: WorkspaceHydrationOption
     preferencesRef,
     goalPolicyRef,
     pendingCanonicalWritesRef,
-    suppressNextPersistRef,
+    changeTracker,
   } = options;
 
   // Applies an external snapshot (initial hydration or a store/did-change
@@ -255,6 +259,16 @@ export function useCanonicalWorkspaceHydration(options: WorkspaceHydrationOption
     let nextProjects = timelineSwimlanesRef.current || [];
     let nextStatusColumns = statusColumnsRef.current || defaultSwimlanes;
     const blockedKeys: string[] = [];
+    // React may run an updater twice with the same state; the tracker must take the value in once.
+    const applyExternal = <T,>(key: string, stored: unknown, cleaned: T) => {
+      let applied: { previous: T; next: T } | null = null;
+      return (previous: T): T => {
+        if (applied?.previous !== previous) {
+          applied = { previous, next: changeTracker.applyExternal(key, stored, cleaned, previous) };
+        }
+        return applied.next;
+      };
+    };
 
     if (exportedProjects !== undefined) {
       if (pendingCanonicalWritesRef.current?.[SWIMLANES_KEY]) {
@@ -262,11 +276,7 @@ export function useCanonicalWorkspaceHydration(options: WorkspaceHydrationOption
       } else {
         nextProjects = sanitizeTimelineSwimlanes(exportedProjects, seeds.timelineSwimlanes);
         mirrorCanonicalJsonToLocalStorage(SWIMLANES_KEY, nextProjects);
-        setTimelineSwimlanes(previous => {
-          if (areSerializedValuesEqual(previous, nextProjects)) return previous;
-          suppressNextPersistRef.current[SWIMLANES_KEY] = true;
-          return nextProjects;
-        });
+        setTimelineSwimlanes(applyExternal(SWIMLANES_KEY, exportedProjects, nextProjects));
       }
     }
     if (exportedPeople !== undefined) {
@@ -275,11 +285,7 @@ export function useCanonicalWorkspaceHydration(options: WorkspaceHydrationOption
       } else {
         const nextPeople = sanitizePeople(exportedPeople, seeds.people);
         mirrorCanonicalJsonToLocalStorage(PEOPLE_KEY, nextPeople);
-        setPeople(previous => {
-          if (areSerializedValuesEqual(previous, nextPeople)) return previous;
-          suppressNextPersistRef.current[PEOPLE_KEY] = true;
-          return nextPeople;
-        });
+        setPeople(applyExternal(PEOPLE_KEY, exportedPeople, nextPeople));
       }
     }
     if (exportedMilestones !== undefined) {
@@ -288,11 +294,7 @@ export function useCanonicalWorkspaceHydration(options: WorkspaceHydrationOption
       } else {
         const nextMilestones = sanitizeMilestones(exportedMilestones, nextProjects, seeds.milestones);
         mirrorCanonicalJsonToLocalStorage(MILESTONES_KEY, nextMilestones);
-        setMilestones(previous => {
-          if (areSerializedValuesEqual(previous, nextMilestones)) return previous;
-          suppressNextPersistRef.current[MILESTONES_KEY] = true;
-          return nextMilestones;
-        });
+        setMilestones(applyExternal(MILESTONES_KEY, exportedMilestones, nextMilestones));
       }
     }
     if (exportedStatusColumns !== undefined) {
@@ -304,11 +306,7 @@ export function useCanonicalWorkspaceHydration(options: WorkspaceHydrationOption
           pipelineLoadStatusIds: exportedPreferences?.pipelineLoadStatusIds,
         });
         mirrorCanonicalJsonToLocalStorage(STATUS_COLUMNS_KEY, nextStatusColumns);
-        setStatusColumns(previous => {
-          if (areSerializedValuesEqual(previous, nextStatusColumns)) return previous;
-          suppressNextPersistRef.current[STATUS_COLUMNS_KEY] = true;
-          return nextStatusColumns;
-        });
+        setStatusColumns(applyExternal(STATUS_COLUMNS_KEY, exportedStatusColumns, nextStatusColumns));
       }
     }
     if (exportedPreferences !== undefined) {
@@ -317,11 +315,7 @@ export function useCanonicalWorkspaceHydration(options: WorkspaceHydrationOption
       } else {
         const nextPreferences = sanitizeAppPreferences(exportedPreferences, nextStatusColumns, preferencesRef.current);
         mirrorCanonicalJsonToLocalStorage(PREFERENCES_KEY, nextPreferences);
-        setPreferences(previous => {
-          if (areSerializedValuesEqual(previous, nextPreferences)) return previous;
-          suppressNextPersistRef.current[PREFERENCES_KEY] = true;
-          return nextPreferences;
-        });
+        setPreferences(applyExternal(PREFERENCES_KEY, exportedPreferences, nextPreferences));
       }
     }
     if (exportedGoalPolicy !== undefined) {
@@ -330,11 +324,7 @@ export function useCanonicalWorkspaceHydration(options: WorkspaceHydrationOption
       } else {
         const repairedGoalPolicy = sanitizeGoalPolicy(exportedGoalPolicy, goalPolicyRef.current || undefined).policy;
         mirrorCanonicalJsonToLocalStorage(GOAL_POLICY_KEY, repairedGoalPolicy);
-        setGoalPolicy(previous => {
-          if (areSerializedValuesEqual(previous, repairedGoalPolicy)) return previous;
-          suppressNextPersistRef.current[GOAL_POLICY_KEY] = true;
-          return repairedGoalPolicy;
-        });
+        setGoalPolicy(applyExternal(GOAL_POLICY_KEY, exportedGoalPolicy, repairedGoalPolicy));
       }
     }
     if (exportedTasks !== undefined) {
@@ -343,15 +333,11 @@ export function useCanonicalWorkspaceHydration(options: WorkspaceHydrationOption
       } else {
         const nextTasks = sanitizeTasks(exportedTasks, nextProjects, seeds.tasks);
         mirrorCanonicalJsonToLocalStorage(TASKS_KEY, nextTasks);
-        setTasks(previous => {
-          if (areSerializedValuesEqual(previous, nextTasks)) return previous;
-          suppressNextPersistRef.current[TASKS_KEY] = true;
-          return nextTasks;
-        });
+        setTasks(applyExternal(TASKS_KEY, exportedTasks, nextTasks));
       }
     }
     return blockedKeys;
-  }, [goalPolicyRef, pendingCanonicalWritesRef, preferencesRef, seeds, setGoalPolicy, setMilestones, setPeople, setPreferences, setStatusColumns, setTasks, setTimelineSwimlanes, statusColumnsRef, suppressNextPersistRef, timelineSwimlanesRef]);
+  }, [changeTracker, goalPolicyRef, pendingCanonicalWritesRef, preferencesRef, seeds, setGoalPolicy, setMilestones, setPeople, setPreferences, setStatusColumns, setTasks, setTimelineSwimlanes, statusColumnsRef, timelineSwimlanesRef]);
 
   useEffect(() => {
     let cancelled = false;
@@ -359,7 +345,11 @@ export function useCanonicalWorkspaceHydration(options: WorkspaceHydrationOption
       if (typeof window !== 'undefined') {
         try {
           const exported = await readCanonicalWorkspaceSnapshot();
-          if (cancelled || !exported || typeof exported !== 'object') return;
+          if (cancelled) return;
+          if (!exported || typeof exported !== 'object') throw new Error('The workspace store returned no data.');
+          CANONICAL_WORKSPACE_KEYS
+            .filter(key => getPortableStoreValue(exported, key) === undefined)
+            .forEach(key => changeTracker.startEmpty(key));
           if (!hasCanonicalWorkspaceData(exported) && hasAnyPortableLocalStorageData()) {
             const migratedProjects = sanitizeTimelineSwimlanes(safeReadLocalStorageJSON(SWIMLANES_KEY, seeds.timelineSwimlanes), seeds.timelineSwimlanes);
             const migratedPeople = sanitizePeople(safeReadLocalStorageJSON(PEOPLE_KEY, seeds.people), seeds.people);
@@ -378,6 +368,10 @@ export function useCanonicalWorkspaceHydration(options: WorkspaceHydrationOption
             return;
           }
           syncCanonicalWorkspaceFromExport(exported);
+        } catch (error) {
+          // The tracker has no starting point now, so nothing can overwrite the stored workspace.
+          console.error('[workspace] Load failed:', error);
+          if (!cancelled && window.electron) showLoadFailed();
         } finally {
           if (!cancelled) setHasHydratedCanonicalWorkspace(true);
         }
@@ -387,7 +381,7 @@ export function useCanonicalWorkspaceHydration(options: WorkspaceHydrationOption
     };
     void hydrateFromCanonicalStore();
     return () => { cancelled = true; };
-  }, [preferencesRef, seeds, setGoalPolicy, setHasHydratedCanonicalWorkspace, setMilestones, setPeople, setPreferences, setStatusColumns, setTasks, setTimelineSwimlanes, syncCanonicalWorkspaceFromExport]);
+  }, [changeTracker, preferencesRef, seeds, setGoalPolicy, setHasHydratedCanonicalWorkspace, setMilestones, setPeople, setPreferences, setStatusColumns, setTasks, setTimelineSwimlanes, syncCanonicalWorkspaceFromExport]);
 
   useEffect(() => {
     if (!hasHydratedCanonicalWorkspace) return;

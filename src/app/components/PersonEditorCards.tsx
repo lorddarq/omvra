@@ -29,10 +29,6 @@ interface AgentEditorCardProps extends PersonEditorCardProps {
   onAgentOperationalInstructionsChange: (instructions: string) => void;
 }
 
-export function PersonEditorCard(props: PersonEditorCardProps) {
-  return <BasePersonEditorCard {...props} />;
-}
-
 export function AgentEditorCard(props: AgentEditorCardProps) {
   return <BasePersonEditorCard {...props} showAgentInstructions />;
 }
@@ -103,7 +99,7 @@ function BasePersonEditorCard({
           fieldClassName={compact ? 'min-h-[112px] resize-y text-sm' : 'min-h-[120px] resize-y'}
           sectionClassName={compact ? 'space-y-1' : 'space-y-2'}
           labelClassName={compact ? 'text-xs' : undefined}
-          descriptionClassName="text-xs text-gray-500"
+          descriptionClassName="text-xs text-[var(--omvra-color-text-secondary)]"
         />
       )}
     </div>

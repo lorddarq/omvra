@@ -1,6 +1,7 @@
 const {POLICY_KEY}=require('../services/agent-work-maintenance.cjs');
 const { STORAGE_KEY } = require('../services/agent-work-migration.cjs');
 const { SESSION_BINDINGS_KEY, SESSION_EVENTS_KEY } = require('../domain/agent-runtime-session-service.cjs');
+const { createWorkspaceStorageService } = require('../services/workspace-storage-service.cjs');
 function setNestedValue(target, key, value) {
   const segments = key.split('.').filter(Boolean);
   if (segments.length === 0) return;
@@ -17,7 +18,8 @@ function setNestedValue(target, key, value) {
   });
 }
 
-function registerStoreIpcHandlers({ ipcMain, store, preferencesKey, onPreferencesSet, onStoreMutation, agentWorkManaged = false }) {
+function registerStoreIpcHandlers({ ipcMain, store, preferencesKey, onPreferencesSet, onStoreMutation, onStoreMutationSettled, agentWorkManaged = false }) {
+  const storage = typeof store.applyChanges === 'function' ? store : createWorkspaceStorageService(store);
   const protect = keys => {
     if(!agentWorkManaged && !store.get(STORAGE_KEY)) return;
     if(keys.some(key=>[POLICY_KEY,STORAGE_KEY,SESSION_BINDINGS_KEY,SESSION_EVENTS_KEY].some(retired=>key===retired || retired.startsWith(`${key}.`) || key.startsWith(`${retired}.`)))) throw Object.assign(new Error('AGENT_WORK_LEGACY_WRITE_FORBIDDEN'),{code:'AGENT_WORK_LEGACY_WRITE_FORBIDDEN'});
@@ -29,7 +31,8 @@ function registerStoreIpcHandlers({ ipcMain, store, preferencesKey, onPreference
         return undefined;
       }
     }
-    return store.get(key);
+    // The reply is copied on its way to the interface, so shared memory is safe to pass on.
+    return typeof store.read === 'function' ? store.read(key) : store.get(key);
   };
   ipcMain.handle('store/get', (_, key) => read(key));
   ipcMain.handle('store/get-many', (_, keys) => {
@@ -53,26 +56,7 @@ function registerStoreIpcHandlers({ ipcMain, store, preferencesKey, onPreference
     if (entries.length === 0) return { count: 0 };
     if (typeof onStoreMutation === 'function') onStoreMutation(entries.map(([key]) => key));
 
-    const storedSnapshot = store.store;
-    const current = storedSnapshot && typeof storedSnapshot === 'object' ? storedSnapshot : {};
-    const next = { ...current };
-    entries.forEach(([key, value]) => setNestedValue(next, key, value));
-
-    let storeDescriptor;
-    let storePrototype = store;
-    while (storePrototype && !storeDescriptor) {
-      storeDescriptor = Object.getOwnPropertyDescriptor(storePrototype, 'store');
-      storePrototype = Object.getPrototypeOf(storePrototype);
-    }
-    if (storeDescriptor?.set) {
-      try {
-        store.store = next;
-      } catch {
-        entries.forEach(([key, value]) => store.set(key, value));
-      }
-    } else {
-      entries.forEach(([key, value]) => store.set(key, value));
-    }
+    storage.setMany(Object.fromEntries(entries));
 
     const preferenceEntry = entries.find(([key]) => key === preferencesKey);
     if (preferenceEntry && typeof onPreferencesSet === 'function') {
@@ -80,6 +64,26 @@ function registerStoreIpcHandlers({ ipcMain, store, preferencesKey, onPreference
     }
     return { count: entries.length };
   });
+  const applyChanges = changes => {
+    try {
+      const { documents, ...result } = storage.applyChanges(changes, { onBeforeWrite: onStoreMutation });
+      if (documents[preferencesKey] && typeof onPreferencesSet === 'function') onPreferencesSet(documents[preferencesKey]);
+      return result;
+    } finally {
+      // A failed write must not leave its keys behind to mislabel the next change.
+      onStoreMutationSettled?.();
+    }
+  };
+  ipcMain.handle('store/apply-changes', (_, payload) => applyChanges(payload?.changes));
+  // Used only while a window closes, when there is no time left to wait for a reply.
+  ipcMain.on?.('store/apply-changes-sync', (event, payload) => {
+    try {
+      event.returnValue = applyChanges(payload?.changes);
+    } catch (error) {
+      event.returnValue = { ok: false, error: error?.message || String(error) };
+    }
+  });
+  ipcMain.handle('store/usage', () => storage.getUsage());
   ipcMain.handle('store/delete', (_, key) => {
     protect([key]);
     if (typeof onStoreMutation === 'function' && typeof key === 'string') onStoreMutation([key]);

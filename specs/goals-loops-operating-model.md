@@ -208,6 +208,16 @@ A failure to read the bundled catalog is diagnostic, not an automatic Goal block
 
 The resolved source, root identifier, version, integrity hash, and fallback reason must be visible before dispatch and durable in execution history. External sources must not be downloaded, installed, or executed implicitly during goal setup. A required skill that is unavailable, ambiguous, invalid, or incompatible pauses setup with a typed missing-skill result.
 
+Implemented rules (`electron/services/skill-service.cjs`, `resolveRequiredSkills`):
+
+- **Order.** Enabled folders in the user's order → Omvra-bundled → agent-reported → the bound projects' `.agents/skills`, `.claude/skills` and `.codex/skills` → Omvra's data folder. An empty list and a list with every folder off are the same.
+- **Fallback policy.** `omvra.preferences.v1` holds `skillRoots` and `skillFallback`. `chain` (default) continues down the order for the same `skillId`; `stop` blocks a Goal whose skill is not in the enabled folders. `stop` applies to Goals, not to the skills named in an agent's task instructions.
+- **Fallback reasons** on each resolved reference: `no-configured-roots`, `configured-root-miss`, `configured-root-untrusted`, `configured-root-incompatible`.
+- **Blocking results:** `MISSING_SKILL`, `FALLBACK_NOT_ALLOWED`, `INCOMPATIBLE_SKILL`, `CONFLICTING_SKILL`, `UNTRUSTED_SKILL`, `INTEGRITY_FAILURE`, `INVALID_MANIFEST`, `SKILL_PERMISSION_DENIED`. **Diagnostics that do not block:** `ROOT_NOT_FOUND`, `ROOT_UNREADABLE`, `INVALID_MANIFEST`, `DUPLICATE_SKILL`.
+- **Same id twice.** Across folders, the first one wins. Two different skills under one id in the same folder are a conflict.
+- **Trust.** Adding a folder without a manifest trusts its skills. With a manifest, each skill needs `trustStatus: "trusted"`. A folder marked untrusted overrides its manifest. Skill files may not lie outside their folder, also not through a link.
+- **Acknowledgement.** Dispatch looks the skills up again. A changed version, source, folder or hash returns `CONTRACT_STALE` until the contract is acknowledged again. Lifecycle commands may report `agentSkills`, but cannot set the folders.
+
 The settings surface should live under an Agents & Skills section, alongside agent/persona configuration. It should show the bundled read-only location, the ordered settings-designated roots, the empty-settings fallback chain, discovered skill versions, integrity/trust status, and refresh/validation actions. Goal setup and agent preflight should show which skill source will be used, which are missing, whether a local override is taking precedence, and why a fallback was selected.
 
 The skill manifest should be small and typed at minimum: `skillId`, `version`, `name`, `summary`, `supportedStages`, `supportedPersonas`, `entrypoint`, `source`, `integrityHash`, and `trustStatus`. Skill prose remains advisory content inside the generated contract; it cannot override system, safety, goal policy, or acceptance rules.

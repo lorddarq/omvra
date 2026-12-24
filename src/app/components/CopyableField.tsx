@@ -34,7 +34,7 @@ export function CopyableField({
           id={id}
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          className="h-10 min-w-0 flex-1"
+          className="min-w-0 flex-1"
         />
         <Button type="button" variant="outline" onClick={onCopy} className="shrink-0">
         <FilesCopyIcon className="mr-2 h-4 w-4" />
@@ -42,7 +42,7 @@ export function CopyableField({
         </Button>
       </div>
       {description && (
-        <p className="break-words text-xs text-gray-500 [overflow-wrap:anywhere]">
+        <p className="break-words text-xs text-[var(--omvra-color-text-secondary)] [overflow-wrap:anywhere]">
           {description}
         </p>
       )}

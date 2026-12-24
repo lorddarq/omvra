@@ -1,3 +1,4 @@
+import { Button } from './ui/button';
 import { Fragment, useRef, useState, type RefObject } from 'react';
 import { useDragLayer, useDrop } from 'react-dnd';
 import { GripVertical } from 'lucide-react';
@@ -10,11 +11,15 @@ import {
   type TaskDropIndicator,
 } from '../components/DraggableTaskCard';
 import { ColumnDialog } from '../components/dialogs/ColumnDialog';
+import { useWorkspaceSelector } from '../store/workspaceStore.tsx';
+import { describeColumnDelete } from '../utils/deleteSummaries';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 
 interface DroppableColumnProps {
   swimlane: StatusColumn;
   tasks: Task[];
+  /** A search or filter is on, so an empty column may still hold tasks. */
+  isFiltered?: boolean;
   swimlanes: StatusColumn[];
   people: Person[];
   columnDragHandleRef?: RefObject<HTMLButtonElement | null>;
@@ -80,7 +85,7 @@ function KanbanColumnHeader({
         <Tooltip>
           <TooltipTrigger asChild>
             <button ref={columnDragHandleRef} type="button" className="kanban-column-drag-handle" aria-label={`Drag ${swimlane.title || 'column'} column`}>
-              <GripVertical className="size-4" />
+              <GripVertical className="size-4" aria-hidden="true" />
             </button>
           </TooltipTrigger>
           <TooltipContent side="bottom">Drag to reorder column</TooltipContent>
@@ -95,9 +100,9 @@ function KanbanColumnHeader({
       </div>
       <Tooltip>
         <TooltipTrigger asChild>
-          <button className="kanban-column-edit-control" onClick={onEdit} aria-label={`Edit ${swimlane.title} column`} type="button">
+          <Button variant="link" onClick={onEdit} aria-label={`Edit ${swimlane.title} column`} type="button">
             Edit
-          </button>
+          </Button>
         </TooltipTrigger>
         <TooltipContent side="bottom">Edit {swimlane.title} column</TooltipContent>
       </Tooltip>
@@ -113,9 +118,9 @@ function KanbanAddTaskRow({ onAddTask }: KanbanAddTaskRowProps) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <button onClick={onAddTask} className="kanban-add-task-row" type="button">
+        <Button variant="create" className="w-full border-dashed" onClick={onAddTask} type="button">
           <span>Add Task</span>
-        </button>
+        </Button>
       </TooltipTrigger>
       <TooltipContent side="bottom">Add task to this column</TooltipContent>
     </Tooltip>
@@ -125,6 +130,7 @@ function KanbanAddTaskRow({ onAddTask }: KanbanAddTaskRowProps) {
 export function DroppableColumn({
   swimlane,
   tasks: swimlaneTasks,
+  isFiltered = false,
   swimlanes,
   people,
   columnDragHandleRef,
@@ -178,6 +184,8 @@ export function DroppableColumn({
 
   // Column dialog state
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  // The board may be filtered. Deleting moves every task in the column, so count them all.
+  const allTasks = useWorkspaceSelector(state => state.tasks);
 
   const handleSaveColumn = (updates: Omit<StatusColumn, 'id'>) => onUpdateColumn?.(swimlane.id, updates);
 
@@ -210,6 +218,7 @@ export function DroppableColumn({
         onSave={handleSaveColumn}
         onDelete={onDeleteColumn ? handleDeleteColumn : undefined}
         column={swimlane}
+        deleteDescription={isDialogOpen ? describeColumnDelete(swimlane.id, swimlanes, allTasks) : undefined}
       />
 
       {/* Task cards */}
@@ -218,6 +227,10 @@ export function DroppableColumn({
         className={`kanban-column-task-list ${isOver && canDrop ? 'is-over' : ''}`}
       >
         <KanbanAddTaskRow onAddTask={() => onAddTask(swimlane.id as TaskStatus)} />
+
+        {swimlaneTasks.length === 0 && (
+          <p className="kanban-column-empty">{isFiltered ? 'No matches' : 'No tasks yet'}</p>
+        )}
 
         {swimlaneTasks.map((task, index) => (
           <Fragment key={task.id}>

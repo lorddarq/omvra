@@ -5,6 +5,7 @@ const { registerStoreIpcHandlers } = require('./store.cjs');
 const { registerGoalIpcHandlers } = require('./goals.cjs');
 const { registerDocumentIpcHandlers, sanitizePdfFileName } = require('./documents.cjs');
 const { registerAttachmentIpcHandlers } = require('./attachments.cjs');
+const { registerSkillIpcHandlers } = require('./skills.cjs');
 const { registerExternalLinkIpcHandlers } = require('./external-links.cjs');
 const { registerRuntimeIpcHandlers } = require('./runtime.cjs');
 const { registerAgentRuntimeIpcHandlers } = require('./agent-runtime.cjs');
@@ -40,7 +41,7 @@ test('store registrar preserves channels and reports preference writes after per
   assert.equal(handlers.get('store/set')(null, 'preferences', value), value);
   assert.equal(store.get('preferences'), value);
   assert.equal(persistedValue, value);
-  assert.deepEqual([...handlers.keys()].sort(), ['store/delete', 'store/export', 'store/get', 'store/get-many', 'store/set', 'store/set-many']);
+  assert.deepEqual([...handlers.keys()].sort(), ['store/apply-changes', 'store/delete', 'store/export', 'store/get', 'store/get-many', 'store/set', 'store/set-many', 'store/usage']);
 });
 
 test('store registrar batches workspace writes into one store assignment', () => {
@@ -95,6 +96,28 @@ test('store registrar reports renderer mutation keys without reading the whole s
   handlers.get('store/delete')(null, 'filters');
 
   assert.deepEqual(mutations, [['tasks'], ['people', 'projects'], ['filters']]);
+});
+
+test('store registrar applies record changes, hints only written keys and clears hints after a failure', () => {
+  const { handlers, ipcMain } = createIpcHarness();
+  let persisted = { omvra: { tasks: { v1: [{ id: 'a', title: 'A' }] } } };
+  let fail = false;
+  const hints = [];
+  let settled = 0;
+  const store = {
+    get: () => undefined,
+    get store() { return structuredClone(persisted); },
+    set store(value) { if (fail) throw new Error('disk full'); persisted = value; },
+  };
+  registerStoreIpcHandlers({ ipcMain, store, preferencesKey: 'preferences', onStoreMutation: keys => hints.push(keys), onStoreMutationSettled: () => { settled += 1; } });
+  const edit = (title, base) => ({ changes: [{ type: 'update', key: 'omvra.tasks.v1', id: 'a', set: { title }, unset: [], base: { title: base } }] });
+
+  assert.equal(handlers.get('store/apply-changes')(null, edit('B', 'A')).ok, true);
+  assert.equal(persisted.omvra.tasks.v1[0].title, 'B');
+  fail = true;
+  assert.throws(() => handlers.get('store/apply-changes')(null, edit('C', 'B')), /disk full/);
+  assert.deepEqual(hints, [['omvra.tasks.v1'], ['omvra.tasks.v1']]);
+  assert.equal(settled, 2);
 });
 
 test('store registrar reads only requested keys', () => {
@@ -178,7 +201,7 @@ test('document and attachment registrars keep invalid inputs fail-safe', async (
   const fs = { promises: { stat: async () => { throw new Error('not found'); } } };
   const shell = { showItemInFolder: () => {} };
   registerDocumentIpcHandlers({ ipcMain, BrowserWindow, dialog, fs, shell });
-  registerAttachmentIpcHandlers({ ipcMain, app: { getPath: () => '/tmp' }, dialog, fs, path: require('node:path'), shell });
+  registerAttachmentIpcHandlers({ ipcMain, dialog, fs, shell, attachments: {} });
 
   assert.equal(sanitizePdfFileName('unsafe/name'), 'unsafe-name.pdf');
   assert.deepEqual(await handlers.get('tasks/export-pdf')({}, {}), { success: false, error: 'PDF content is missing.' });
@@ -200,7 +223,7 @@ test('external-link and runtime registrars preserve denial behavior', async () =
 
   assert.deepEqual(await handlers.get('open-external')(null, 'file:///tmp/private'), { success: false, error: 'Invalid protocol' });
   assert.equal(opened, false);
-  assert.equal(handlers.get('mcp/restart-server')().success, false);
+  assert.equal((await handlers.get('mcp/restart-server')()).success, false);
   assert.deepEqual(handlers.get('app/get-runtime-info')(), { name: 'Omvra' });
 });
 
@@ -214,6 +237,7 @@ test('agent runtime registrar validates writes and keeps custom schemes behind i
     store,
     shell: { openExternal: async url => { opened = url; } },
     evaluateAgentRuntimeGovernance: payload => ({ ok: true, bindingId: payload.bindingId, action: 'warn' }),
+    readAgentWorkHistory: async () => ({ ok: true, sessions: [], attempts: [] }),
     continueAgentRuntimeTaskSession: bindingId => ({ ok: true, bindingId }),
     resolveManagedWorkspace: taskId => ({ workspacePath: `/tmp/agent-workspaces/${taskId}`, source: 'scratch-workspace' }),
   });
@@ -231,6 +255,7 @@ test('agent runtime registrar validates writes and keeps custom schemes behind i
   assert.equal(handlers.has('agent-runtime/test-connection'), true);
   assert.deepEqual((await handlers.get('agent-runtime/resolve-managed-workspace')(null, 'task-1')).value, { workspacePath: '/tmp/agent-workspaces/task-1', source: 'scratch-workspace' });
   assert.deepEqual(await handlers.get('agent-runtime/sessions/evaluate-governance')(null, { bindingId: 'binding-1' }), { ok: true, bindingId: 'binding-1', action: 'warn' });
+  assert.deepEqual(await handlers.get('agent-runtime/sessions/work-history')(), { ok: true, sessions: [], attempts: [] });
   assert.deepEqual(await handlers.get('agent-runtime/sessions/continue-task')(null, 'binding-1'), { ok: true, bindingId: 'binding-1' });
 });
 
@@ -292,4 +317,50 @@ test('runtime request IPC preserves permission arrays and numeric zero through r
   const response={action:'accept',content:{approved:true}};
   assert.equal((await handlers.get('agent-runtime/sessions/respond')(null,{bindingId:'b',requestId:requests[0].requestId,result:response})).ok,true);
   assert.deepEqual(submitted,{bindingId:'b',requestId:0,result:response});
+});
+
+test('skill registrar lists known skills and the names an agent already uses', () => {
+  const { handlers, ipcMain } = createIpcHarness();
+  registerSkillIpcHandlers({ ipcMain, getOptions: () => ({ skillsRoot: require('node:path').join(__dirname, '../../src/skills') }) });
+  const result = handlers.get('skills/describe')(null, 'Run `npm`, then use `house-style`.');
+  assert.ok(result.known.length > 0);
+  assert.deepEqual(result.named, ['house-style']);
+  const known = handlers.get('skills/describe')(null, `Use \`${result.known[0]}\`.`);
+  assert.deepEqual(known.named, [result.known[0]]);
+});
+
+test('skill registrar answers each requirement in order and passes on only known text fields', () => {
+  const { handlers, ipcMain } = createIpcHarness();
+  const asked = [];
+  registerSkillIpcHandlers({ ipcMain, getOptions: () => ({}), resolveGoalSkills: (goalId, requirements) => {
+    asked.push([goalId, ...requirements]);
+    return requirements[0].skillId === 'gone'
+      ? { skills: [], blockingResults: [{ code: 'MISSING_SKILL' }] }
+      : { skills: [{ skillId: 'review', version: '0.0.0', source: 'omvra-configured', root: '/skills' }], blockingResults: [] };
+  } });
+  const result = handlers.get('skills/resolve-for-goal')(null, { goalId: 'g', requirements: [{ skillId: ' review ', version: 2, root: '/other' }, { skillId: 'gone' }, null, {}] });
+  assert.deepEqual(asked, [['g', { skillId: 'review' }], ['g', { skillId: 'gone' }]]);
+  assert.deepEqual(result, [
+    { ok: true, skillId: 'review', version: null, source: 'omvra-configured', root: '/skills', fallback: null },
+    { ok: false, skillId: 'gone', code: 'MISSING_SKILL' },
+  ]);
+  assert.deepEqual(handlers.get('skills/resolve-for-goal')(null, undefined), []);
+  assert.deepEqual(handlers.get('skills/inspect-roots')(null, 'nonsense'), []);
+});
+
+test('skill registrar lists skills for picking and passes only plain values to the importer', async () => {
+  const { handlers, ipcMain } = createIpcHarness();
+  const path = require('node:path');
+  registerSkillIpcHandlers({
+    ipcMain,
+    getOptions: () => ({ skillsRoot: path.join(__dirname, '../../src/skills'), documentsPath: path.join(__dirname, 'nowhere'), homePath: __dirname }),
+    dialog: { showOpenDialog: async () => ({ canceled: true, filePaths: ['/ignored'] }) },
+  });
+  const { skills, folder } = handlers.get('skills/catalog')();
+  assert.ok(skills.length > 0);
+  assert.ok(skills.every(skill => skill.summary && skill.problem === null));
+  assert.deepEqual([folder.label, folder.isNew], ['nowhere/skills', true]);
+  assert.deepEqual(await handlers.get('skills/pick-files')(null, 'files'), []);
+  assert.deepEqual(handlers.get('skills/inspect-files')(null, [null, 5, 'relative.md']), []);
+  assert.deepEqual((await handlers.get('skills/import-files')(null, 'nonsense')).saved, []);
 });

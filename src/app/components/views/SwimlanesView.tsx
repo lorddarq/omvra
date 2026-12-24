@@ -2,6 +2,7 @@ import { Fragment, useMemo, useRef, useState } from 'react';
 import { useDrag, useDragLayer, useDrop } from 'react-dnd';
 import { Person, Task, TaskStatus, StatusColumn } from '../../types';
 import { EmptyStateCard } from '../EmptyStateCard';
+import { kanbanNoMatch } from '../emptyStates';
 import { DroppableColumn } from '../DroppableColumn';
 
 const SWIMLANE_COLUMN = 'SWIMLANE_COLUMN';
@@ -59,6 +60,7 @@ function ColumnDraggable<T extends { id: string; title?: string; color?: string 
   swimlane,
   index,
   swimlaneTasks,
+  isFiltered,
   swimlanes,
   people,
   onTaskClick,
@@ -77,6 +79,7 @@ function ColumnDraggable<T extends { id: string; title?: string; color?: string 
   swimlane: T;
   index: number;
   swimlaneTasks: Task[];
+  isFiltered: boolean;
   swimlanes: StatusColumn[];
   people: Person[];
   onTaskClick: (task: Task) => void;
@@ -174,6 +177,7 @@ function ColumnDraggable<T extends { id: string; title?: string; color?: string 
       <DroppableColumn
         swimlane={swimlane as any}
         tasks={swimlaneTasks}
+        isFiltered={isFiltered}
         swimlanes={swimlanes}
         people={people}
         columnDragHandleRef={dragHandleRef}
@@ -194,6 +198,8 @@ interface SwimlanesViewProps {
   swimlanes: StatusColumn[];
   people: Person[];
   isFilterActive?: boolean;
+  searchQuery?: string;
+  onClearFilters?: () => void;
   onTaskClick: (task: Task) => void;
   onEditTask?: (task: Task) => void;
   onAddTask: (status: TaskStatus) => void;
@@ -210,6 +216,8 @@ export function SwimlanesView({
   swimlanes,
   people,
   isFilterActive = false,
+  searchQuery = '',
+  onClearFilters,
   onTaskClick,
   onEditTask,
   onAddTask,
@@ -283,13 +291,7 @@ export function SwimlanesView({
   return (
       <div className="kanban-board-surface">
         {isFilterActive && tasks.length === 0 && (
-          <div className="p-6">
-            <EmptyStateCard
-              compact
-              title="No tasks match the current filters"
-              description="Clear or adjust the active filters to bring matching Kanban work back into view."
-            />
-          </div>
+          <EmptyStateCard compact className="kanban-board-notice" {...kanbanNoMatch(searchQuery)} onAction={onClearFilters} />
         )}
         <div className="kanban-columns-track">
         {cols.map((swimlane, index) => {
@@ -308,6 +310,7 @@ export function SwimlanesView({
                   swimlane={swimlane}
                   index={index}
                   swimlaneTasks={swimlaneTasks}
+                  isFiltered={isFilterActive}
                   swimlanes={swimlanes}
                   people={people}
                   onTaskClick={onTaskClick}
@@ -316,7 +319,7 @@ export function SwimlanesView({
                   onMoveTask={onMoveTask}
                   onDropTask={handleDropTask}
                   onUpdateColumn={onUpdateColumn}
-        onDeleteColumn={onDeleteColumn}
+                  onDeleteColumn={onDeleteColumn}
                   onReorderColumns={onReorderColumns}
                   onColumnDragHover={onColumnDragHover}
                   onColumnDropIndicatorChange={setColumnDropIndicator}

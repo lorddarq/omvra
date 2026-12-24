@@ -1,5 +1,6 @@
 import { parseISODateLocal } from '../../../electron/domain/task-dates.mjs';
 import type { TaskDateFields } from '../../../electron/domain/task-dates.mjs';
+import { addCalendarDays, daysBetweenLocal, startOfLocalDay } from './timeSurface.ts';
 export { parseISODateLocal, getScheduledDateRange, hasScheduledDateRange } from '../../../electron/domain/task-dates.mjs';
 export type { TaskDateFields } from '../../../electron/domain/task-dates.mjs';
 
@@ -8,6 +9,34 @@ export function toLocalISODate(date: Date): string {
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
+}
+
+/** The Monday that starts the week. */
+/** "21 Jan", in the person's own order. Null without a date. */
+export function formatShortDate(value?: string): string | null {
+  const date = value ? parseISODateLocal(value) : null;
+  return date ? date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : null;
+}
+
+export function startOfWeek(date: Date): Date {
+  return addCalendarDays(startOfLocalDay(date), -((date.getDay() + 6) % 7));
+}
+
+export function buildWeekDays(date: Date): Date[] {
+  const monday = startOfWeek(date);
+  return Array.from({ length: 7 }, (_, index) => addCalendarDays(monday, index));
+}
+
+/** Six weeks, so the month keeps its height when the person moves to another one. */
+export function buildMonthWeeks(date: Date): Date[][] {
+  const monday = startOfWeek(new Date(date.getFullYear(), date.getMonth(), 1));
+  return Array.from({ length: 6 }, (_, week) => buildWeekDays(addCalendarDays(monday, week * 7)));
+}
+
+/** Keeps the day of the month where it exists: 31 January goes to 28 or 29 February. */
+export function addCalendarMonths(date: Date, months: number): Date {
+  const lastDay = new Date(date.getFullYear(), date.getMonth() + months + 1, 0).getDate();
+  return new Date(date.getFullYear(), date.getMonth() + months, Math.min(date.getDate(), lastDay));
 }
 
 export type TimelineKeyboardDateAction = 'move' | 'resize-start' | 'resize-end';
@@ -32,10 +61,10 @@ export function updateTimelineDateRangeByKeyboard(
 
   if (action === 'move') {
     const nextStart = shiftVisibleDay(startDate);
-    const calendarDelta = nextStart.getTime() - startDate.getTime();
+    // Whole days, not hours: a day with a clock change is 23 or 25 hours long.
     return {
       startDate: toLocalISODate(nextStart),
-      endDate: toLocalISODate(new Date(endDate.getTime() + calendarDelta)),
+      endDate: toLocalISODate(addCalendarDays(endDate, daysBetweenLocal(startDate, nextStart))),
     };
   }
 

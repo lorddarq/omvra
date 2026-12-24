@@ -8,6 +8,7 @@ import { parseISODateLocal, toLocalISODate, type TimelineKeyboardDateAction } fr
 import { canDropTimelineTaskInRow } from '../utils/timelineTaskDrop';
 import { isPointerReleased } from '../utils/pointerInteraction';
 import { findTimelineDateIndex, type TimelineViewportMonth } from '../utils/timelineWindow';
+import { getTimelineBarTop, LONG_BAR_WIDTH } from '../utils/trackAllocation';
 
 interface DraggableSwimlaneRowProps {
   swimlane: TimelineSwimlane;
@@ -35,7 +36,7 @@ interface DraggableSwimlaneRowProps {
   onMoveSwimlane: (dragIndex: number, hoverIndex: number) => void;
   onMoveTaskToSwimlane: (taskId: string, swimlaneId: string, newStartDate?: string, newEndDate?: string) => void;
   onRevealDate?: (dateISO: string) => void;
-  getTaskColor: (status: string) => { className?: string; style?: React.CSSProperties; textClass?: string; bulletOutlineColor?: string };
+  getTaskColor: (status: string) => { className?: string; style?: React.CSSProperties; textClass?: string };
   getTaskStatusLabel: (status: string) => string;
   handleResizeStart: (e: React.MouseEvent, task: Task, edge: 'start' | 'end') => void;
   resizingTaskId: string | null;
@@ -231,13 +232,11 @@ export function DraggableSwimlaneRow({
       previewWidth += dayWidthsLocal[Math.min(startIdx + i, dayWidthsLocal.length - 1)] ?? fallbackDayWidth;
     }
 
-    const TASK_RENDER_HEIGHT = 32;
-    const trackIndex = trackAssignments[task.id] || 0;
 
     return {
       left,
       width: Math.max(8, previewWidth - 8),
-      top: `calc(${trackIndex * trackHeight}px + (${trackHeight}px - ${TASK_RENDER_HEIGHT}px) / 2)`,
+      top: `${getTimelineBarTop(trackAssignments[task.id] || 0, trackHeight)}px`,
     };
   };
 
@@ -456,6 +455,15 @@ export function DraggableSwimlaneRow({
       : startIndex;
     return { task, startIndex, endIndex };
   }), [dates, timelineTasks]);
+  const renderedStart = months[0]?.startPx ?? 0;
+  const renderedEnd = months[months.length - 1]?.endPx ?? 0;
+  const renderedTasks = timelineTaskRanges.flatMap(({ task, startIndex, endIndex }) => {
+    if (startIndex < 0 || endIndex < 0) return [];
+    if (taskResizePreview?.taskId === task.id) return [{ task, left: taskResizePreview.left, width: taskResizePreview.width }];
+    const left = rowDayPrefix[startIndex];
+    const right = rowDayPrefix[endIndex + 1];
+    return right <= left || right < renderedStart || left > renderedEnd ? [] : [{ task, left, width: right - left }];
+  });
 
   return (
     <div
@@ -526,7 +534,6 @@ export function DraggableSwimlaneRow({
                         // Check if this is a weekend (Saturday = 6, Sunday = 0)
                         const dayOfWeek = d.getDay();
                         const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
-                        const isWeekStart = dayOfWeek === 1; // Monday
                         
                         // Check if this day is in the selection range
                         const isInSelection = isSelecting && selectionStart !== null && selectionEnd !== null &&
@@ -538,7 +545,7 @@ export function DraggableSwimlaneRow({
                             key={`day-${monthKey}-${di}`}
                             className={`day-click-cell ${
                               isInSelection ? 'selected' : ''
-                            } ${isWeekend ? 'weekend' : ''} ${isWeekStart ? 'week-start' : ''}`}
+                            } ${isWeekend ? 'weekend' : ''}`}
                             title={isWeekend ? 'Weekend (unavailable)' : `Add task for ${d.toDateString()}`}
                             onMouseDown={(e) => {
                               e.preventDefault();
@@ -596,64 +603,33 @@ export function DraggableSwimlaneRow({
                       );
                     })()}
 
-                    {timelineTaskRanges.map(({ task, startIndex, endIndex }) => {
-                      if (startIndex < 0 || endIndex < 0) return null;
-
-                      const preview = taskResizePreview?.taskId === task.id ? taskResizePreview : null;
-                      let leftWithin: number;
-                      let widthWithin: number;
-
-                      if (preview) {
-                        const previewLeft = preview.left;
-                        const previewRight = preview.left + preview.width;
-                        const monthRight = monthLeft + monthWidth;
-                        const fragmentLeft = Math.max(previewLeft, monthLeft);
-                        const fragmentRight = Math.min(previewRight, monthRight);
-                        if (fragmentLeft >= fragmentRight) return null;
-                        leftWithin = fragmentLeft - monthLeft;
-                        widthWithin = Math.max(8, fragmentRight - fragmentLeft);
-                      } else {
-                        const overlapStart = Math.max(startIndex, startIdx);
-                        const overlapEnd = Math.min(endIndex, startIdx + len - 1);
-                        if (overlapStart > overlapEnd) return null;
-
-                        leftWithin = rowDayPrefix[overlapStart] - monthLeft;
-                        widthWithin = rowDayPrefix[overlapEnd + 1] - rowDayPrefix[overlapStart];
-                        widthWithin = Math.max(8, widthWithin - 8); // small padding like before
-                      }
-
-                      // Use track index for vertical positioning
-                      const TASK_RENDER_HEIGHT = 32; // matches h-8 in tailwind (8 * 4px)
-                      const trackIndex = trackAssignments[task.id] || 0;
-                      const topCalc = `calc(${trackIndex * trackHeight}px + (${trackHeight}px - ${TASK_RENDER_HEIGHT}px) / 2)`;
-
-                      return (
-                        <div
-                          key={`${task.id}-${monthKey}`}
-                          className="absolute"
-                          style={{ left: `${leftWithin}px`, width: `${widthWithin}px`, top: topCalc as any }}
-                        >
-                          <DraggableTimelineTask
-                            task={task}
-                            position={{ left: 0, width: widthWithin }}
-                            getTaskColor={getTaskColor}
-                            handleResizeStart={handleResizeStart}
-                            onTaskClick={onTaskClick}
-                            onTaskEdit={onTaskEdit}
-                            onTaskDelete={onTaskDelete}
-                            onTaskDuplicate={onTaskDuplicate}
-                            repositoryFolder={swimlane.repositoryFolder}
-                            resizingTaskId={resizingTaskId}
-                            statusLabel={getTaskStatusLabel(task.status)}
-                            onKeyboardDateChange={onKeyboardDateChange}
-                          />
-                        </div>
-                      );
-                    })}
                   </div>
                 </div>
               );
             })}
+                {/* One bar per task, across months, so a bar never breaks at a month's edge. */}
+                {renderedTasks.map(({ task, left, width }) => (
+                  <div
+                    key={task.id}
+                    className="absolute"
+                    data-long={width > LONG_BAR_WIDTH || undefined}
+                    style={{ left: left + 4, width: Math.max(8, width - 8), top: getTimelineBarTop(trackAssignments[task.id] || 0, trackHeight) }}
+                  >
+                    <DraggableTimelineTask
+                      task={task}
+                      getTaskColor={getTaskColor}
+                      handleResizeStart={handleResizeStart}
+                      onTaskClick={onTaskClick}
+                      onTaskEdit={onTaskEdit}
+                      onTaskDelete={onTaskDelete}
+                      onTaskDuplicate={onTaskDuplicate}
+                      repositoryFolder={swimlane.repositoryFolder}
+                      resizingTaskId={resizingTaskId}
+                      statusLabel={getTaskStatusLabel(task.status)}
+                      onKeyboardDateChange={onKeyboardDateChange}
+                    />
+                  </div>
+                ))}
                 {trailingSpacerWidth > 0 && (
                   <div
                     className="month-trailing-spacer flex-shrink-0"

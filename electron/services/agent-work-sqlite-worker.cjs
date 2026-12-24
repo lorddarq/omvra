@@ -204,6 +204,8 @@ function advanceGovernance(current, e, seq) {
   for (const key of ['turns','toolCalls','deltaTokens','deltaCost']) if (!Number.isFinite(g[key]) || g[key] > Number.MAX_SAFE_INTEGER) fail('AGENT_WORK_COUNTER_OVERFLOW');
   return g;
 }
+// Null means the provider reported nothing that can be trusted, which is not zero.
+function reportedTokens(g) { return g.historyIncomplete && g.latestUsage?.aggregation !== 'cumulative' ? null : g.usageTokens; }
 function removeEvent(row) {
   if (!row) return;
   run('DELETE FROM agent_events WHERE id=?', row.id);
@@ -277,8 +279,8 @@ function complete(input) {
   const at = Date.now();
   const g = JSON.parse(session(s.id).governance_json);
   delete g.pendingAttention;
-  const summary = `Turn ${input.outcome}; ${JSON.parse(current.governance_json).toolCalls} tool observations. Model content not retained.`;
-  run('UPDATE agent_turns SET outcome=?,final_summary=?,final_summary_version=final_summary_version+1,governance_json=? WHERE id=?', input.outcome, summary, json({ ...JSON.parse(current.governance_json), completionKey: input.idempotencyKey }), input.turnId);
+  const summary = `Turn ${input.outcome}; ${JSON.parse(current.governance_json).toolCalls} tool observations. The agent left no message.`;
+  run('UPDATE agent_turns SET outcome=?,final_summary=?,final_summary_version=final_summary_version+1,governance_json=? WHERE id=?', input.outcome, input.closingMessage || summary, json({ ...JSON.parse(current.governance_json), completionKey: input.idempotencyKey, ...(input.closingMessage ? { agentMessage: true } : {}) }), input.turnId);
   run('UPDATE agent_sessions SET governance_json=?,attention_state=?,snapshot_version=snapshot_version+1 WHERE id=?', json(g), input.outcome, s.id);
   project(s.id);
   notify(s.id, input.turnId, input.idempotencyKey, summary, at);
@@ -504,8 +506,11 @@ const methods = {
   }),
   governance: ({bindingId}) => {
     const s=session(bindingId),g=JSON.parse(s.governance_json);
-    return {binding:binding(s),latestUsage:g.latestUsage,metrics:{turns:g.historyIncomplete?null:g.turns,toolCalls:g.historyIncomplete?null:g.toolCalls,reportedTokens:g.historyIncomplete&&g.latestUsage?.aggregation!=='cumulative'?null:g.usageTokens,reportedCost:g.historyIncomplete&&g.latestUsage?.aggregation!=='cumulative'?null:g.usageCost,concurrency:get(`SELECT count(*) AS n FROM agent_turns WHERE state IN (${activeTurns})`).n,attempts:get('SELECT count(*) AS n FROM agent_sessions WHERE scope_kind=? AND task_id IS ? AND contribution_id IS ? AND goal_id IS ? AND goal_element_id IS ?',s.scope_kind,s.task_id,s.contribution_id,s.goal_id,s.goal_element_id).n}};
+    return {binding:binding(s),latestUsage:g.latestUsage,metrics:{turns:g.historyIncomplete?null:g.turns,toolCalls:g.historyIncomplete?null:g.toolCalls,reportedTokens:reportedTokens(g),reportedCost:g.historyIncomplete&&g.latestUsage?.aggregation!=='cumulative'?null:g.usageCost,concurrency:get(`SELECT count(*) AS n FROM agent_turns WHERE state IN (${activeTurns})`).n,attempts:get('SELECT count(*) AS n FROM agent_sessions WHERE scope_kind=? AND task_id IS ? AND contribution_id IS ? AND goal_id IS ? AND goal_element_id IS ?',s.scope_kind,s.task_id,s.contribution_id,s.goal_id,s.goal_element_id).n}};
   },
+  usageTotals: () => ({ sessions: all('SELECT id,task_id,contribution_id,attempt_id,governance_json FROM agent_sessions ORDER BY id').map(row => ({
+    sessionId: row.id, taskId: row.task_id, contributionId: row.contribution_id, attemptId: row.attempt_id, tokens: reportedTokens(JSON.parse(row.governance_json)),
+  })) }),
   metrics, preview, prune: pruneBatch, checkpoint, compact,
   setPolicy: input => { policy=input; policyVersion++; return { policy,policyVersion }; },
   saveDelivery: input => transaction(()=>{ const s=session(input.bindingId); if(input.lastSnapshotVersion>s.snapshot_version || input.lastSentSeq>s.last_event_seq || ['closed','failed'].includes(s.state)) fail('INVALID_DELIVERY_CURSOR'); run('INSERT INTO agent_delivery_state VALUES(?,?,?,?,?,?) ON CONFLICT(session_id,surface) DO UPDATE SET last_snapshot_version=max(last_snapshot_version,excluded.last_snapshot_version),last_sent_seq=max(last_sent_seq,excluded.last_sent_seq),quiet_until=excluded.quiet_until,updated_at=excluded.updated_at',s.id,input.surface,input.lastSnapshotVersion,input.lastSentSeq,input.quietUntil,Date.now()); return {saved:true}; }),

@@ -1,7 +1,7 @@
 import { notifyDataOperation } from '../utils/dataOperationFeedback.ts';
 import { toast } from 'sonner';
 import { buildArchiveBackup, mergeArchiveBackup } from '../services/archiveBackup.ts';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Task, TaskStatus } from '../types.ts';
 import type { GoalPolicyV1 } from '../utils/goalPolicy.ts';
 import { useWorkspaceStore } from '../store/workspaceStore.tsx';
@@ -36,12 +36,11 @@ import type { AppMainViewsProps } from '../components/views/AppMainViews.tsx';
 import type { AppPanelsProps } from '../components/AppPanels.tsx';
 import type { AppStatusBarProps } from '../components/statuses/AppStatusBar.tsx';
 import type { ComponentProps } from 'react';
-import { AppHeader } from '../components/headers/AppHeader.tsx';
+import type { AgentsViewState, CalendarViewState, LoopsViewState, PeopleViewState, ProjectsViewState, RoadmapViewState } from './useViewState.ts';
+import { AppSidebar } from '../components/AppSidebar.tsx';
 import { DeleteConfirmDialog } from '../components/dialogs/DeleteConfirmDialog.tsx';
 import { UpdateAvailablePopup } from '../components/UpdateAvailablePopup.tsx';
 import {
-  normalizeMcpBindHost,
-  normalizeMcpPort,
   normalizeMcpServerAddress,
 } from '../constants/mcp.ts';
 import { areSerializedValuesEqual } from '../store/workspaceSelectors.ts';
@@ -67,7 +66,7 @@ export interface AppShellState {
     onOpenPeople: () => void;
     onOpenAgents: () => void;
   };
-  headerProps: ComponentProps<typeof AppHeader>;
+  sidebarProps: ComponentProps<typeof AppSidebar>;
   mainViewsProps: AppMainViewsProps;
   statusBarProps: AppStatusBarProps;
   panelsProps: AppPanelsProps;
@@ -97,22 +96,21 @@ export function useAppShell(): AppShellState {
     setMarkdownAppearance,
     setCleanupGoalArtifacts,
     setGoalAuditArchiveDirectory,
-    setExternalSkillsDirectory,
+    setSkillRoots,
+    setSkillFallback,
+    setAppearance,
     setCustomScrollbarsEnabled,
     setCondensedUI,
+    mergeWorkspaceSnapshot,
     replaceWorkspaceSnapshot,
     saveMilestone,
     deleteMilestone,
     linkTaskMilestone,
     removeTaskMilestoneLinks,
     applyRoadmapTaskDependencies,
-    setMcpAgentAccessEnabled,
     setMcpServerAddress,
-    setMcpBindHost,
-    setMcpPort,
     setMcpAccessToken,
     setMcpAccessTokenTtlMinutes,
-    setMcpCapabilityProfile,
     hasHydratedCanonicalWorkspace,
     resetWorkspaceData,
     archiveTasks,
@@ -137,7 +135,8 @@ export function useAppShell(): AppShellState {
     isTaskDetailsOpen,
     isSwimlaneDialogOpen,
     isPreferencesOpen,
-    preferencesInitialAnchor,
+    settingsPage,
+    setSettingsPage,
     selectedTask,
     detailsTask,
     selectedSwimlane,
@@ -149,10 +148,15 @@ export function useAppShell(): AppShellState {
     selectedMilestone,
     detailsMilestone,
     isMilestoneDialogOpen,
+    defaultMilestoneProjectId,
     resetLocalDataConfirmOpen,
     currentView,
     switchView,
     getViewStateSnapshot,
+    rememberViewState,
+    saveViewState,
+    sidebarCollapsed,
+    setSidebarCollapsed,
     applyKanbanScrollState,
     setTimelineScrollState,
     restoreKanbanScroll,
@@ -163,8 +167,6 @@ export function useAppShell(): AppShellState {
     setResetLocalDataConfirmOpen,
     openPreferences,
     closePreferences,
-    openPeoplePanel,
-    openAgentsPanel,
     closeTaskDetails,
     addMilestone,
     openMilestoneDetails,
@@ -300,6 +302,7 @@ export function useAppShell(): AppShellState {
     mcpAuditSummary,
     refreshMcpListenerStatus,
     refreshMcpAuditLog,
+    applyMcpSettings,
     handleRestartMcpServer,
     handleRotateMcpAccessToken,
     isMcpRestartPending,
@@ -313,6 +316,23 @@ export function useAppShell(): AppShellState {
     void refreshMcpAuditLog();
   }, [preferences.mcpAgentAccessEnabled, refreshMcpAuditLog]);
 
+  const saveCalendarState = useCallback((state: CalendarViewState) => saveViewState('calendar', { ...state }), [saveViewState]);
+  const saveProjectsState = useCallback((state: ProjectsViewState) => saveViewState('projects', { ...state }), [saveViewState]);
+  const addTaskToProject = useCallback((projectId: string) => handleAddTaskFromSwimlane('open', projectId), [handleAddTaskFromSwimlane]);
+  const savePeopleState = useCallback((state: PeopleViewState) => saveViewState('people', { ...state }), [saveViewState]);
+  const saveAgentsState = useCallback((state: AgentsViewState) => saveViewState('agents', { ...state }), [saveViewState]);
+  const openAgents = useCallback(() => switchView('agents'), [switchView]);
+  const loadStatuses = useMemo(
+    () => ({ execution: executionLoadStatusIds, pipeline: pipelineLoadStatusIds }),
+    [executionLoadStatusIds, pipelineLoadStatusIds],
+  );
+  const [isAddPersonOpen, setIsAddPersonOpen] = useState(false);
+  const openAddPerson = useCallback(() => {
+    switchView('people');
+    setIsAddPersonOpen(true);
+  }, [switchView]);
+  const rememberRoadmapScroll = useCallback((state: RoadmapViewState) => rememberViewState('roadmap', { ...state }), [rememberViewState]);
+  const rememberWorkflowsState = useCallback((state: LoopsViewState) => rememberViewState('loops', { ...state }), [rememberViewState]);
   const handleTimelineScroll = useCallback((state: { scrollLeft: number; scrollTop: number }) => {
     setTimelineScrollState(state);
   }, [setTimelineScrollState]);
@@ -334,9 +354,12 @@ export function useAppShell(): AppShellState {
   const {
     addPerson: handleAddPerson,
     deletePerson: handleDeletePerson,
+    assignTasksToPerson: handleAssignTasksToPerson,
     updatePerson: handleUpdatePerson,
     reorderPeople: handleReorderPeople,
   } = usePeopleActions({
+    people,
+    statusColumns,
     setPeople,
     setTasks,
   });
@@ -355,6 +378,15 @@ export function useAppShell(): AppShellState {
   }, [updateGoalPolicy]);
 
   const handleConfirmNukeLocalData = useCallback(async () => {
+    try {
+      // First of all: a linked folder would send the empty workspace to the other computer.
+      const unlinked = await window.electron?.workspaceFolder?.unlink({ leaveAttachments: true });
+      if (unlinked && !unlinked.ok) throw new Error('UNLINK_FAILED');
+    } catch {
+      notifyDataOperation({ type: 'error', message: 'Omvra couldn’t unlink your folder, so nothing was cleared. Try again.' });
+      setResetLocalDataConfirmOpen(false);
+      return;
+    }
     try {
       window.localStorage.clear();
       await clearPortableElectronStoreKeys();
@@ -416,12 +448,12 @@ export function useAppShell(): AppShellState {
       const payload = JSON.parse(await file.text());
       const current = archiveWorkspaceRef.current;
       const imported = mergeArchiveBackup(payload, current);
-      replaceWorkspaceSnapshot({ tasks: imported.tasks, milestones: imported.milestones, timelineSwimlanes: imported.projects, people: imported.people, statusColumns: imported.statusColumns, preferences: current.preferences, goalPolicy: current.goalPolicy });
+      mergeWorkspaceSnapshot({ tasks: imported.tasks, milestones: imported.milestones, timelineSwimlanes: imported.projects, people: imported.people, statusColumns: imported.statusColumns, preferences: current.preferences, goalPolicy: current.goalPolicy });
       notifyDataOperation({ type: 'success', message: `Imported ${imported.tasks.length - current.tasks.length} archived tasks and ${imported.milestones.length - current.milestones.length} archived milestones. Existing records were kept.` });
     } catch (error) {
       notifyDataOperation({ type: 'error', message: error instanceof Error ? error.message : 'Could not import archive.' });
     }
-  }, [tasks, milestones, timelineSwimlanes, people, statusColumns, preferences, goalPolicy, replaceWorkspaceSnapshot]);
+  }, [tasks, milestones, timelineSwimlanes, people, statusColumns, preferences, goalPolicy, mergeWorkspaceSnapshot]);
 
   const handleExportGoalPolicyBackup = useCallback(async () => (
     downloadWorkspaceBackupPayload(
@@ -513,7 +545,9 @@ export function useAppShell(): AppShellState {
           ...repaired.preferences,
           customScrollbarsEnabled: preferences.customScrollbarsEnabled,
           skillRoots: repaired.preferences.skillRoots ?? preferences.skillRoots,
+          skillFallback: repaired.preferences.skillFallback ?? preferences.skillFallback,
           condensedUI: repaired.preferences.condensedUI ?? preferences.condensedUI,
+          appearance: repaired.preferences.appearance ?? preferences.appearance,
           performanceLoggingEnabled: repaired.preferences.performanceLoggingEnabled ?? preferences.performanceLoggingEnabled,
           cleanupGoalArtifacts: preferences.cleanupGoalArtifacts,
           goalAuditArchiveDirectory: preferences.goalAuditArchiveDirectory,
@@ -580,7 +614,7 @@ export function useAppShell(): AppShellState {
 
   return {
     isHydrated: hasHydratedCanonicalWorkspace && hasHydratedUiState,
-    headerProps: {
+    sidebarProps: {
       currentView,
       onViewChange: (view) => {
         switchView(view);
@@ -588,10 +622,9 @@ export function useAppShell(): AppShellState {
           restoreKanbanScroll(kanbanContainerRef);
         }
       },
-      onOpenPreferences: openPreferences,
-      onOpenPeople: openPeoplePanel,
-      onOpenAgents: openAgentsPanel,
-      condensedUI: preferences.condensedUI,
+      onOpenPreferences: () => openPreferences(),
+      collapsed: sidebarCollapsed ?? preferences.condensedUI,
+      onCollapsedChange: setSidebarCollapsed,
     },
     mainViewsProps: {
       currentView,
@@ -612,10 +645,18 @@ export function useAppShell(): AppShellState {
         onTimelineUpdateTaskDates: handleUpdateTaskDates,
         onTimelineEditSwimlane: handleEditSwimlane,
         onTimelineAddSwimlane: handleAddSwimlane,
+        onTimelineAddPerson: openAddPerson,
         onTimelineReorderSwimlanes: handleReorderSwimlanes,
         onTimelineReorderPeople: handleReorderPeople,
         onTimelineReorderTasks: handleReorderTasks,
         onTimelineScroll: handleTimelineScroll,
+      },
+      calendar: {
+        showCompleted: timelineLayoutState.showCompleted,
+        calendarInitialState: getViewStateSnapshot('calendar') as CalendarViewState,
+        onCalendarStateChange: saveCalendarState,
+        onCalendarTaskClick: handleTaskClick,
+        onCalendarAddTask: handleAddTaskFromTimeline,
       },
       kanban: {
         kanbanInitialFilters: hydratedKanbanFilters,
@@ -634,14 +675,53 @@ export function useAppShell(): AppShellState {
       roadmap: {
         showCompleted: timelineLayoutState.showCompleted,
         onRoadmapAddMilestone: addMilestone,
+        onRoadmapLinkTasks: editMilestoneFromDetails,
         onRoadmapMilestoneClick: openMilestoneDetails,
         onRoadmapTaskClick: handleTaskClick,
+        roadmapInitialScroll: getViewStateSnapshot('roadmap') as RoadmapViewState,
+        onRoadmapScroll: rememberRoadmapScroll,
+      },
+      projects: {
+        projectsInitialState: getViewStateSnapshot('projects') as ProjectsViewState,
+        onProjectsStateChange: saveProjectsState,
+        onAddProject: handleAddSwimlane,
+        onEditProject: handleEditSwimlane,
+        onDeleteProject: handleDeleteSwimlane,
+        onAddProjectTask: addTaskToProject,
+        onAddProjectMilestone: addMilestone,
+        onProjectMilestoneClick: openMilestoneDetails,
+        onProjectTaskClick: handleTaskClick,
+        onOpenAgentSettings: () => openPreferences('acp'),
+      },
+      people: {
+        loadStatuses,
+        peopleInitialState: getViewStateSnapshot('people') as PeopleViewState,
+        onPeopleStateChange: savePeopleState,
+        isAddPersonOpen,
+        onAddPersonOpenChange: setIsAddPersonOpen,
+        onAddPerson: handleAddPerson,
+        onUpdatePerson: handleUpdatePerson,
+        onDeletePerson: handleDeletePerson,
+        onAssignTasks: handleAssignTasksToPerson,
+        onPeopleTaskClick: handleTaskClick,
+      },
+      agents: {
+        loadStatuses,
+        agentsInitialState: getViewStateSnapshot('agents') as AgentsViewState,
+        onAgentsStateChange: saveAgentsState,
+        onAddPerson: handleAddPerson,
+        onUpdatePerson: handleUpdatePerson,
+        onDeletePerson: handleDeletePerson,
+      },
+      workflows: {
+        workflowsInitialState: getViewStateSnapshot('loops') as LoopsViewState,
+        onWorkflowsStateChange: rememberWorkflowsState,
       },
     },
     onboardingActions: {
       onAddTask: handleAddTaskFromOnboarding,
-      onOpenPeople: openPeoplePanel,
-      onOpenAgents: openAgentsPanel,
+      onOpenPeople: openAddPerson,
+      onOpenAgents: openAgents,
     },
     statusBarProps: {
       tasks,
@@ -657,7 +737,7 @@ export function useAppShell(): AppShellState {
         isTaskDetailsOpen,
         isSwimlaneDialogOpen,
         isPreferencesOpen,
-        preferencesInitialAnchor,
+        settingsPage,
         selectedTask,
         detailsTask,
         selectedMilestone,
@@ -669,6 +749,7 @@ export function useAppShell(): AppShellState {
         defaultSwimlaneId,
         defaultAssigneeId,
         isMilestoneDialogOpen,
+        defaultMilestoneProjectId,
       },
       workspace: {
         tasks,
@@ -679,16 +760,16 @@ export function useAppShell(): AppShellState {
         readModel: workspaceReadModel,
       },
       preferences: {
-        executionLoadStatusIds,
-        pipelineLoadStatusIds,
         updateChannel: preferences.updateChannel,
         markdownAppearance: preferences.markdownAppearance,
         showCompletedTimelineTasks: timelineLayoutState.showCompleted,
         cleanupGoalArtifacts: preferences.cleanupGoalArtifacts,
         goalAuditArchiveDirectory: preferences.goalAuditArchiveDirectory,
-        externalSkillsDirectory: preferences.skillRoots?.[0]?.root || '',
+        skillRoots: preferences.skillRoots,
+        skillFallback: preferences.skillFallback,
         customScrollbarsEnabled: preferences.customScrollbarsEnabled,
         condensedUI: preferences.condensedUI,
+        appearance: preferences.appearance,
         goalPolicy,
         storageMeter,
         mcpAgentAccessEnabled: preferences.mcpAgentAccessEnabled,
@@ -739,10 +820,8 @@ export function useAppShell(): AppShellState {
         onCloseSwimlaneDialog: handleCloseSwimlaneDialog,
         onSaveSwimlane: handleSaveSwimlane,
         onDeleteSwimlane: handleDeleteSwimlane,
-        onAddPerson: handleAddPerson,
-        onUpdatePerson: handleUpdatePerson,
-        onDeletePerson: handleDeletePerson,
         onClosePreferences: closePreferences,
+        onSettingsPageChange: setSettingsPage,
         onNukeLocalData: handleNukeLocalData,
         onExportWorkspaceBackup: handleExportWorkspaceBackup,
         onExportGoalPolicyBackup: handleExportGoalPolicyBackup,
@@ -753,20 +832,19 @@ export function useAppShell(): AppShellState {
         onShowCompletedTimelineTasksChange: (show) => setTimelineLayoutState(current => ({ ...current, showCompleted: show })),
         onCleanupGoalArtifactsChange: setCleanupGoalArtifacts,
         onGoalAuditArchiveDirectoryChange: setGoalAuditArchiveDirectory,
-        onExternalSkillsDirectoryChange: setExternalSkillsDirectory,
+        onSkillRootsChange: setSkillRoots,
+        onSkillFallbackChange: setSkillFallback,
+        onAppearanceChange: setAppearance,
         onCustomScrollbarsEnabledChange: setCustomScrollbarsEnabled,
         onCondensedUIChange: setCondensedUI,
         onGoalPolicyChange: handleGoalPolicyChange,
         onResetGoalPolicy: resetGoalPolicy,
         onUpdateStatusColumn: handleUpdateStatusColumn,
-        onMcpAgentAccessToggle: setMcpAgentAccessEnabled,
+        onApplyMcpSettings: applyMcpSettings,
         onMcpAddressChange: (address) => setMcpServerAddress(normalizeMcpServerAddress(address)),
-        onMcpBindHostChange: (host) => setMcpBindHost(normalizeMcpBindHost(host)),
-        onMcpPortChange: (port) => setMcpPort(normalizeMcpPort(port)),
         onMcpAccessTokenChange: setMcpAccessToken,
         onMcpAccessTokenRotate: handleRotateMcpAccessToken,
         onMcpAccessTokenTtlMinutesChange: setMcpAccessTokenTtlMinutes,
-        onMcpCapabilityProfileChange: setMcpCapabilityProfile,
         onRestartMcpServer: handleRestartMcpServer,
         onRunMcpHealthCheck: mcpHealth.runHealthCheck,
         onRefreshMcpAuditLog: refreshMcpAuditLog,

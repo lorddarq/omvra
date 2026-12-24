@@ -15,7 +15,8 @@
     "@electron/asar": "4.3.4",
     "rimraf": {
       "glob": "14.0.9"
-    }
+    },
+    "semver@7": "7.8.6"
   },
   "main": "electron/main.cjs",
   "description": "A modern task management and planning tool",
@@ -33,30 +34,34 @@
     "build:renderer": "vite build",
     "build:electron": "npm run build:renderer && node electron/scripts/build-electron-with-tag-version.cjs",
     "build:pages": "vite build --config pages/vite.config.ts",
-    "test:agent-work": "node --test electron/services/agent-work-maintenance.test.cjs electron/services/agent-work-repository.test.cjs electron/services/agent-work-integration.test.cjs electron/services/agent-runtime-session-runner.test.cjs",
+    "test:agent-work": "node --test electron/services/agent-output-burst.test.cjs electron/services/agent-work-maintenance.test.cjs electron/services/agent-work-repository.test.cjs electron/services/agent-work-integration.test.cjs electron/services/agent-runtime-session-runner.test.cjs electron/services/agent-runtime-turn-lifecycle.test.cjs electron/domain/agent-closing-message.test.cjs electron/domain/agent-terminal.test.cjs",
     "test:runtime-notifications-ui": "electron scripts/runtime-notifications/verify-ui.cjs",
     "test:data-policies-ui": "electron scripts/data-policies/verify-ui.cjs",
     "test:hooks": "node --experimental-strip-types --experimental-specifier-resolution=node --test src/app/hooks/*.test.ts",
-    "test:mcp": "node --test electron/services/agent-runtime-notifications.test.cjs electron/services/agent-runtime-delivery.test.cjs electron/services/agent-work-maintenance.test.cjs electron/services/agent-work-repository.test.cjs electron/services/agent-work-integration.test.cjs electron/services/agent-runtime-session-runner.test.cjs electron/domain/auto-archive.test.cjs electron/domain/agent-execution-preflight-service.test.cjs electron/domain/agent-runtime-profile-service.test.cjs electron/domain/agent-runtime-session-service.test.cjs electron/domain/dependency-rules.test.cjs electron/domain/store-diff.test.cjs electron/domain/person-context-service.test.cjs electron/domain/task-collaboration-service.test.cjs electron/domain/task-collaboration-lifecycle-service.test.cjs electron/domain/task-context-checkpoint-service.test.cjs electron/domain/task-context-ledger-service.test.cjs electron/domain/task-service.test.cjs electron/ipc/registrars.test.cjs electron/services/agent-runtime-environment.test.cjs electron/services/agent-runtime-protocol-client.test.cjs electron/services/agent-runtime-service.test.cjs electron/services/modularization-contract-baseline.test.cjs electron/services/workspace-service.test.cjs electron/services/mcp-http-server.test.cjs electron/services/mcp-fixtures.test.cjs electron/services/mcp-handlers.test.cjs electron/services/mcp-registry.test.cjs electron/services/mcp-ipc.test.cjs electron/services/canonical-hydration.test.cjs electron/services/goal-state-service.test.cjs electron/services/goal-lifecycle-service.test.cjs electron/services/performance-log.test.cjs electron/services/update-service.test.cjs electron/services/preload-update-bridge.test.cjs electron/services/update-ipc.test.cjs",
-    "test:workspace-contracts": "npm run test:mcp && node --experimental-strip-types --experimental-specifier-resolution=node --test src/app/store/workspaceHydration.test.ts src/app/store/workspaceSelectors.test.ts src/app/store/workspaceMutations.test.ts src/app/store/workspaceExternalSync.test.ts src/app/services/workspaceBackup.test.ts src/app/hooks/app-hooks.test.ts src/app/components/agentSessionSupervisor.test.ts src/app/utils/agentRuntimeDelivery.test.ts",
+    "test:mcp": "node --test electron/services/workspace-sync.test.cjs electron/services/workspace-upload-status.test.cjs electron/services/mcp-connections.test.cjs electron/services/workspace-folder.test.cjs electron/domain/workspace-portable.test.cjs electron/services/appearance.test.cjs electron/services/agent-output-burst.test.cjs electron/services/agent-runtime-notifications.test.cjs electron/services/agent-runtime-delivery.test.cjs electron/services/agent-work-maintenance.test.cjs electron/services/agent-work-repository.test.cjs electron/services/agent-work-integration.test.cjs electron/services/agent-runtime-session-runner.test.cjs electron/services/agent-runtime-turn-lifecycle.test.cjs electron/domain/auto-archive.test.cjs electron/domain/agent-model-choice.test.cjs electron/domain/agent-execution-preflight-service.test.cjs electron/domain/agent-runtime-profile-service.test.cjs electron/domain/agent-runtime-session-service.test.cjs electron/domain/dependency-rules.test.cjs electron/domain/store-diff.test.cjs electron/services/workspace-storage-service.test.cjs electron/services/workspace-database.test.cjs electron/scripts/mcp-stdio.test.cjs electron/domain/person-context-service.test.cjs electron/domain/task-collaboration-service.test.cjs electron/domain/task-collaboration-lifecycle-service.test.cjs electron/domain/task-context-checkpoint-service.test.cjs electron/domain/task-context-ledger-service.test.cjs electron/domain/task-service.test.cjs electron/domain/task-search.test.cjs electron/ipc/registrars.test.cjs electron/services/agent-runtime-environment.test.cjs electron/services/agent-runtime-protocol-client.test.cjs electron/services/agent-runtime-service.test.cjs electron/services/agent-runtime-setup-service.test.cjs electron/services/modularization-contract-baseline.test.cjs electron/services/workspace-service.test.cjs electron/services/mcp-http-server.test.cjs electron/services/mcp-fixtures.test.cjs electron/services/mcp-handlers.test.cjs electron/services/mcp-registry.test.cjs electron/services/mcp-ipc.test.cjs electron/services/canonical-hydration.test.cjs electron/services/goal-state-service.test.cjs electron/services/goal-lifecycle-service.test.cjs electron/services/skill-service.test.cjs electron/services/skill-import-service.test.cjs electron/services/performance-log.test.cjs electron/services/update-service.test.cjs electron/services/preload-update-bridge.test.cjs electron/services/update-ipc.test.cjs",
+    "test:workspace-contracts": "npm run test:mcp && node --experimental-strip-types --experimental-specifier-resolution=node --test src/app/utils/dataFolder.test.ts src/app/utils/mcpConnections.test.ts src/app/domain/figures.test.ts src/app/domain/people.test.ts src/app/domain/projects.test.ts src/app/domain/agents.test.ts src/app/utils/agentMarkdown.test.ts src/app/utils/agentConfiguration.test.ts src/app/utils/agentImport.test.ts src/app/components/settings/mcpStatus.test.ts src/app/components/settingsFeedbackSurfaceRegression.test.ts src/app/services/taskAttachments.test.ts src/app/store/workspaceHydration.test.ts src/app/store/workspaceSelectors.test.ts src/app/store/workspaceMutations.test.ts src/app/store/workspaceExternalSync.test.ts src/app/store/workspaceChangeTracker.test.ts src/app/utils/calendarLayout.test.ts src/app/utils/skillRoots.test.ts src/app/utils/skillPicker.test.ts src/app/services/uiState.test.ts src/app/utils/taskEditMerge.test.ts src/app/utils/milestoneDraft.test.ts src/app/services/workspaceBackup.test.ts src/app/hooks/app-hooks.test.ts src/app/components/agentSessionSupervisor.test.ts src/app/utils/agentRuntimeDelivery.test.ts",
     "test:timeline-performance-fixture": "node --experimental-strip-types --test scripts/timeline-performance/fixture.test.ts",
     "benchmark:timeline:baseline": "electron scripts/timeline-performance/run-baseline.cjs",
     "benchmark:timeline:candidate": "electron scripts/timeline-performance/run-baseline.cjs --candidate",
     "mcp:smoke": "node scripts/mcp-smoke-test.mjs",
+    "workspace:storage": "node electron/scripts/workspace-storage.cjs",
     "workspace:diagnostics": "node electron/scripts/workspace-diagnostics.cjs",
     "workspace:export-diagnostics": "node electron/scripts/workspace-diagnostics.cjs --export /tmp/omvra-workspace-diagnostics.json",
     "workspace:export-store": "node electron/scripts/workspace-diagnostics.cjs --export-store /tmp/omvra-store-dev.json",
     "mcp:stdio": "node electron/scripts/mcp-stdio.cjs",
-    "predist": "npm run generate:icons",
+    "predist": "npm run generate:icons && npm run build:sync-status",
+    "build:sync-status": "node electron/scripts/build-sync-status.cjs",
     "dist": "npm run predist && npm run build:electron",
     "start": "electron .",
     "generate:icons": "node electron/scripts/generate-icons.cjs",
+    "test:agent-output-burst-ui": "electron scripts/agent-output-burst/verify-app.cjs",
     "test:goals-ui": "electron scripts/goals/verify-viewport.cjs",
     "test:react19-ui": "electron scripts/react19/verify-ui.cjs"
   },
   "dependencies": {
     "@radix-ui/react-context-menu": "^2.2.16",
     "@radix-ui/react-dialog": "1.1.6",
+    "@radix-ui/react-dropdown-menu": "2.2.4",
     "@radix-ui/react-label": "2.1.2",
     "@radix-ui/react-popover": "^1.1.19",
     "@radix-ui/react-select": "2.1.6",
@@ -65,6 +70,7 @@
     "apca-w3": "^0.1.9",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
+    "conf": "^10.2.0",
     "date-fns": "3.6.0",
     "electron-store": "^8.1.0",
     "electron-updater": "^6.8.9",
@@ -92,7 +98,7 @@
     "sharp": "0.35.5",
     "tailwindcss": "4.3.0",
     "typescript": "^5.9.3",
-    "vite": "8.3.5",
+    "vite": "8.3.8",
     "wait-on": "^9.0.5"
   },
   "build": {
@@ -120,6 +126,12 @@
     ],
     "mac": {
       "icon": "electron/assets/app.icns",
+      "extraResources": [
+        {
+          "from": "native/build/sync-status",
+          "to": "sync-status"
+        }
+      ],
       "hardenedRuntime": true,
       "gatekeeperAssess": false,
       "entitlements": "electron/entitlements.mac.plist",
@@ -131,7 +143,22 @@
       "notarize": true
     },
     "dmg": {
-      "background": "electron/assets/dmg-background.png"
+      "background": "electron/assets/dmg-background.png",
+      "iconSize": 104,
+      "iconTextSize": 13,
+      "contents": [
+        {
+          "x": 185,
+          "y": 225,
+          "type": "file"
+        },
+        {
+          "x": 475,
+          "y": 225,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
     },
     "win": {
       "icon": "electron/assets/app.ico",

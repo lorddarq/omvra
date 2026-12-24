@@ -70,7 +70,6 @@ test('rollupAgentStatuses groups counts by derived state', () => {
         dotColor: '#7c6ee6',
         badgeBackground: '#eeebff',
         badgeTextColor: '#6558d3',
-        cardBackground: '',
       },
     },
     {
@@ -85,7 +84,6 @@ test('rollupAgentStatuses groups counts by derived state', () => {
         dotColor: '#94a3b8',
         badgeBackground: '#f3f4f6',
         badgeTextColor: '#6b7280',
-        cardBackground: '',
       },
     },
     {
@@ -100,7 +98,6 @@ test('rollupAgentStatuses groups counts by derived state', () => {
         dotColor: '#94a3b8',
         badgeBackground: '#f3f4f6',
         badgeTextColor: '#6b7280',
-        cardBackground: '',
       },
     },
   ]);
@@ -126,7 +123,6 @@ test('rollupActiveAgentProvenance groups working and writing agents by provenanc
         dotColor: '#7c6ee6',
         badgeBackground: '#eeebff',
         badgeTextColor: '#6558d3',
-        cardBackground: '',
       },
     },
     {
@@ -141,7 +137,6 @@ test('rollupActiveAgentProvenance groups working and writing agents by provenanc
         dotColor: '#2563eb',
         badgeBackground: '#e7f0ff',
         badgeTextColor: '#1d4ed8',
-        cardBackground: '',
       },
     },
     {
@@ -156,7 +151,6 @@ test('rollupActiveAgentProvenance groups working and writing agents by provenanc
         dotColor: '#cd9169',
         badgeBackground: '#f5e7dc',
         badgeTextColor: '#9a6847',
-        cardBackground: '',
       },
     },
   ]);

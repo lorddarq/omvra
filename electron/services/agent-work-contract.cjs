@@ -1,3 +1,4 @@
+const { closingMessage } = require('../domain/agent-closing-message.cjs');
 const { createAgentRuntimeSessionService } = require('../domain/agent-runtime-session-service.cjs');
 
 const DAY = 86_400_000;
@@ -99,9 +100,9 @@ function normalizeCommand(method, input = {}) {
     return { ...normalized.event, idempotencyKey: clean.idempotencyKey, seq: clean.seq };
   }
   if (method === 'completeTurn') {
-    object(input, ['bindingId', 'expectedRevision', 'turnId', 'outcome', 'idempotencyKey']);
+    object(input, ['bindingId', 'expectedRevision', 'turnId', 'outcome', 'idempotencyKey', 'closingMessage']);
     if (!['completed', 'failed', 'interrupted'].includes(input.outcome)) fail('INVALID_ACP_TURN_TRANSITION');
-    return { bindingId: identifier(input.bindingId), expectedRevision: integer(input.expectedRevision), turnId: identifier(input.turnId), outcome: input.outcome, idempotencyKey: identifier(input.idempotencyKey) };
+    return { bindingId: identifier(input.bindingId), expectedRevision: integer(input.expectedRevision), turnId: identifier(input.turnId), outcome: input.outcome, idempotencyKey: identifier(input.idempotencyKey), closingMessage: closingMessage(input.closingMessage) };
   }
   if (method === 'governance') { object(input,['bindingId']);return {bindingId:identifier(input.bindingId)}; }
   if (method === 'snapshot') {
@@ -134,7 +135,7 @@ function normalizeCommand(method, input = {}) {
     if (input.dismiss !== undefined && typeof input.dismiss !== 'boolean') fail('INVALID_AGENT_WORK_INPUT');
     return { id: identifier(input.id), dismiss: input.dismiss === true };
   }
-  if (['metrics', 'prune', 'checkpoint', 'compact', 'close', 'migrationVerify'].includes(method)) { object(input, []); return {}; }
+  if (['metrics', 'usageTotals', 'prune', 'checkpoint', 'compact', 'close', 'migrationVerify'].includes(method)) { object(input, []); return {}; }
   fail('INVALID_AGENT_WORK_COMMAND');
 }
 // Only source fields represented by the six-table schema participate in migration verification.

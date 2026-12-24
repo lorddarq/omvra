@@ -37,6 +37,22 @@ export function useStorageMeter({ enabled, dependencies }: UseStorageMeterOption
     let cancelled = false;
 
     const refreshStorageMeter = async () => {
+      if (typeof window.electron?.storeUsage === 'function') {
+        try {
+          const { workspaceBytes, availableBytes } = await window.electron.storeUsage();
+          if (cancelled) return;
+          const totalBytes = availableBytes === null ? null : workspaceBytes + availableBytes;
+          setStorageMeter({
+            usedBytes: workspaceBytes,
+            totalBytes,
+            usagePercent: totalBytes ? Math.min(100, Math.round((workspaceBytes / totalBytes) * 100)) : 0,
+            sourceLabel: 'Workspace file on this computer. Attachments and agent session history are not included.',
+          });
+        } catch {
+          if (!cancelled) setStorageMeter({ usedBytes: 0, totalBytes: null, usagePercent: 0, sourceLabel: 'The workspace size could not be read.' });
+        }
+        return;
+      }
       const usedBytes = getLocalStorageUsageBytes();
       let totalBytes = DEFAULT_STORAGE_METER.totalBytes;
       let sourceLabel = DEFAULT_STORAGE_METER.sourceLabel;

@@ -3,6 +3,9 @@ import { normalizeAutoArchivePolicy } from '../../../electron/domain/auto-archiv
 import type { LoadClassification, ProjectMilestone, RoadmapStage, Task, TaskAttachment, TaskStatus, TimelineSwimlane, Person, StatusColumn } from '../types.ts';
 import { buildLocalMcpAddress, normalizeMcpBindHost, normalizeMcpPort, normalizeMcpServerAddress } from '../constants/mcp.ts';
 import { getTaskProjectIds } from './roadmap.ts';
+import { withAgentPreferences } from './agentPreferences.ts';
+import { sanitizeAppearance, type Appearance } from './appearance.ts';
+import { sanitizeSkillFallback, sanitizeSkillRoots, type SkillFallback, type SkillRoot } from './skillRoots.ts';
 import { normalizeTaskCollaboration } from './taskCollaboration.ts';
 import {
   DEFAULT_MARKDOWN_APPEARANCE,
@@ -18,9 +21,11 @@ export interface AppPreferencesLike {
   pipelineLoadStatusIds: TaskStatus[];
   cleanupGoalArtifacts: boolean;
   goalAuditArchiveDirectory: string;
-  skillRoots?: Array<{ root: string; source?: string }>;
+  skillRoots?: SkillRoot[];
+  skillFallback?: SkillFallback;
   customScrollbarsEnabled: boolean;
   condensedUI?: boolean;
+  appearance?: Appearance;
   performanceLoggingEnabled?: boolean;
   executionLoadStatusId?: TaskStatus;
   pipelineLoadStatusId?: TaskStatus;
@@ -194,6 +199,7 @@ export function sanitizeMilestones(
       if (projectIds.length === 0 || typeof item.endDate !== 'string' || !item.endDate) return null;
 
       return {
+        ...item,
         id: typeof item.id === 'string' ? item.id : `milestone-${index}`,
         convexId: typeof item.convexId === 'string' ? item.convexId : undefined,
         title: item.title,
@@ -238,6 +244,7 @@ export function sanitizeStatusColumns(
         : legacyPipelineIds.includes(column.id) ? 'open-tasks' : defaults.loadClassification;
 
       return {
+        ...column,
         id: column.id,
         title: column.title,
         color: typeof column.color === 'string' ? column.color : '#9ca3af',
@@ -293,6 +300,7 @@ export function sanitizeTimelineSwimlanes(
       }
 
       return {
+        ...item,
         id: item.id,
         name: item.name,
         description: normalizeOptionalText(item.description) ?? normalizeOptionalText(item.subtitle),
@@ -317,7 +325,8 @@ export function sanitizePeople(value: unknown, fallback: Person[] = []): Person[
         return null;
       }
 
-      return {
+      return withAgentPreferences({
+        ...item,
         id: item.id,
         name: item.name,
         role: typeof item.role === 'string' ? item.role : 'Team Member',
@@ -331,7 +340,7 @@ export function sanitizePeople(value: unknown, fallback: Person[] = []): Person[
         agentOperationalInstructions: item.kind === 'agentic' && typeof item.agentOperationalInstructions === 'string'
           ? item.agentOperationalInstructions.trim() || undefined
           : undefined,
-      };
+      }, item);
     })
     .filter(item => item !== null) as Person[];
 
@@ -399,13 +408,11 @@ export function sanitizePreferences(
     autoArchivePolicy: normalizeAutoArchivePolicy(preferences.autoArchivePolicy),
     cleanupGoalArtifacts: Boolean(preferences.cleanupGoalArtifacts),
     goalAuditArchiveDirectory: typeof preferences.goalAuditArchiveDirectory === 'string' ? preferences.goalAuditArchiveDirectory.trim() : '',
-    skillRoots: Array.isArray(preferences.skillRoots)
-      ? preferences.skillRoots
-          .filter(item => item && typeof item.root === 'string' && item.root.trim())
-          .map(item => ({ root: item.root.trim(), source: typeof item.source === 'string' ? item.source : 'omvra-configured' }))
-      : (fallback.skillRoots || []),
+    skillRoots: sanitizeSkillRoots(preferences.skillRoots, fallback.skillRoots),
+    skillFallback: sanitizeSkillFallback(preferences.skillFallback),
     customScrollbarsEnabled: preferences.customScrollbarsEnabled !== false,
     condensedUI: preferences.condensedUI === true,
+    appearance: sanitizeAppearance(preferences.appearance),
     performanceLoggingEnabled: preferences.performanceLoggingEnabled === true,
     updateChannel: preferences.updateChannel === 'rc' ? 'rc' : 'stable',
     markdownAppearance: sanitizeMarkdownAppearance(preferences.markdownAppearance, fallback.markdownAppearance || DEFAULT_MARKDOWN_APPEARANCE),

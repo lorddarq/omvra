@@ -27,6 +27,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Install Electron before parallel tests
+        run: node -e "require('electron')"
       - run: npx tsc --noEmit
       - run: npm run test:mcp
       - name: Renderer regression checks

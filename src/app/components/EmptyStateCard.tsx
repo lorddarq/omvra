@@ -1,62 +1,82 @@
 import type { ReactNode } from 'react';
+import { RotateCcw } from 'lucide-react';
+import type { EmptyStatePicture } from './emptyStates';
+import { Button } from './ui/button';
+import projects from '../images/empty-states/projects.svg';
+import people from '../images/empty-states/people.svg';
+import tasks from '../images/empty-states/tasks.svg';
+import milestones from '../images/empty-states/milestones.svg';
+import tasksSmall from '../images/empty-states/tasks-small.svg';
+import projectsSmall from '../images/empty-states/projects-small.svg';
+import filesSmall from '../images/empty-states/files-small.svg';
+import commentsSmall from '../images/empty-states/comments-small.svg';
+import dependenciesSmall from '../images/empty-states/dependencies-small.svg';
+import milestonesSmall from '../images/empty-states/milestones-small.svg';
+import historySmall from '../images/empty-states/history-small.svg';
+import peopleSmall from '../images/empty-states/people-small.svg';
+
+const PICTURES: Record<EmptyStatePicture, string> = {
+  projects,
+  people,
+  tasks,
+  milestones,
+  'tasks-small': tasksSmall,
+  'projects-small': projectsSmall,
+  'files-small': filesSmall,
+  'comments-small': commentsSmall,
+  'dependencies-small': dependenciesSmall,
+  'milestones-small': milestonesSmall,
+  'history-small': historySmall,
+  'people-small': peopleSmall,
+};
 
 interface EmptyStateCardProps {
+  picture?: EmptyStatePicture;
+  /** For the few places without a picture. */
   icon?: ReactNode;
   title: string;
   description?: string;
-  action?: ReactNode;
+  actionLabel?: string;
+  /** The button only shows when this is given. */
+  onAction?: () => void;
+  creates?: boolean;
+  resets?: boolean;
+  /** A row inside a dialog section or a column. Without it, the message fills a whole view. */
   compact?: boolean;
   className?: string;
 }
 
+/** The one empty state. Spread a message from emptyStates.ts into it and pass `onAction`. */
 export function EmptyStateCard({
+  picture,
   icon,
   title,
   description,
-  action,
+  actionLabel,
+  onAction,
+  creates = false,
+  resets = false,
   compact = false,
   className = '',
 }: EmptyStateCardProps) {
-  if (compact) {
-    return (
-      <div
-        className={`flex items-center gap-2 rounded-2xl border border-dashed border-black/10 bg-white/75 px-4 py-3 text-left shadow-[0_1px_2px_rgba(0,0,0,0.03)] ${className}`.trim()}
-      >
-        {icon ? (
-          <span
-            className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#f3f4f6] text-[#6a7282]"
-            aria-hidden="true"
-          >
-            {icon}
-          </span>
-        ) : null}
-        <div className="min-w-0">
-          <div className="text-sm font-medium leading-5 text-[#111827]">{title}</div>
-          {description ? (
-            <p className="mt-0.5 text-xs leading-4 text-[#6a7282]">{description}</p>
-          ) : null}
-        </div>
-      </div>
-    );
-  }
+  const image = picture
+    ? <img src={PICTURES[picture]} alt="" aria-hidden="true" className="empty-state-picture" />
+    : icon ? <span className="empty-state-icon" aria-hidden="true">{icon}</span> : null;
+  const action = actionLabel && onAction ? (
+    <Button type="button" variant={creates && !compact ? 'primary' : 'tertiary'} onClick={onAction}>
+      {resets ? <RotateCcw /> : null}
+      {actionLabel}
+    </Button>
+  ) : null;
 
   return (
-    <section
-      className={`rounded-[24px] border border-dashed border-black/12 bg-white px-6 py-8 text-center shadow-[0_1px_2px_rgba(0,0,0,0.03),0_10px_24px_rgba(15,23,42,0.04)] ${className}`.trim()}
-    >
-      {icon ? (
-        <div
-          className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-[#f3f4f6] text-[#6a7282]"
-          aria-hidden="true"
-        >
-          {icon}
-        </div>
-      ) : null}
-      <h3 className="text-lg font-semibold tracking-[-0.02em] text-[#111827]">{title}</h3>
-      {description ? (
-        <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-[#6a7282]">{description}</p>
-      ) : null}
-      {action ? <div className="mt-5 flex justify-center">{action}</div> : null}
-    </section>
+    <div className={`empty-state ${className}`.trim()} data-variant={compact ? 'row' : 'page'}>
+      {image}
+      <div className="empty-state-text">
+        {compact ? <div className="empty-state-title">{title}</div> : <h3 className="empty-state-title">{title}</h3>}
+        {description ? <p className="empty-state-description">{description}</p> : null}
+      </div>
+      {action}
+    </div>
   );
 }

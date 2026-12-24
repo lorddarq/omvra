@@ -27,14 +27,14 @@ export function useStatusColumnActions({
     });
   }, [setStatusColumns]);
 
-  const addStatusColumn = useCallback((col: { id?: string; title: string; color?: string; description?: string }) => {
+  const addStatusColumn = useCallback((col: { title: string } & Partial<StatusColumn>) => {
     const newCol: StatusColumn = {
       id: col.id || Date.now().toString(),
       title: col.title,
       color: col.color || '#9ca3af',
       description: col.description,
-      loadClassification: 'none',
-      roadmapStage: 'excluded',
+      loadClassification: col.loadClassification ?? 'none',
+      roadmapStage: col.roadmapStage ?? 'excluded',
     };
     setStatusColumns(cols => [...cols, newCol]);
   }, [setStatusColumns]);

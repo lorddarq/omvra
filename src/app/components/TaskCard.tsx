@@ -1,3 +1,4 @@
+import { Button } from './ui/button';
 import React, { memo } from 'react';
 import { TaskPriority } from '../types';
 import { extractTaskCardContent } from '../utils/taskNotes';
@@ -31,101 +32,80 @@ function TaskCardComponent({ title, notes, color, project, priority = 'normal', 
   return (
     <div
       onClick={(e) => { e.stopPropagation(); onClick?.(); }}
+      // A group rather than a button, because the card holds its own Edit button.
+      {...(onClick ? {
+        tabIndex: 0,
+        role: 'group',
+        'aria-label': `${title}. Press Enter to open`,
+        onKeyDown: (e: React.KeyboardEvent) => {
+          if (e.key !== 'Enter' || e.target !== e.currentTarget) return;
+          e.preventDefault();
+          onClick();
+        },
+      } : {})}
       className="kanban-task-card-ui"
       data-priority={priority}
     >
-      <div className="space-y-4">
-        <div className="kanban-task-title-container">
-          <div className="kanban-task-title-content">
-            <img
-              src={priorityIcon.src}
-              alt=""
-              aria-hidden="true"
-              className="kanban-task-priority-icon"
-            />
-            <p className="kanban-task-title-ui truncate-anywhere">
-              {title}
-            </p>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-1">
-          {onEdit && (
-            <button
-              onClick={(e) => { e.stopPropagation(); onEdit(); }}
-              className="kanban-task-edit-button"
-              aria-label="Edit task"
-            >
-              Edit
-            </button>
-          )}
-          </div>
-        </div>
-
-        {bodyPreview ? (
-          <p className="kanban-task-description-ui">{bodyPreview}</p>
-        ) : (
-          <div className="kanban-task-inline-empty">No description yet</div>
+      <div className="kanban-task-header">
+        <img src={priorityIcon.src} alt="" aria-hidden="true" className="size-4 shrink-0" />
+        <p className="kanban-task-title-ui truncate-anywhere">{title}</p>
+        {onEdit && (
+          <Button variant="link" className="kanban-task-edit-button"
+            onClick={(e) => { e.stopPropagation(); onEdit(); }}
+            aria-label="Edit task"
+          >
+            Edit
+          </Button>
         )}
-
-        {checklistPreview.length > 0 && (
-          <div className="kanban-task-checklist-preview">
-            <div className="kanban-task-section-label">Checklist</div>
-            <div className="space-y-2">
-              {checklistPreview.map((item, idx) => (
-                <label key={`${item.text}-${idx}`} className="kanban-task-checklist-item">
-                  <span
-                    className="kanban-task-checklist-checkbox"
-                    data-checked={item.checked ? 'true' : 'false'}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate-anywhere">{item.text}</span>
-                </label>
-              ))}
-              {remainingChecklistCount > 0 && (
-                <div className="kanban-task-more-count">{remainingChecklistCount} more</div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {orchestratorName && (
-          <div className="flex min-w-0 items-center gap-2 text-xs text-[#71717a]">
-            <span className="min-w-0 flex-1 truncate" title={orchestratorName}>{orchestratorName}</span>
-            {contributorCount > 0 && (
-              <span
-                className="shrink-0 rounded-full border border-black/[0.08] bg-black/[0.035] px-2 py-0.5 font-semibold tabular-nums text-[#52525b]"
-                aria-label={`${contributorCount} ${contributorCount === 1 ? 'contributor' : 'contributors'}`}
-              >
-                +{contributorCount}
-              </span>
-            )}
-          </div>
-        )}
-
-        <div className="kanban-task-projects-section">
-          <div className="kanban-task-section-label">Projects:</div>
-          {projectLabels.length > 0 ? (
-            <div className="kanban-task-project-list">
-              {visibleProjectLabels.map(label => (
-                <span
-                  key={label}
-                  className="kanban-task-project-pill"
-                  title={label}
-                >
-                  {label}
-                </span>
-              ))}
-              {remainingProjectCount > 0 && (
-                <span className="kanban-task-project-pill">
-                  {remainingProjectCount} More
-                </span>
-              )}
-            </div>
-          ) : (
-            <div className="kanban-task-inline-empty">No projects yet</div>
-          )}
-        </div>
       </div>
+
+      {bodyPreview && <p className="kanban-task-description-ui">{bodyPreview}</p>}
+
+      {checklistPreview.length > 0 && (
+        <div className="kanban-task-checklist-preview">
+          <div className="kanban-task-section-label">Checklist</div>
+          <div className="space-y-1">
+            {checklistPreview.map((item, idx) => (
+              <label key={`${item.text}-${idx}`} className="kanban-task-checklist-item" data-done={item.checked || undefined}>
+                <span
+                  className="omvra-checkbox"
+                  data-state={item.checked ? 'checked' : 'unchecked'}
+                  aria-hidden="true"
+                />
+                <span className="truncate-anywhere">{item.text}</span>
+              </label>
+            ))}
+          </div>
+          {remainingChecklistCount > 0 && (
+            <div className="kanban-task-more-count">{remainingChecklistCount} more</div>
+          )}
+        </div>
+      )}
+
+      {orchestratorName && (
+        <div className="kanban-task-owner">
+          <span className="min-w-0 flex-1 truncate" title={orchestratorName}>{orchestratorName}</span>
+          {contributorCount > 0 && (
+            <span
+              className="kanban-task-project-pill"
+              aria-label={`${contributorCount} ${contributorCount === 1 ? 'contributor' : 'contributors'}`}
+            >
+              +{contributorCount}
+            </span>
+          )}
+        </div>
+      )}
+
+      {projectLabels.length > 0 && (
+        <div className="kanban-task-project-list" role="group" aria-label="Projects">
+          {visibleProjectLabels.map(label => (
+            <span key={label} className="kanban-task-project-pill" title={label}>{label}</span>
+          ))}
+          {remainingProjectCount > 0 && (
+            <span className="kanban-task-project-pill">{remainingProjectCount} more</span>
+          )}
+        </div>
+      )}
     </div>
   );
 }

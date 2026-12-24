@@ -4,7 +4,7 @@ import { Button } from '@/app/components/ui/button';
 
 interface OverflowActionMenuItem {
   label: string;
-  icon?: ComponentType<{ className?: string }>;
+  icon?: ComponentType<{ className?: string; 'aria-hidden'?: 'true' }>;
   disabled?: boolean;
   tone?: 'default' | 'danger';
   title?: string;
@@ -22,8 +22,8 @@ interface OverflowActionMenuProps {
 export function OverflowActionMenu({
   menuLabel,
   items,
-  buttonClassName = 'h-8 w-9 rounded-xl border-black/10 bg-white text-[#71717a] shadow-none hover:bg-[#71717a]/5',
-  menuClassName = 'absolute right-0 top-[34px] z-[100] w-[168px] overflow-hidden rounded-xl border border-black/10 bg-white p-1 text-sm shadow-[0_8px_24px_rgba(15,23,42,0.12),0_1px_2px_rgba(0,0,0,0.06)]',
+  buttonClassName = 'h-8 w-9 rounded-xl border-ink/10 bg-card text-[var(--omvra-color-text-secondary)] shadow-none hover:bg-[#71717a]/5',
+  menuClassName = 'absolute right-0 top-[34px] z-[100] w-max min-w-[168px] overflow-hidden rounded-xl border border-ink/10 bg-card p-1 text-sm shadow-[0_8px_24px_rgba(15,23,42,0.12),0_1px_2px_rgba(0,0,0,0.06)]',
   onOpenChange,
 }: OverflowActionMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -94,14 +94,11 @@ export function OverflowActionMenu({
                 role="menuitem"
                 disabled={item.disabled}
                 title={item.title}
-                className={`flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-sm font-medium outline-none disabled:cursor-not-allowed disabled:text-[#a5a5ac] disabled:hover:bg-transparent disabled:focus-visible:bg-transparent ${
-                  isDanger
-                    ? 'text-[#cd0000] hover:bg-[#c40000]/10 focus-visible:bg-[#c40000]/10'
-                    : 'text-[#67676f] hover:bg-[#71717a]/10 focus-visible:bg-[#71717a]/10'
-                }`}
+                data-variant={isDanger ? 'destructive' : undefined}
+                className="omvra-menu-item"
                 onClick={() => runAction(item)}
               >
-                {Icon ? <Icon className="size-4 shrink-0" /> : null}
+                {Icon ? <Icon aria-hidden="true" className="size-4 shrink-0" /> : null}
                 {item.label}
               </button>
             );

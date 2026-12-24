@@ -138,3 +138,27 @@ export function getCenteredScrollLeftForMarker(
 ): number {
   return Math.max(0, Math.min(markerCenter - (viewportWidth / 2), maxScrollLeft));
 }
+
+export interface TimeSurfaceMonth {
+  startPx: number;
+  endPx: number;
+  width: number;
+}
+
+/** The month in the middle of the view. */
+export function findMonthInView(months: TimeSurfaceMonth[], scrollLeft: number, viewportWidth: number): number {
+  const center = scrollLeft + viewportWidth / 2;
+  const index = months.findIndex(month => center < month.endPx);
+  return index >= 0 ? index : months.length - 1;
+}
+
+/**
+ * Where to scroll to show a month: a wide one from its first day, one that fits in the middle.
+ * Either way it is then the month in view, so stepping never gets stuck.
+ */
+export function getMonthScrollLeft(months: TimeSurfaceMonth[], index: number, viewportWidth: number): number {
+  if (index < 0 || months.length === 0) return 0;
+  const month = months[index];
+  if (!month) return months[months.length - 1].endPx;
+  return Math.max(0, month.startPx - Math.max(0, (viewportWidth - month.width) / 2));
+}

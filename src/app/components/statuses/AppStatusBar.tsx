@@ -1,12 +1,16 @@
+import { Button } from '../ui/button';
 import type React from 'react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Popover, PopoverTrigger, PopoverContent } from '../ui/popover';
 import { FeatheredScrollList } from '../FeatheredScrollList';
 import { cn } from '../ui/utils';
 import { AtomSpinner } from '../ui/AtomSpinner';
 import { getMcpStatusSummary, getRecentMcpActivitySignal, type AgentStatusTone } from '../../utils/statusBar';
 import type { Person, Task } from '../../types';
-import { FiltersIcon } from '../SettingsPanel';
+import { FiltersIcon } from '../icons/SettingsIcons';
+import { FolderStateIcon } from '../FolderStateIcon';
+import { describeFolder } from '../../utils/dataFolder';
+import { setChoosingVersions, useDataFolder } from '../../hooks/useDataFolder';
 import { useAgentSessionSupervisor } from '../AgentSessionSupervisor';
 import type { AttentionState } from '../../utils/attention';
 import { ChevronUp, ChevronRight, CircleCheck, CircleAlert, CircleStop, Circle, Hourglass, ShieldAlert, TriangleAlert } from 'lucide-react';
@@ -35,7 +39,7 @@ export function AppStatusBar({
 
   return (
     <div
-      className="flex min-h-8 items-center gap-3 border-t border-black/5 bg-gray-50 pl-4 pr-2 py-2 text-xs text-gray-600"
+      className="flex min-h-8 items-center gap-3 pl-4 pr-2 py-2 text-xs text-[var(--omvra-color-text-body)]"
       aria-label={`Agent tasks status: ${getSessionDockLabel(sessionDock)}. ${mcp.label}.`}
     >
       <StatusPill
@@ -45,10 +49,39 @@ export function AppStatusBar({
         tone={mcp.tone}
         title={recentMcpActivity.title ? `${mcp.label} • ${recentMcpActivity.title}` : mcp.label}
       />
+      <div data-focus-home tabIndex={-1} className="outline-none"><DataFolderStatus /></div>
       <div className="ml-auto min-w-0">
         <SessionDockStatus sessionDock={sessionDock} onOpen={openSession} />
       </div>
     </div>
+  );
+}
+
+/** Shown only while a folder is linked. A text to choose comes before everything else. */
+function DataFolderStatus() {
+  const { status } = useDataFolder();
+  const view = describeFolder(status);
+  const choices = status?.sync?.choices ?? 0;
+  const announced = useRef('');
+  const calm = view && ['Saving', 'Saved', 'Uploading', 'Safe to switch'].includes(view.short);
+  // Saving happens all day. Only a change that matters to the person is read out.
+  if (!view) announced.current = '';
+  else if (choices > 0) announced.current = `${choices} ${choices === 1 ? 'text needs' : 'texts need'} your choice.`;
+  else if (!calm) announced.current = `Data folder: ${view.title}. ${view.detail}`;
+  else if (view.short !== 'Saving' && announced.current && !announced.current.startsWith('Data folder works')) announced.current = 'Data folder works again.';
+  return (
+    <>
+      <span role="status" className="sr-only">{announced.current}</span>
+      {view && (choices > 0 ? (
+        <button type="button" onClick={() => setChoosingVersions(true)} className="flex min-h-6 shrink-0 items-center gap-1.5 rounded-md px-1.5 text-xs font-medium text-[var(--omvra-color-text-body)] hover:bg-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--omvra-color-focus)]">
+          <FolderStateIcon tone="warning" />{choices} {choices === 1 ? 'text' : 'texts'} to choose
+        </button>
+      ) : (
+        <div className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-[var(--omvra-color-text-secondary)]" title={`${view.title}. ${view.detail}`}>
+          <FolderStateIcon tone={view.tone} /><span className="sr-only">Data folder: </span>{view.short}
+        </div>
+      ))}
+    </>
   );
 }
 
@@ -72,7 +105,7 @@ function SessionDockStatus({ sessionDock, onOpen }: { sessionDock: ReturnType<ty
         aria-expanded={expanded}
         aria-label={accessibleLabel}
         title={`${detail}. ${label}`}
-        className="group flex min-h-8 min-w-0 max-w-[calc(100vw-8rem)] items-center gap-2 rounded-lg bg-[#f0f2f5] px-2 py-1 text-left text-zinc-500 transition-colors hover:bg-gray-200/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1"
+        className="group flex min-h-8 min-w-0 max-w-[calc(100vw-8rem)] items-center gap-2 rounded-lg bg-[light-dark(#f0f2f5,var(--omvra-color-surface-muted))] px-2 py-1 text-left text-[var(--omvra-color-text-secondary)] transition-colors hover:bg-gray-200/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--omvra-color-focus)] focus-visible:ring-offset-1"
       >
         <span className={`flex size-4 shrink-0 items-center justify-center rounded-full ${getStatusLedClass(attention)}`} aria-hidden="true">
           <span className="size-2 rounded-full bg-current" />
@@ -87,11 +120,11 @@ function SessionDockStatus({ sessionDock, onOpen }: { sessionDock: ReturnType<ty
       </button>
 
       </PopoverTrigger>
-      <PopoverContent side="top" align="end" sideOffset={8} aria-label="Agent tasks" className="relative w-[min(381px,calc(100vw-2rem))] overflow-hidden rounded-xl border-black/10 bg-white p-0 shadow-[0_0_1px_1px_rgba(0,0,0,0.1),0_4px_12px_rgba(0,0,0,0.04)]">
-        <div className="pointer-events-none absolute -left-[200px] top-1/2 size-[220px] -translate-y-1/2 rounded-full bg-[#e5d9cf] blur-[100px]" aria-hidden="true" />
+      <PopoverContent side="top" align="end" sideOffset={8} aria-label="Agent tasks" className="relative w-[min(381px,calc(100vw-2rem))] overflow-hidden rounded-xl border-ink/10 bg-card p-0 shadow-[0_0_1px_1px_rgba(0,0,0,0.1),0_4px_12px_rgba(0,0,0,0.04)]">
+        <div className="pointer-events-none absolute -left-[200px] top-1/2 size-[220px] -translate-y-1/2 rounded-full bg-[light-dark(#e5d9cf,var(--omvra-color-surface-muted))] blur-[100px]" aria-hidden="true" />
         <div className="relative flex items-center justify-between px-5 pb-4 pt-6">
-          <span className="text-sm font-medium tracking-[-0.14px] text-zinc-500">Agent tasks</span>
-          <button type="button" onClick={() => setExpanded(false)} className="rounded text-xs font-medium text-[#1a60cb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">Close</button>
+          <span className="text-sm font-medium tracking-[-0.14px] text-[var(--omvra-color-text-secondary)]">Agent tasks</span>
+          <Button variant="link" type="button" onClick={() => setExpanded(false)}>Close</Button>
         </div>
         <FeatheredScrollList scrollClassName="max-h-[min(372px,calc(var(--radix-popover-content-available-height)-65px))] pb-4">
           <div>
@@ -101,22 +134,22 @@ function SessionDockStatus({ sessionDock, onOpen }: { sessionDock: ReturnType<ty
                 <button key={binding.id} type="button" onClick={() => { setExpanded(false); onOpen(binding); }}
                   aria-label={`${title}. ${state?.label || 'Session status unavailable'}. Open supervision`}
                   title={`${title}. ${state?.description || 'Session status unavailable'}`}
-                  className="relative flex min-h-[46px] w-full items-center gap-3 py-3.5 pl-5 pr-3.5 text-left hover:bg-black/5 focus-visible:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500">
-                  <SessionStatusIcon attention={state} className={`size-4 shrink-0 ${state?.tone === 'danger' ? 'text-red-500' : state?.tone === 'warning' && state.kind !== 'batch-finished' ? 'text-amber-500' : 'text-slate-500'}`} strokeWidth={1.25} />
-                  <span className="min-w-0 flex-1 truncate text-xs font-medium text-slate-600">{title}</span>
+                  className="relative flex min-h-[46px] w-full items-center gap-3 py-3.5 pl-5 pr-3.5 text-left hover:bg-ink/5 focus-visible:bg-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--omvra-color-focus)]">
+                  <SessionStatusIcon attention={state} className={`size-4 shrink-0 ${state?.tone === 'danger' ? 'text-red-500' : state?.tone === 'warning' && state.kind !== 'batch-finished' ? 'text-amber-500' : 'text-[var(--omvra-color-text-secondary)]'}`} strokeWidth={1.25} />
+                  <span className="min-w-0 flex-1 truncate text-xs font-medium text-[var(--omvra-color-text-body)]">{title}</span>
                   <ChevronRight className="size-[18px] shrink-0 text-neutral-400" strokeWidth={1.25} aria-hidden="true" />
                 </button>
               );
             })}
           </div>
         </FeatheredScrollList>
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[30px] bg-gradient-to-t from-white to-transparent" aria-hidden="true" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[30px] bg-gradient-to-t from-card to-transparent" aria-hidden="true" />
       </PopoverContent>
     </Popover>
   );
 }
 
-function SessionStatusIcon({ attention, className, strokeWidth }: { attention: AttentionState | null | undefined; className: string; strokeWidth: number }) {
+export function SessionStatusIcon({ attention, className, strokeWidth }: { attention: AttentionState | null | undefined; className: string; strokeWidth: number }) {
   if (attention?.kind === 'active' || attention?.kind === 'starting') return <AtomSpinner className={className} aria-hidden="true" />;
   const Icon = attention?.kind === 'permission-required' ? ShieldAlert
       : attention?.kind === 'needs-input' ? Hourglass
@@ -132,7 +165,7 @@ function getStatusLedClass(attention: AttentionState | null | undefined) {
   if (attention?.tone === 'danger') return 'bg-red-500/10 text-red-500';
   if (attention && ['needs-input', 'permission-required', 'interrupted'].includes(attention.kind)) return 'bg-amber-500/10 text-amber-500';
   if (attention && ['active', 'starting', 'stopping', 'ready', 'batch-finished'].includes(attention.kind)) return 'bg-emerald-500/10 text-emerald-500';
-  return 'bg-slate-400/10 text-slate-400';
+  return 'bg-slate-400/10 text-[var(--omvra-color-text-muted)]';
 }
 
 function getSessionDockLabel(sessionDock: ReturnType<typeof useAgentSessionSupervisor>['sessionDock']): string {
@@ -180,9 +213,9 @@ function StatusPill({
 
   return (
     <div className="flex min-w-0 shrink-0 items-center gap-1" title={title}>
-      <span className="shrink-0 text-gray-500">{icon}</span>
-      <span className="whitespace-nowrap text-center text-xs font-medium text-[#828282]">{label}</span>
-      <span className="flex min-h-[17px] shrink-0 items-center justify-center gap-1 rounded-full border border-black/10 px-1.5 py-0.5">
+      <span className="shrink-0 text-[var(--omvra-color-text-secondary)]">{icon}</span>
+      <span className="whitespace-nowrap text-center text-xs font-medium text-[light-dark(#828282,var(--omvra-color-text-secondary))]">{label}</span>
+      <span className="flex min-h-[17px] shrink-0 items-center justify-center gap-1 rounded-full border border-ink/10 px-1.5 py-0.5">
         <span className="relative flex size-2 shrink-0 items-center justify-center" aria-hidden="true">
           <span
             className={cn(
@@ -196,7 +229,7 @@ function StatusPill({
             style={{ backgroundColor: ledColor }}
           />
         </span>
-        <span className="whitespace-nowrap text-[11px] font-semibold leading-none text-[#a8a8a8]">{value}</span>
+        <span className="whitespace-nowrap text-[11px] font-semibold leading-none text-[var(--omvra-color-text-muted)]">{value}</span>
       </span>
     </div>
   );
@@ -212,7 +245,7 @@ interface StateBadgeProps {
 export function StateBadge({ label, value, tone, title }: StateBadgeProps) {
   return (
     <span
-      className="flex min-h-[17px] shrink-0 items-center justify-center gap-1 rounded-full border border-black/10 px-1.5 py-0.5"
+      className="flex min-h-[17px] shrink-0 items-center justify-center gap-1 rounded-full border border-ink/10 px-1.5 py-0.5"
       title={title}
     >
       <span
@@ -226,7 +259,7 @@ export function StateBadge({ label, value, tone, title }: StateBadgeProps) {
         )}
         aria-hidden="true"
       />
-      <span className="whitespace-nowrap text-[11px] font-medium leading-none text-[#8b8b93]">
+      <span className="whitespace-nowrap text-[11px] font-medium leading-none text-[var(--omvra-color-text-muted)]">
         {label} {value}
       </span>
     </span>
@@ -252,7 +285,7 @@ function ProvenanceBadge({
 }: ProvenanceBadgeProps) {
   return (
     <span
-      className="flex min-h-[17px] shrink-0 items-center justify-center gap-1 rounded-full border border-black/5 px-1.5 py-0.5"
+      className="flex min-h-[17px] shrink-0 items-center justify-center gap-1 rounded-full border border-ink/5 px-1.5 py-0.5"
       style={{ backgroundColor, color: textColor }}
       title={title}
     >

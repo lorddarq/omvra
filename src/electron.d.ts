@@ -95,6 +95,19 @@ declare global {
     ttlMinutes: number;
   }
 
+  type McpAppKind = 'claude' | 'codex' | 'other';
+
+  interface McpConnectedApp { id: string; name: string; kind: McpAppKind; version: string | null; port: number; connectedAt: string; lastUsedAt: string }
+
+  interface McpConnections {
+    apps: McpConnectedApp[];
+    /** The last connection Omvra turned down since it was opened. */
+    refusal: { id: string; name: string; kind: McpAppKind; reason: 'unauthorized' | 'token_expired' | 'access_disabled'; at: string } | null;
+    agentSessionActive: boolean;
+    /** Null where this computer has no lasting command. */
+    localCommand: string | null;
+  }
+
   interface McpListenerStatus {
     enabled: boolean;
     status: 'disabled' | 'starting' | 'running' | 'stopped' | 'error';
@@ -105,6 +118,7 @@ declare global {
     expectedAddress: string;
     boundAddress: string | null;
     boundUrl: string | null;
+    errorCode?: string | null;
     capabilityProfile: 'read_only' | 'task_write' | 'admin';
     authMode: 'none' | 'token';
     token: McpTokenStatus;
@@ -196,12 +210,79 @@ declare global {
     lastCheckedAt: string | null;
   }
 
+  interface WorkspaceFolderStatus {
+    enabled: boolean;
+    /** `not-linked`, `linked`, or the reason the linked folder cannot be used now. */
+    state: string;
+    message: string;
+    workspaceId?: string;
+    path?: string;
+    name?: string;
+    linkedAt?: string;
+    loadPending?: boolean;
+    waitingAttachments?: number;
+    sync?: WorkspaceSyncStatus;
+  }
+  interface WorkspaceSyncStatus {
+    /** `not-linked`, `saving`, `saved`, `uploaded`, `waiting`, `ready`, `newer`, `full`, `read-only`, `failed`, or why the folder cannot be used. */
+    state: string;
+    /** Why newer work is not loaded yet. */
+    hold?: 'agent' | 'editing' | 'unsaved' | null;
+    upload?: 'unknown' | 'not-synced' | 'uploading' | 'uploaded';
+    /** True only when the system said the last copy and its files are uploaded. */
+    safeToSwitch?: boolean;
+    /** This computer's own name, as the folder knows it. */
+    computer?: string;
+    loadPending?: boolean;
+    lastSavedAt?: string | null;
+    lastLoaded?: { createdAt: string; computer: string; at: string } | null;
+    /** Texts changed on two computers that wait for an answer. */
+    choices: number;
+    damagedCopies?: number;
+    unknownFiles?: number;
+    schedules?: { here: boolean; computer: string | null };
+    checkedAt?: string | null;
+  }
+  interface WorkspaceTextChoice {
+    id: string;
+    /** The list the text is in, such as `tasks`. */
+    kind: string;
+    recordId: string;
+    title: string;
+    field: string;
+    versions: [{ text: string; computer: string }, { text: string; computer: string }];
+    /** The text in use now. Null when its record is gone. */
+    current: string | null;
+    createdAt: string;
+  }
+  interface WorkspaceFolderCheck { state: string; usable: boolean; path: string; name: string; message: string; workspaceId?: string; preview?: WorkspaceFolderPreview }
+  interface WorkspaceCounts { tasks: number; projects: number; milestones: number }
+  interface WorkspaceFolderPreview {
+    here: WorkspaceCounts;
+    /** Null when the folder holds no copy yet. Counts are null while the copy is still downloading. */
+    folder: { savedAt: string; computer: string | null; counts: WorkspaceCounts | null } | null;
+  }
+  interface WorkspaceFolderResult {
+    ok: boolean;
+    code?: string;
+    message?: string;
+    /** With CONFIRM_REPLACE: send it back to confirm. */
+    workspaceId?: string;
+    /** With ATTACHMENTS_LEFT: files that are only in the folder. */
+    count?: number;
+    backupPath?: string | null;
+    status?: WorkspaceFolderStatus;
+  }
+
   interface Window {
     electron: {
       storeGet: (key: string) => Promise<any>;
       storeGetMany: (keys: string[]) => Promise<Record<string, any>>;
       storeSet: (key: string, value: any) => Promise<void>;
       storeSetMany: (values: Record<string, any>) => Promise<{ count: number }>;
+      storeApplyChanges: (changes: import('./app/store/workspaceChangeTracker').WorkspaceChange[]) => Promise<import('./app/store/workspaceChangeTracker').WorkspaceSaveResult>;
+      storeApplyChangesSync: (changes: import('./app/store/workspaceChangeTracker').WorkspaceChange[]) => import('./app/store/workspaceChangeTracker').WorkspaceSaveResult | { ok: false; error: string };
+      storeUsage: () => Promise<{ workspaceBytes: number; availableBytes: number | null }>;
       storeDelete: (key: string) => Promise<void>;
       storeExport: () => Promise<Record<string, any>>;
       recordGoalPolicyImpact: (payload: { previousPolicy: any; nextPolicy: any; actor?: string }) => Promise<{ ok: boolean; changed?: boolean; impacts?: any[] }>;
@@ -260,15 +341,39 @@ declare global {
       };
       attachments: {
         pick: () => Promise<string[]>;
-        verify: (path: string) => Promise<any>;
-        embed: (path: string) => Promise<any>;
+        verify: (path: string) => Promise<{ exists: boolean; size?: number; mtime?: number; readable?: boolean; error?: string }>;
+        /** Copies a file into the workspace. `linked` means the person chose to keep it where it is. */
+        embed: (path: string) => Promise<{ success: true; path: string; size: number } | { success: false; linked?: boolean; canceled?: boolean; error?: string }>;
         reveal: (path: string) => Promise<{ success: boolean; error?: string }>;
+      };
+      workspaceFolder: {
+        getStatus: () => Promise<WorkspaceFolderStatus>;
+        choose: () => Promise<WorkspaceFolderCheck | null>;
+        link: (payload: { path: string; replaceWorkspaceId?: string }) => Promise<WorkspaceFolderResult>;
+        unlink: (payload?: { leaveAttachments?: boolean }) => Promise<WorkspaceFolderResult>;
+        openFolder: () => Promise<{ ok: boolean }>;
+        checkNow: () => Promise<WorkspaceFolderStatus>;
+        getChoices: () => Promise<WorkspaceTextChoice[]>;
+        chooseVersion: (payload: { id: string; version: 0 | 1 | null }) => Promise<{ ok: boolean; code?: string; message?: string; remaining?: number }>;
+        runSchedulesHere: () => Promise<WorkspaceSyncStatus>;
+        onChanged: (listener: () => void) => () => void;
+        onAskEditing: (isEditing: () => boolean) => () => void;
       };
       goalAudit: {
         pickDirectory: () => Promise<string | null>;
       };
       skills: {
         pickDirectory: () => Promise<string | null>;
+        catalog: () => Promise<import('./app/utils/skillPicker').SkillCatalog>;
+        pickFiles: (kind: 'files' | 'folders') => Promise<string[]>;
+        pathOf: (file: File) => string;
+        inspectFiles: (paths: string[]) => Promise<import('./app/utils/skillPicker').DroppedSkill[]>;
+        importFiles: (items: Array<{ path: string; replace: boolean }>) => Promise<{ ok: true; root: string; saved: string[] } | { ok: false; message: string }>;
+        /** Whether one window can pick both files and folders. */
+        picksFoldersWithFiles: boolean;
+        describe: (instructions: string) => Promise<{ known: string[]; named: string[] }>;
+        inspectRoots: (skillRoots: import('./app/utils/skillRoots').SkillRoot[]) => Promise<import('./app/utils/skillRoots').SkillRootReport[]>;
+        resolveForGoal: (payload: { goalId: string; requirements: import('./app/utils/skillRoots').GoalSkillRequirement[] }) => Promise<import('./app/utils/skillRoots').SkillResolution[]>;
       };
       openExternal: (url: string) => Promise<{ success: boolean; error?: string }>;
       agentWork: import('../electron/services/agent-work-maintenance.cjs').AgentWorkApi;
@@ -282,6 +387,12 @@ declare global {
         resolveManagedWorkspace: (taskId: string) => Promise<{ ok: boolean; value?: { workspacePath: string; source: 'scratch-workspace' }; error?: string }>;
         prepareExecution: (payload: Record<string, unknown>) => Promise<any>;
         confirmStart: (payload: Record<string, unknown>) => Promise<any>;
+        setup: {
+          findApps: () => Promise<{ ok: boolean; value?: AgentSetupApp[]; error?: string }>;
+          /** Saves nothing. `location` only looks at the files. */
+          check: (payload: { profile: AgentRuntimeProfile; workspacePath: string; stage?: 'location' | 'connection' }) => Promise<{ ok: boolean; value?: AgentSetupResult; error?: string }>;
+          save: (payload: { profile: AgentRuntimeProfile; workspacePath: string; saveFolder?: boolean }) => Promise<{ ok: boolean; value?: { saved: boolean; profile?: AgentRuntimeProfile; result: AgentSetupResult }; error?: string }>;
+        };
         testConnection: (payload: AgentRuntimeResolutionInput & { workspacePath: string }) => Promise<AgentRuntimeOperationResult>;
         openExternal: (payload: AgentRuntimeResolutionInput & {
           workspacePath: string;
@@ -305,6 +416,7 @@ declare global {
           updateBinding: (payload: Record<string, unknown>) => Promise<any>;
           appendEvent: (payload: Record<string, unknown>) => Promise<any>;
           evaluateGovernance: (payload: Record<string, unknown>) => Promise<any>;
+          workHistory: () => Promise<({ ok: true } & import('./app/domain/figures.ts').WorkHistory) | { ok: false; error?: string }>;
           appendOutcome: (payload: Record<string, unknown>) => Promise<any>;
           prepareArchive: (bindingId: string) => Promise<any>;
           start: (payload: Record<string, unknown>) => Promise<any>;
@@ -331,8 +443,10 @@ declare global {
         appendCheckpoint: (payload: { taskId: string; expectedRevision: number; summary: string; idempotencyKey: string }) => Promise<any>;
       };
       agentConfigurations: {
+        /** One of the two: a set of agents as JSON, or one profile as Markdown. */
         export: (payload: {
-          json: string;
+          json?: string;
+          markdown?: string;
           defaultFileName?: string;
         }) => Promise<{ success: boolean; canceled?: boolean; filePath?: string; error?: string }>;
       };
@@ -342,7 +456,11 @@ declare global {
         getAuditLog: (options?: { limit?: number }) => Promise<McpBridgeResult<McpAuditEntry[]>>;
         getAuditSummary: (options?: Record<string, string | number>) => Promise<McpBridgeResult<McpAuditSummary>>;
         getWorkspaceSnapshot: () => Promise<McpBridgeResult<McpWorkspaceSnapshot>>;
-        restartServer: () => Promise<{ success: boolean; error?: string; listenerStatus?: McpListenerStatus }>;
+        /** Resolves once the service listens or failed. `freePort` is set when the chosen one is taken. */
+        restartServer: () => Promise<{ success: boolean; error?: string; listenerStatus?: McpListenerStatus; freePort?: number | null }>;
+        getConnections: () => Promise<McpBridgeResult<McpConnections>>;
+        forgetApp: (id: string) => Promise<{ ok: boolean }>;
+        onConnectionsChanged: (listener: () => void) => () => void;
       };
     };
   }
@@ -362,6 +480,19 @@ declare global {
     createdAt?: string;
     updatedAt?: string;
   }
+
+  interface AgentSetupApp { id: 'codex' | 'claude' | 'opencode'; name: string; found: boolean; path?: string; version?: string | null }
+
+  interface AgentSetupCheck {
+    id: 'app' | 'answer' | 'sign-in' | 'folder' | 'model';
+    /** `attention` and `failed` stop the setup. `unknown` does not, and is never shown as passed. */
+    status: 'passed' | 'unknown' | 'attention' | 'failed' | 'waiting' | 'not-checked';
+    title: string;
+    detail: string;
+    fix?: 'location' | 'folder' | 'model';
+  }
+
+  interface AgentSetupResult { ok: boolean; headline?: string; checks: AgentSetupCheck[]; error?: string; observation?: AgentRuntimeObservation }
 
   interface AgentRuntimeDefaults {
     schemaVersion?: 1;

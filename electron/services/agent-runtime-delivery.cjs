@@ -3,6 +3,7 @@
 // bounded replacements cross IPC. It never waits on a renderer before accepting input,
 // never persists text, and never infers task, contribution or Goal outcomes.
 const { randomUUID } = require('node:crypto');
+const { createTerminalBuffer } = require('../domain/agent-terminal.cjs');
 
 const DELIVERY_LIMITS = Object.freeze({
   textCodePoints: 20_000,
@@ -98,7 +99,7 @@ function createAgentRuntimeDelivery({
       outputVersion: 0, pending: [], pendingBytes: 0, pendingSince: null, lastOutputAt: null,
       activity: emptyActivity(), activityIds: new Set(), activityDirty: false,
       attention: new Map(), barrier: { state: 'none', turnId: null, finalOutputVersion: null },
-      sealed: [], burstTimer: null, retentionTimer: null, lastControlKey: '',
+      terminal: createTerminalBuffer(), sealed: [], burstTimer: null, retentionTimer: null, lastControlKey: '',
     };
     entries.set(bindingId, entry);
     highWater.entries = Math.max(highWater.entries, entries.size);
@@ -127,11 +128,19 @@ function createAgentRuntimeDelivery({
     entry.pendingSince = null;
   }
 
-  // Materialize pending deltas into the bounded latest response. Returns true on change.
+  // Bring the latest response and the terminal's lines up to date. Returns true on change.
   function reduceOutput(entry) {
+    const textChanged = reduceText(entry);
+    if (!entry.terminal.takeChange()) return textChanged;
+    if (!textChanged) { entry.version++; entry.outputVersion = entry.version; }
+    return true;
+  }
+  function reduceText(entry) {
     if (!entry.pending.length) return false;
     for (const delta of entry.pending) {
-      if (delta === null) { entry.raw = entry.spaced = entry.lastDelta = ''; entry.sawBoundary = false; entry.truncated = false; continue; }
+      // A finished response stays readable until the next one has something to show.
+      if (delta === null) { entry.responseEnded = true; continue; }
+      if (entry.responseEnded) { entry.raw = entry.spaced = entry.lastDelta = ''; entry.sawBoundary = entry.truncated = entry.responseEnded = false; }
       if (!entry.sawBoundary && entry.lastDelta && (/\s$/.test(entry.lastDelta) || /^\s/.test(delta))) { entry.sawBoundary = true; entry.spaced = ''; }
       entry.raw += delta;
       if (!entry.sawBoundary) entry.spaced = entry.spaced ? `${entry.spaced} ${delta}` : delta;
@@ -163,7 +172,7 @@ function createAgentRuntimeDelivery({
     entry.pendingBytes = 0;
     entry.pendingSince = null;
     entry.text = entry.raw = entry.spaced = entry.lastDelta = '';
-    entry.sawBoundary = entry.truncated = false;
+    entry.sawBoundary = entry.truncated = entry.responseEnded = false;
     entry.availability = availability;
   }
 
@@ -182,7 +191,7 @@ function createAgentRuntimeDelivery({
       barrier: { ...entry.barrier },
     };
   }
-  const output = entry => ({ outputVersion: entry.outputVersion, text: entry.text, truncated: entry.truncated, availability: entry.availability });
+  const output = entry => ({ outputVersion: entry.outputVersion, text: entry.text, truncated: entry.truncated, availability: entry.availability, rows: entry.terminal.rows, steps: entry.terminal.steps });
   const stateEnvelope = entry => ({ ...header(entry, 'state'), ...control(entry) });
   const outputEnvelope = entry => ({ ...header(entry, 'output'), ...output(entry) });
   const snapshotEnvelope = (entry, sub) => ({ ...header(entry, 'snapshot'), subscriptionId: sub.id, ...control(entry), output: output(entry) });
@@ -194,6 +203,10 @@ function createAgentRuntimeDelivery({
     const next = { ...envelope, ...(envelope.activity ? { activity: { ...envelope.activity, entries: [] } } : {}) };
     const target = envelope.kind === 'output' ? next : envelope.kind === 'snapshot' ? (next.output = { ...next.output }) : null;
     serialized = JSON.stringify(next);
+    while (target?.rows?.length && byteLength(serialized) > DELIVERY_LIMITS.envelopeBytes) {
+      target.rows = target.rows.slice(Math.ceil(target.rows.length / 8));
+      serialized = JSON.stringify(next);
+    }
     while (target && byteLength(serialized) > DELIVERY_LIMITS.envelopeBytes && target.text) {
       target.text = target.text.slice(Math.ceil(target.text.length / 8)).replace(/^[\uDC00-\uDFFF]/, '');
       target.truncated = true;
@@ -310,10 +323,11 @@ function createAgentRuntimeDelivery({
     return changed;
   }
 
-  function startTurn(entry, turnId) {
+  function startTurn(entry, turnId, batchNumber) {
     if (entry.turnId && !entry.sealed.includes(entry.turnId)) entry.sealed = [...entry.sealed, entry.turnId].slice(-DELIVERY_LIMITS.sealedTurns);
     entry.turnId = turnId;
     clearOutput(entry, 'live');
+    entry.terminal.startBatch(batchNumber, new Date(now()).toISOString());
     entry.activity = emptyActivity();
     entry.activityIds.clear();
     entry.barrier = { state: 'none', turnId, finalOutputVersion: null };
@@ -342,8 +356,9 @@ function createAgentRuntimeDelivery({
     if (entry.retentionTimer !== null) clearTimer(entry.retentionTimer);
     entry.retentionTimer = setTimer(() => {
       entry.retentionTimer = null;
-      if (disposed || !entry.text) return;
+      if (disposed || (!entry.text && !entry.terminal.rows.length)) return;
       clearOutput(entry, 'summary-only');
+      entry.terminal.clear();
       entry.version++;
       entry.outputVersion = entry.version;
       publish(entry, { controlChanged: true, outputChanged: true });
@@ -359,7 +374,7 @@ function createAgentRuntimeDelivery({
     let turnChanged = false;
     if (binding.turn?.id && binding.turn.id !== entry.turnId) {
       if (entry.sealed.includes(binding.turn.id)) { counters.staleBindings++; return null; }
-      startTurn(entry, binding.turn.id);
+      startTurn(entry, binding.turn.id, binding.taskExecution?.batchNumber);
       turnChanged = true;
     }
     entry.binding = binding;
@@ -390,12 +405,14 @@ function createAgentRuntimeDelivery({
       highWater.pendingOutputBytes = Math.max(highWater.pendingOutputBytes, entry.pendingBytes);
       return { output: true };
     }
-    if (RESPONSE_BOUNDARIES.has(event.nativeEventType) && turnId === entry.turnId && !entry.sealed.includes(turnId)) {
+    if (event.type !== 'tool-state' && RESPONSE_BOUNDARIES.has(event.nativeEventType) && turnId === entry.turnId && !entry.sealed.includes(turnId)) {
       entry.pending.push(null);
       entry.pendingSince ??= now();
       return { output: true };
     }
     if (['tool-state', 'plan-update'].includes(event.type) && turnId === entry.turnId && !entry.sealed.includes(turnId)) {
+      // Text after a tool is a new response.
+      if (RESPONSE_BOUNDARIES.has(event.nativeEventType)) { entry.pending.push(null); entry.pendingSince ??= now(); }
       const activity = entry.activity;
       const identity = event.requestId === undefined || event.requestId === null ? null : `${typeof event.requestId}:${String(event.requestId)}`;
       if (event.type === 'tool-state') {
@@ -429,6 +446,10 @@ function createAgentRuntimeDelivery({
     let result = { controlChanged: false, final: false };
     let stale = false;
 
+    // Late lines of a finished turn are dropped, like its late text.
+    const terminalChanged = payload.kind === 'terminal' && Array.isArray(payload.operations) && Boolean(entry.turnId) && !entry.sealed.includes(entry.turnId);
+    if (terminalChanged) entry.terminal.apply(payload.operations);
+
     if (payload.kind === 'storage-failure') {
       const errorCode = safeCode(payload.error) || 'AGENT_WORK_STORAGE_FAILED';
       if (ACTIVE_TURN_STATES.has(entry.binding?.turn?.state)) {
@@ -458,12 +479,20 @@ function createAgentRuntimeDelivery({
       if (!outputChanged) entry.version++;
       if (entry.burstTimer !== null) { clearTimer(entry.burstTimer); entry.burstTimer = null; }
       publish(entry, { controlChanged: true, outputChanged });
-    } else if (eventResult.output || eventResult.activity) {
+    } else if (terminalChanged || eventResult.output || eventResult.activity) {
       if (entry.pendingBytes >= DELIVERY_LIMITS.burstBytes) flushBurst(entry);
       else if (subscribersOf(entry).some(streaming)) scheduleBurst(entry);
     }
     if (result.closed) closeEntry(entry);
     return { accepted: true, stale, version: entry.version, ordinaryOutput: payload.kind === 'event' && payload.event?.type === 'message-observed' };
+  }
+
+  // The text people saw for this turn, so what is kept after the run is what was on screen.
+  function finalText(bindingId, turnId) {
+    const entry = entries.get(bindingId);
+    if (disposed || !entry || !turnId || entry.turnId !== turnId) return '';
+    flushBurst(entry);
+    return entry.text;
   }
 
   // Explicit end session: the closed state was already projected; release transient text,
@@ -473,6 +502,7 @@ function createAgentRuntimeDelivery({
     for (const sub of subscribersOf(entry)) { sub.pending = false; sub.inFlight = null; }
     if (entry.text || entry.availability === 'live') {
       clearOutput(entry, 'summary-only');
+      entry.terminal.clear();
       entry.version++;
       entry.outputVersion = entry.version;
       for (const sub of subscribersOf(entry)) if (streaming(sub)) transmit(sub, outputEnvelope(entry));
@@ -625,7 +655,7 @@ function createAgentRuntimeDelivery({
     owners.clear();
   }
 
-  return { accept, subscribe, setVisibility, snapshot, acknowledge, unsubscribe, releaseOwner, windowVisibilityChanged, diagnostics, dispose, epoch };
+  return { accept, finalText, subscribe, setVisibility, snapshot, acknowledge, unsubscribe, releaseOwner, windowVisibilityChanged, diagnostics, dispose, epoch };
 }
 
 module.exports = { createAgentRuntimeDelivery, DELIVERY_LIMITS };

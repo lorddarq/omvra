@@ -1,3 +1,4 @@
+import type { SettingsPageId } from '../components/settings/settingsPages.ts';
 import {
   createContext,
   type RefObject,
@@ -12,11 +13,12 @@ import {
   useState,
 } from 'react';
 import type { Person, ProjectMilestone, Task, TaskStatus, TimelineSwimlane } from '../types.ts';
-import { DEFAULT_STATES, useViewState, type ViewType } from '../hooks/useViewState.ts';
+import { DEFAULT_STATES, resolveViewType, useViewState, type ViewType } from '../hooks/useViewState.ts';
 import { useWorkspaceDialogs } from '../hooks/useWorkspaceDialogs.ts';
 import {
   DEFAULT_TIMELINE_LAYOUT_STATE,
   loadUiStateSnapshot,
+  persistSidebarCollapsed,
   persistTimelineLayoutState,
   sanitizeViewStates,
   sanitizeTimelineLayoutState,
@@ -47,7 +49,7 @@ interface UiLayoutStoreValue {
   isTaskDetailsOpen: boolean;
   isSwimlaneDialogOpen: boolean;
   isPreferencesOpen: boolean;
-  preferencesInitialAnchor: string;
+  settingsPage: SettingsPageId;
   selectedTask: Task | null;
   detailsTask: Task | null;
   selectedSwimlane: TimelineSwimlane | null;
@@ -59,11 +61,19 @@ interface UiLayoutStoreValue {
   selectedMilestone: ProjectMilestone | null;
   detailsMilestone: ProjectMilestone | null;
   isMilestoneDialogOpen: boolean;
+  defaultMilestoneProjectId?: string;
   resetLocalDataConfirmOpen: boolean;
   currentView: ViewType;
   switchView: (view: ViewType) => void;
   getViewStateSnapshot: (view: ViewType) => ReturnType<ReturnType<typeof useViewState>['getViewState']>;
   saveActiveViewState: (view?: ViewType) => void;
+  /** Keeps a view's position while the person looks at another view. Saved when they switch. */
+  rememberViewState: (view: ViewType, state: Record<string, unknown>) => void;
+  /** Saves a view's state at once, for choices that must survive quitting. */
+  saveViewState: (view: ViewType, state: Record<string, unknown>) => void;
+  /** Null until the person has opened or closed the sidebar once. */
+  sidebarCollapsed: boolean | null;
+  setSidebarCollapsed: (collapsed: boolean) => void;
   applyKanbanScrollState: (state: ViewScrollState) => void;
   setTimelineScrollState: (state: ViewScrollState) => void;
   restoreKanbanScroll: (containerRef: RefObject<HTMLDivElement | null>) => void;
@@ -80,12 +90,12 @@ interface UiLayoutStoreValue {
   viewRefreshKey: number;
   bumpViewRefreshKey: () => void;
   setResetLocalDataConfirmOpen: Dispatch<SetStateAction<boolean>>;
-  openPreferences: () => void;
+  openPreferences: (page?: SettingsPageId) => void;
+  setSettingsPage: (page: SettingsPageId) => void;
   closePreferences: () => void;
-  openPeoplePanel: () => void;
-  openAgentsPanel: () => void;
   closeTaskDetails: () => void;
-  addMilestone: () => void;
+  /** Starts with this project chosen, or the first one. */
+  addMilestone: (projectId?: string) => void;
   openMilestoneDetails: (milestone: ProjectMilestone) => void;
   editMilestoneFromDetails: (milestone: ProjectMilestone) => void;
   closeMilestoneDialog: () => void;
@@ -94,8 +104,8 @@ interface UiLayoutStoreValue {
   handleTaskClick: (task: Task) => void;
   handleEditTaskFromKanban: (task: Task) => void;
   handleEditTaskFromDetails: (task: Task) => void;
-  handleAddTaskFromTimeline: (date: Date, swimlaneId: string, endDate?: Date, mode?: 'projects' | 'people') => void;
-  handleAddTaskFromSwimlane: (status: TaskStatus) => void;
+  handleAddTaskFromTimeline: (date: Date, swimlaneId?: string, endDate?: Date, mode?: 'projects' | 'people') => void;
+  handleAddTaskFromSwimlane: (status: TaskStatus, projectId?: string) => void;
   handleAddTaskFromOnboarding: () => void;
   handleCloseTaskDialog: () => void;
   handleEditSwimlane: (swimlane: TimelineSwimlane) => void;
@@ -106,10 +116,6 @@ interface UiLayoutStoreValue {
 
 const UiLayoutStoreContext = createContext<UiLayoutStoreValue | null>(null);
 const DEFAULT_SCROLL_STATE: ViewScrollState = { scrollLeft: 0, scrollTop: 0 };
-
-function isViewType(value: unknown): value is ViewType {
-  return value === 'timeline' || value === 'kanban' || value === 'roadmap' || value === 'loops';
-}
 
 interface UiLayoutStoreProviderProps extends PropsWithChildren {
   hasHydratedCanonicalWorkspace: boolean;
@@ -130,11 +136,13 @@ export function UiLayoutStoreProvider({
   const [hydratedViewStates, setHydratedViewStates] = useState(() => sanitizeViewStates(undefined));
   const [timelineLayoutState, setTimelineLayoutState] = useState<TimelineLayoutState>(DEFAULT_TIMELINE_LAYOUT_STATE);
   const [hydratedKanbanFilters, setHydratedKanbanFilters] = useState<KanbanTaskFilters>(EMPTY_KANBAN_TASK_FILTERS);
+  const [sidebarCollapsed, setSidebarCollapsedState] = useState<boolean | null>(null);
   const [hasHydratedUiState, setHasHydratedUiState] = useState(false);
   const [viewRefreshKey, setViewRefreshKey] = useState(0);
-  const [preferencesInitialAnchor, setPreferencesInitialAnchor] = useState('general');
+  const [settingsPage, setSettingsPage] = useState<SettingsPageId>('general');
   const [selectedMilestone, setSelectedMilestone] = useState<ProjectMilestone | null>(null);
   const [detailsMilestoneId, setDetailsMilestoneId] = useState<string | null>(null);
+  const [defaultMilestoneProjectId, setDefaultMilestoneProjectId] = useState<string | undefined>(undefined);
   const [isMilestoneDialogOpen, setIsMilestoneDialogOpen] = useState(false);
   const [resetLocalDataConfirmOpen, setResetLocalDataConfirmOpen] = useState(false);
   const viewState = useViewState('timeline', hydratedViewStates);
@@ -145,8 +153,8 @@ export function UiLayoutStoreProvider({
     ? milestones.find(milestone => milestone.id === detailsMilestoneId) ?? null
     : null;
 
-  const openPreferences = useCallback(() => {
-    setPreferencesInitialAnchor('general');
+  const openPreferences = useCallback((page: SettingsPageId = 'general') => {
+    setSettingsPage(page);
     dialogs.setIsPreferencesOpen(true);
   }, [dialogs]);
 
@@ -154,22 +162,14 @@ export function UiLayoutStoreProvider({
     dialogs.setIsPreferencesOpen(false);
   }, [dialogs]);
 
-  const openPeoplePanel = useCallback(() => {
-    setPreferencesInitialAnchor('people');
-    dialogs.setIsPreferencesOpen(true);
-  }, [dialogs]);
-
-  const openAgentsPanel = useCallback(() => {
-    setPreferencesInitialAnchor('agents');
-    dialogs.setIsPreferencesOpen(true);
-  }, [dialogs]);
-
   const closeTaskDetails = useCallback(() => {
     dialogs.setIsTaskDetailsOpen(false);
   }, [dialogs]);
 
-  const addMilestone = useCallback(() => {
+  const addMilestone = useCallback((projectId?: string) => {
     setSelectedMilestone(null);
+    // Some buttons pass their click event.
+    setDefaultMilestoneProjectId(typeof projectId === 'string' ? projectId : undefined);
     setIsMilestoneDialogOpen(true);
   }, []);
 
@@ -227,10 +227,17 @@ export function UiLayoutStoreProvider({
       };
     }
 
-    return view === 'roadmap'
-      ? viewState.getViewState('roadmap')
-      : viewState.getViewState('loops');
+    return viewState.getViewState(view);
   }, [viewState]);
+
+  const rememberViewState = useCallback((view: ViewType, state: Record<string, unknown>) => {
+    viewState.viewStatesRef.current[view] = { ...viewState.viewStatesRef.current[view], ...state };
+  }, [viewState.viewStatesRef]);
+
+  const setSidebarCollapsed = useCallback((collapsed: boolean) => {
+    setSidebarCollapsedState(collapsed);
+    persistSidebarCollapsed(collapsed);
+  }, []);
 
   const saveActiveViewState = useCallback((view: ViewType = viewState.currentView) => {
     viewState.saveViewState(view, getViewStateSnapshot(view));
@@ -256,6 +263,10 @@ export function UiLayoutStoreProvider({
     currentView: viewState.currentView,
     viewState: {
       timeline: { ...DEFAULT_STATES.timeline, ...getViewStateSnapshot('timeline') },
+      calendar: { ...DEFAULT_STATES.calendar, ...getViewStateSnapshot('calendar') },
+      projects: { ...DEFAULT_STATES.projects, ...getViewStateSnapshot('projects') },
+      people: { ...DEFAULT_STATES.people, ...getViewStateSnapshot('people') },
+      agents: { ...DEFAULT_STATES.agents, ...getViewStateSnapshot('agents') },
       kanban: { ...DEFAULT_STATES.kanban, ...getViewStateSnapshot('kanban') },
       roadmap: { ...DEFAULT_STATES.roadmap, ...getViewStateSnapshot('roadmap') },
       loops: { ...DEFAULT_STATES.loops, ...getViewStateSnapshot('loops') },
@@ -270,6 +281,18 @@ export function UiLayoutStoreProvider({
   ) => {
     if (payload?.viewState?.timeline) {
       viewState.saveViewState('timeline', payload.viewState.timeline);
+    }
+    if (payload?.viewState?.calendar) {
+      viewState.saveViewState('calendar', payload.viewState.calendar);
+    }
+    if (payload?.viewState?.projects) {
+      viewState.saveViewState('projects', payload.viewState.projects);
+    }
+    if (payload?.viewState?.people) {
+      viewState.saveViewState('people', payload.viewState.people);
+    }
+    if (payload?.viewState?.agents) {
+      viewState.saveViewState('agents', payload.viewState.agents);
     }
     if (payload?.viewState?.kanban) {
       viewState.saveViewState('kanban', payload.viewState.kanban);
@@ -298,11 +321,7 @@ export function UiLayoutStoreProvider({
       scrollTop: importedUiState.viewStates.kanban.scrollTop || 0,
     };
 
-    if (isViewType(payload?.currentView)) {
-      viewState.switchView(payload.currentView);
-    } else {
-      viewState.switchView('timeline');
-    }
+    viewState.switchView(resolveViewType(payload?.currentView) ?? 'timeline');
   }, [viewState]);
 
   const bumpViewRefreshKey = useCallback(() => {
@@ -317,7 +336,8 @@ export function UiLayoutStoreProvider({
     kanbanScrollStateRef.current = DEFAULT_SCROLL_STATE;
     viewState.resetViewState();
     viewState.switchView('timeline');
-    setPreferencesInitialAnchor('general');
+    setSettingsPage('general');
+    setSidebarCollapsedState(null);
     setSelectedMilestone(null);
     setDetailsMilestoneId(null);
     setIsMilestoneDialogOpen(false);
@@ -342,6 +362,7 @@ export function UiLayoutStoreProvider({
         setHydratedViewStates(snapshot.viewStates);
         setTimelineLayoutState(snapshot.timelineLayout);
         setHydratedKanbanFilters(snapshot.kanbanFilters);
+        setSidebarCollapsedState(snapshot.sidebarCollapsed);
         timelineScrollStateRef.current = {
           scrollLeft: snapshot.viewStates.timeline.scrollLeft || 0,
           scrollTop: 0,
@@ -376,7 +397,8 @@ export function UiLayoutStoreProvider({
     isTaskDetailsOpen: dialogs.isTaskDetailsOpen,
     isSwimlaneDialogOpen: dialogs.isSwimlaneDialogOpen,
     isPreferencesOpen: dialogs.isPreferencesOpen,
-    preferencesInitialAnchor,
+    settingsPage,
+    setSettingsPage,
     selectedTask: dialogs.selectedTask,
     detailsTask: dialogs.detailsTask,
     selectedSwimlane: dialogs.selectedSwimlane,
@@ -388,11 +410,16 @@ export function UiLayoutStoreProvider({
     selectedMilestone,
     detailsMilestone,
     isMilestoneDialogOpen,
+    defaultMilestoneProjectId,
     resetLocalDataConfirmOpen,
     currentView: viewState.currentView,
     switchView,
     getViewStateSnapshot,
     saveActiveViewState,
+    rememberViewState,
+    saveViewState: viewState.saveViewState,
+    sidebarCollapsed,
+    setSidebarCollapsed,
     applyKanbanScrollState,
     setTimelineScrollState,
     restoreKanbanScroll,
@@ -403,8 +430,6 @@ export function UiLayoutStoreProvider({
     setResetLocalDataConfirmOpen,
     openPreferences,
     closePreferences,
-    openPeoplePanel,
-    openAgentsPanel,
     closeTaskDetails,
     addMilestone,
     openMilestoneDetails,
@@ -425,6 +450,10 @@ export function UiLayoutStoreProvider({
     resetUiLayoutState,
   }), [
     applyKanbanScrollState,
+    rememberViewState,
+    viewState.saveViewState,
+    sidebarCollapsed,
+    setSidebarCollapsed,
     closeMilestoneDetails,
     closeMilestoneDialog,
     closePreferences,
@@ -460,11 +489,11 @@ export function UiLayoutStoreProvider({
     hydratedKanbanFilters,
     hydratedViewStates,
     isMilestoneDialogOpen,
-    openAgentsPanel,
+    defaultMilestoneProjectId,
     openMilestoneDetails,
-    openPeoplePanel,
     openPreferences,
-    preferencesInitialAnchor,
+    settingsPage,
+    setSettingsPage,
     resetLocalDataConfirmOpen,
     restoreImportedUiState,
     restoreKanbanScroll,

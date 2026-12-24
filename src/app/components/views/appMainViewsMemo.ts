@@ -8,6 +8,8 @@ export function areAppMainViewsPropsEqual(
   return previous.currentView === next.currentView
     && areShallowValuesEqual(previous.frame, next.frame)
     && areShallowValuesEqual(previous.timeline, next.timeline)
+    && areShallowValuesEqual(previous.calendar, next.calendar)
     && areShallowValuesEqual(previous.kanban, next.kanban)
-    && areShallowValuesEqual(previous.roadmap, next.roadmap);
+    && areShallowValuesEqual(previous.roadmap, next.roadmap)
+    && areShallowValuesEqual(previous.workflows, next.workflows);
 }

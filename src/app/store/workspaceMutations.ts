@@ -112,9 +112,15 @@ export function saveMilestoneRecord(
   milestone: ProjectMilestone
 ): ProjectMilestone[] {
   const exists = milestones.some(item => item.id === milestone.id);
-  return exists
-    ? milestones.map(item => (item.id === milestone.id ? milestone : item))
-    : [milestone, ...milestones];
+  const linked = new Set(milestone.linkedTaskIds || []);
+  // A task belongs to one milestone, so linking it here takes it off any other.
+  const next = milestones.map(item => {
+    if (item.id === milestone.id) return milestone;
+    return (item.linkedTaskIds || []).some(id => linked.has(id))
+      ? { ...item, linkedTaskIds: (item.linkedTaskIds || []).filter(id => !linked.has(id)) }
+      : item;
+  });
+  return exists ? next : [milestone, ...next];
 }
 
 export function updateRoadmapTaskDependencies(

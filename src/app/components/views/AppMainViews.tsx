@@ -2,7 +2,7 @@ import React, { type RefObject } from 'react';
 import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
 import { Task, TimelineSwimlane, Person, TaskStatus, StatusColumn, ProjectMilestone } from '../../types';
-import { ViewType } from '../../hooks/useViewState';
+import type { CalendarViewState, LoopsViewState, RoadmapViewState, ViewType } from '../../hooks/useViewState';
 import type { KanbanTaskFilters } from '../../utils/taskFilters';
 import type { TimelineLayoutState } from '../../services/uiState';
 import { buildWorkspaceReadModel } from '../../domain/workspaceReadModel';
@@ -11,6 +11,7 @@ import { areShallowValuesEqual } from '../../store/workspaceSelectors.ts';
 import { areAppMainViewsPropsEqual } from './appMainViewsMemo';
 
 const TimelineView = React.lazy(() => import('./TimelineView').then(module => ({ default: module.TimelineView })));
+const CalendarView = React.lazy(() => import('./CalendarView').then(module => ({ default: module.CalendarView })));
 const KanbanView = React.lazy(() => import('./KanbanView').then(module => ({ default: module.KanbanView })));
 const RoadmapView = React.lazy(() => import('./RoadmapView').then(module => ({ default: module.RoadmapView })));
 const GoalsView = React.lazy(() => import('./GoalsView').then(module => ({ default: module.GoalsView })));
@@ -33,10 +34,19 @@ export interface TimelineViewController {
   onTimelineUpdateTaskDates: (taskId: string, startDate: string, endDate: string) => void;
   onTimelineEditSwimlane: (swimlane: TimelineSwimlane) => void;
   onTimelineAddSwimlane: () => void;
+  onTimelineAddPerson: () => void;
   onTimelineReorderSwimlanes: (swimlanes: TimelineSwimlane[]) => void;
   onTimelineReorderPeople: (people: Person[]) => void;
   onTimelineReorderTasks: (tasks: Task[]) => void;
   onTimelineScroll: (state: { scrollLeft: number; scrollTop: number }) => void;
+}
+
+export interface CalendarViewController {
+  showCompleted: boolean;
+  calendarInitialState: CalendarViewState;
+  onCalendarStateChange: (state: CalendarViewState) => void;
+  onCalendarTaskClick: (task: Task) => void;
+  onCalendarAddTask: (date: Date, projectId?: string) => void;
 }
 
 export interface KanbanViewController {
@@ -57,24 +67,36 @@ export interface KanbanViewController {
 export interface RoadmapViewController {
   showCompleted: boolean;
   onRoadmapAddMilestone: () => void;
+  onRoadmapLinkTasks: (milestone: ProjectMilestone) => void;
   onRoadmapMilestoneClick: (milestone: ProjectMilestone) => void;
   onRoadmapTaskClick: (task: Task) => void;
+  roadmapInitialScroll: RoadmapViewState;
+  onRoadmapScroll: (state: RoadmapViewState) => void;
+}
+
+export interface WorkflowsViewController {
+  workflowsInitialState: LoopsViewState;
+  onWorkflowsStateChange: (state: LoopsViewState) => void;
 }
 
 export interface AppMainViewsProps {
   currentView: ViewType;
   frame: AppViewFrameProps;
   timeline: TimelineViewController;
+  calendar: CalendarViewController;
   kanban: KanbanViewController;
   roadmap: RoadmapViewController;
+  workflows: WorkflowsViewController;
 }
 
 export const AppMainViews = React.memo(function AppMainViews({
   currentView,
   frame,
   timeline,
+  calendar,
   kanban,
   roadmap,
+  workflows,
 }: AppMainViewsProps) {
   const {
     tasks,
@@ -84,6 +106,7 @@ export const AppMainViews = React.memo(function AppMainViews({
     milestones,
     goalPolicy,
     goalAuditArchiveDirectory,
+    skillSettingsKey,
     customScrollbarsEnabled,
     condensedUI,
     onGoalAuditArchiveDirectoryChange,
@@ -95,6 +118,7 @@ export const AppMainViews = React.memo(function AppMainViews({
     milestones: state.milestones,
     goalPolicy: state.goalPolicy,
     goalAuditArchiveDirectory: state.preferences.goalAuditArchiveDirectory,
+    skillSettingsKey: JSON.stringify([state.preferences.skillRoots, state.preferences.skillFallback]),
     customScrollbarsEnabled: state.preferences.customScrollbarsEnabled,
     condensedUI: state.preferences.condensedUI,
     onGoalAuditArchiveDirectoryChange: state.setGoalAuditArchiveDirectory,
@@ -129,12 +153,28 @@ export const AppMainViews = React.memo(function AppMainViews({
               onUpdateTaskDates={timeline.onTimelineUpdateTaskDates}
               onEditSwimlane={timeline.onTimelineEditSwimlane}
               onAddSwimlane={timeline.onTimelineAddSwimlane}
+              onAddPerson={timeline.onTimelineAddPerson}
               onReorderSwimlanes={timeline.onTimelineReorderSwimlanes}
               onReorderPeople={timeline.onTimelineReorderPeople}
               onReorderTasks={timeline.onTimelineReorderTasks}
               onTimelineScroll={timeline.onTimelineScroll}
             />
           </div>
+        )}
+
+        {currentView === 'calendar' && (
+          <CalendarView
+            key={`calendar-${frame.viewRefreshKey}`}
+            tasks={tasks}
+            projects={timelineSwimlanes}
+            people={people}
+            statusColumns={statusColumns}
+            showCompleted={calendar.showCompleted}
+            initialState={calendar.calendarInitialState}
+            onStateChange={calendar.onCalendarStateChange}
+            onTaskClick={calendar.onCalendarTaskClick}
+            onAddTask={calendar.onCalendarAddTask}
+          />
         )}
 
         {currentView === 'kanban' && (
@@ -177,13 +217,16 @@ export const AppMainViews = React.memo(function AppMainViews({
               readModel={readModel}
               showCompleted={roadmap.showCompleted}
               onAddMilestone={roadmap.onRoadmapAddMilestone}
+              onLinkTasks={roadmap.onRoadmapLinkTasks}
               onMilestoneClick={roadmap.onRoadmapMilestoneClick}
               onTaskClick={roadmap.onRoadmapTaskClick}
+              initialScroll={roadmap.roadmapInitialScroll}
+              onScroll={roadmap.onRoadmapScroll}
             />
           </div>
         )}
 
-        {currentView === 'loops' && <GoalsView people={people} tasks={tasks} milestones={milestones} projects={timelineSwimlanes} workspacePolicy={goalPolicy} goalAuditArchiveDirectory={goalAuditArchiveDirectory} onGoalAuditArchiveDirectoryChange={onGoalAuditArchiveDirectoryChange} />}
+        {currentView === 'loops' && <GoalsView initialViewState={workflows.workflowsInitialState} onViewStateChange={workflows.onWorkflowsStateChange} people={people} tasks={tasks} milestones={milestones} projects={timelineSwimlanes} workspacePolicy={goalPolicy} goalAuditArchiveDirectory={goalAuditArchiveDirectory} skillSettingsKey={skillSettingsKey} onGoalAuditArchiveDirectoryChange={onGoalAuditArchiveDirectoryChange} />}
       </React.Suspense>
     </div>
   );

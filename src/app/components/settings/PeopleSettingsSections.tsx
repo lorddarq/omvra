@@ -42,7 +42,7 @@ interface PeopleManagementSectionsProps {
 
 type AddSection = 'people' | 'agents';
 
-const SETTINGS_POPOVER_PROMPT_CLASS = 'max-h-[min(220px,32vh)] min-h-[125px] resize-none overflow-y-auto rounded-xl border-black/10 bg-white/10 p-3 text-sm font-normal leading-5 text-[var(--omvra-color-text-heading)] caret-[#303038] placeholder:text-[#b5b5ba] focus-visible:ring-[var(--omvra-color-focus)]';
+const SETTINGS_POPOVER_PROMPT_CLASS = 'max-h-[min(220px,32vh)] min-h-[125px] resize-none overflow-y-auto rounded-xl border-ink/10 bg-white/10 p-3 text-sm font-normal leading-5 text-[var(--omvra-color-text-heading)] caret-[light-dark(#303038,var(--omvra-color-text-heading))] placeholder:text-[light-dark(#b5b5ba,var(--omvra-color-text-muted))] focus-visible:ring-[var(--omvra-color-focus)]';
 
 export function PeopleManagementSections({
   people,
@@ -927,7 +927,7 @@ function PersonCardActions({
       <div className="flex justify-end">
         <OverflowActionMenu
           menuLabel={`${person.kind === 'agentic' ? 'Agent' : 'Person'} actions`}
-          buttonClassName="h-8 w-9 rounded-xl border-black/10 bg-white/85 text-[var(--omvra-color-text-secondary)] shadow-none hover:bg-[#71717a]/5"
+          buttonClassName="h-8 w-9 rounded-xl border-ink/10 bg-card/85 text-[var(--omvra-color-text-secondary)] shadow-none hover:bg-[#71717a]/5"
           onOpenChange={handleMenuOpenChange}
           items={[
             {
@@ -1034,7 +1034,7 @@ function SettingsAddPopupContent({ open, children }: { open: boolean; children: 
   if (!open) return null;
 
   return (
-    <div className="absolute right-0 top-[34px] z-[120] max-h-[min(calc(100vh-7rem),520px)] w-[min(calc(100vw-2rem),365px)] overflow-y-auto rounded-xl border border-black/15 bg-white p-0 shadow-[0_2px_4px_rgba(0,0,0,0.10),0_2px_2px_rgba(0,0,0,0.04),0_1px_1px_rgba(0,0,0,0.06),0_0_20.5px_rgba(0,0,0,0.10)]">
+    <div className="absolute right-0 top-[34px] z-[120] max-h-[min(calc(100vh-7rem),520px)] w-[min(calc(100vw-2rem),365px)] overflow-y-auto rounded-xl border border-ink/15 bg-card p-0 shadow-[0_2px_4px_rgba(0,0,0,0.10),0_2px_2px_rgba(0,0,0,0.04),0_1px_1px_rgba(0,0,0,0.06),0_0_20.5px_rgba(0,0,0,0.10)]">
       <PopoverArrow />
       {children}
     </div>
@@ -1087,7 +1087,7 @@ function DelegationEligibilityField({
   return (
     <label
       htmlFor={id}
-      className="flex min-h-10 cursor-pointer items-start gap-3 rounded-xl border border-black/10 bg-white/60 px-3 py-2.5"
+      className="flex min-h-10 cursor-pointer items-start gap-3 rounded-xl border border-ink/10 bg-white/60 px-3 py-2.5"
     >
       <NativeCheckbox className="mt-0.5"
         id={id}
@@ -1116,7 +1116,7 @@ interface SettingsPopoverActionsProps {
 
 function SettingsPopoverActions({ addDisabled, submitLabel = 'Add', onCancel, onSubmit }: SettingsPopoverActionsProps) {
   return (
-    <div className="sticky bottom-0 flex justify-end gap-2 border-t border-zinc-500/10 bg-white px-4 py-3">
+    <div className="sticky bottom-0 flex justify-end gap-2 border-t border-zinc-500/10 bg-card px-4 py-3">
       <Button
         type="button"
         variant="outline"
@@ -1141,7 +1141,7 @@ function PopoverArrow() {
   return (
     <span
       aria-hidden="true"
-      className="absolute -top-[7px] right-10 size-3.5 rotate-45 border-l border-t border-black/15 bg-white"
+      className="absolute -top-[7px] right-10 size-3.5 rotate-45 border-l border-t border-ink/15 bg-card"
     />
   );
 }
@@ -1210,7 +1210,7 @@ export function AgentsSettingsSection({ children, empty = false, action, seconda
           />
         ) : children}
         <div className="space-y-3">
-          <p className="max-w-[42rem] rounded-xl bg-[#f7f7f8] px-3 py-2 text-xs leading-4 text-[var(--omvra-color-text-secondary)]">
+          <p className="max-w-[42rem] rounded-xl bg-[light-dark(#f7f7f8,var(--omvra-color-surface-subtle))] px-3 py-2 text-xs leading-4 text-[var(--omvra-color-text-secondary)]">
             Export all agents to one editable JSON file, then import it after making changes. Matching IDs (or names when IDs are absent) are updated in place, while new entries are added; existing task assignments stay with their agents.
           </p>
           {secondaryAction}

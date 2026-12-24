@@ -3,6 +3,7 @@ import { NativeCheckbox } from '../ui/native-checkbox';
 import { Button } from '../ui/button';
 import { toast } from 'sonner';
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import type { LoopsViewState } from '../../hooks/useViewState';
 import type { GoalAgentConfiguration, GoalArtifactReference, GoalConditionBranch, GoalConnectorSide, GoalElement, GoalElementType, GoalPolicy, GoalPolicyDimension, GoalPolicyDimensionOverride, GoalRecord, GoalRuntimeProjection, GoalSchedule, Person, ProjectMilestone, SupportingArtifactType, Task, TimelineSwimlane } from '../../types.ts';
 import type { GoalPolicyV1 } from '../../utils/goalPolicy.ts';
 import { GOAL_TEMPLATES, instantiateGoalTemplate, type GoalTemplate } from '../../data/goalTemplates.ts';
@@ -23,6 +24,7 @@ import { DeleteGoalDialog, NewGoalDialog, ResetGoalExecutionDialog } from '../go
 import { GoalsInspector } from '../goals/GoalsInspector';
 import { GoalsInspectorIdentity } from '../goals/GoalsInspectorIdentity';
 import { GoalsArtifactEditor } from '../goals/GoalsArtifactEditor';
+import { GoalsSkillsSection } from '../goals/GoalsSkillsSection';
 import { GoalsConnectorInspector } from '../goals/GoalsConnectorInspector';
 import { GoalsPolicyEditor } from '../goals/GoalsPolicyEditor';
 import { GoalsRuntimeStatus } from '../goals/GoalsRuntimeStatus';
@@ -43,7 +45,7 @@ function goalExecutionAttention(state: string) {
   return getExecutionAttentionState(state) ?? { ...getAttentionState('needs-input'), label: state.replace(/-/g, ' ') };
 }
 
-export function GoalsView({ people = [], tasks = [], milestones = [], projects = [], workspacePolicy, goalAuditArchiveDirectory = '', onGoalAuditArchiveDirectoryChange }: { people?: Person[]; tasks?: Task[]; milestones?: ProjectMilestone[]; projects?: TimelineSwimlane[]; workspacePolicy?: GoalPolicyV1; goalAuditArchiveDirectory?: string; onGoalAuditArchiveDirectoryChange?: (directory: string) => void }) {
+export function GoalsView({ people = [], tasks = [], milestones = [], projects = [], workspacePolicy, goalAuditArchiveDirectory = '', skillSettingsKey = '', onGoalAuditArchiveDirectoryChange, initialViewState, onViewStateChange }: { initialViewState?: LoopsViewState; onViewStateChange?: (state: LoopsViewState) => void; people?: Person[]; tasks?: Task[]; milestones?: ProjectMilestone[]; projects?: TimelineSwimlane[]; workspacePolicy?: GoalPolicyV1; goalAuditArchiveDirectory?: string; skillSettingsKey?: string; onGoalAuditArchiveDirectoryChange?: (directory: string) => void }) {
   const [goals, setGoals] = useState<GoalRecord[]>(() => readGoals(STORAGE_KEY));
   const goalsRef = useRef<GoalRecord[]>([]);
   goalsRef.current = goals;
@@ -54,8 +56,9 @@ export function GoalsView({ people = [], tasks = [], milestones = [], projects =
   const canonicalWrite = useRef(Promise.resolve());
   const [selectedGoalId, setSelectedGoalId] = useState('');
   const [selectedElementId, setSelectedElementId] = useState('');
-  const [zoom, setZoom] = useState(1);
-  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [restoredView] = useState(initialViewState);
+  const [zoom, setZoom] = useState(restoredView?.zoom ?? 1);
+  const [pan, setPan] = useState({ x: restoredView?.panX ?? 0, y: restoredView?.panY ?? 0 });
   const [spacePressed, setSpacePressed] = useState(false);
   const spaceHeldRef = useRef(false);
   const panSessionRef = useRef<{ pointerId: number; startX: number; startY: number; originX: number; originY: number } | null>(null);
@@ -149,10 +152,14 @@ export function GoalsView({ people = [], tasks = [], milestones = [], projects =
       if (selectedElementId) setSelectedElementId('');
       return;
     }
-    const nextGoal = goals.find(goal => goal.id === selectedGoalId) ?? goals[0];
+    const wantedGoalId = selectedGoalId || restoredView?.selectedGoalId;
+    const nextGoal = goals.find(goal => goal.id === wantedGoalId) ?? goals[0];
     if (nextGoal.id !== selectedGoalId) setSelectedGoalId(nextGoal.id);
     if (!nextGoal.elements.some(element => element.id === selectedElementId)) setSelectedElementId(nextGoal.elements[0]?.id ?? '');
-  }, [goals, selectedElementId, selectedGoalId]);
+  }, [goals, restoredView, selectedElementId, selectedGoalId]);
+  useEffect(() => {
+    if (selectedGoalId) onViewStateChange?.({ selectedGoalId, zoom, panX: pan.x, panY: pan.y });
+  }, [onViewStateChange, pan, selectedGoalId, zoom]);
   useEffect(() => {
     if (!activeGoal || !canvasRef.current) return;
     const frame = requestAnimationFrame(() => {
@@ -754,7 +761,7 @@ export function GoalsView({ people = [], tasks = [], milestones = [], projects =
       onStartConnector={() => { setConnectorMode(true); setConnectorSourceId(null); setConnectorSourceBranch(undefined); }}
     />
     <GoalsCanvasSurface canvasRef={canvasRef} spacePressed={spacePressed} panMode={panMode} pan={pan} zoom={zoom} emptyState={!activeGoal ? <GoalsCanvasEmptyState onNewGoal={openNewGoalDialog} /> : undefined} onPointerDown={beginCanvasPan} onPointerMove={moveCanvasPan} onPointerUp={endCanvasPan} onPointerCancel={endCanvasPan} onLostPointerCapture={event => { if (panSessionRef.current?.pointerId === event.pointerId) panSessionRef.current = null; }}>
-        {runtimeProjection?.execution?.state && (() => { const attention = goalExecutionAttention(runtimeProjection.execution.state); const toneClass = attention.tone === 'danger' ? 'border-red-200 bg-red-50' : attention.tone === 'warning' ? 'border-amber-200 bg-amber-50' : attention.tone === 'success' ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-white/95'; return <div role={attention.tone === 'danger' ? 'alert' : 'status'} className={`absolute left-4 top-4 z-10 max-w-[min(520px,calc(100%-2rem))] rounded-md border px-3 py-2 text-xs text-[var(--omvra-color-text-body)] shadow-sm ${toneClass}`}><div className="flex items-start gap-3"><span aria-hidden="true" className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border border-current text-[10px] font-bold">{attention.symbol}</span><span className="min-w-0"><span className="font-semibold text-[var(--omvra-color-text-heading)]">{attention.label}</span><span className="mt-0.5 block text-[11px] text-[var(--omvra-color-text-secondary)]">{attention.description}</span>{runtimeProjection.execution.state === 'working' && runtimeProjection.execution.workerDelegationStatus === 'required' && <span className="mt-1 block text-[11px] text-amber-700">Subagent recruitment required before dependent work proceeds.</span>}<span className="mt-1 block text-[11px] text-[var(--omvra-color-text-body)]"><span className="font-semibold text-[var(--omvra-color-text-body)]">Next step:</span> {attention.nextStep}</span></span><Button variant="tertiary" size="sm" type="button" onClick={() => setResetExecutionDialogOpen(true)}>Reset execution</Button></div></div>; })()}
+        {runtimeProjection?.execution?.state && (() => { const attention = goalExecutionAttention(runtimeProjection.execution.state); const toneClass = attention.tone === 'danger' ? 'border-red-200 bg-red-50' : attention.tone === 'warning' ? 'border-amber-200 bg-amber-50' : attention.tone === 'success' ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-card/95'; return <div role={attention.tone === 'danger' ? 'alert' : 'status'} className={`absolute left-4 top-4 z-10 max-w-[min(520px,calc(100%-2rem))] rounded-md border px-3 py-2 text-xs text-[var(--omvra-color-text-body)] shadow-sm ${toneClass}`}><div className="flex items-start gap-3"><span aria-hidden="true" className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border border-current text-[10px] font-bold">{attention.symbol}</span><span className="min-w-0"><span className="font-semibold text-[var(--omvra-color-text-heading)]">{attention.label}</span><span className="mt-0.5 block text-[11px] text-[var(--omvra-color-text-secondary)]">{attention.description}</span>{runtimeProjection.execution.state === 'working' && runtimeProjection.execution.workerDelegationStatus === 'required' && <span className="mt-1 block text-[11px] text-amber-700">Subagent recruitment required before dependent work proceeds.</span>}<span className="mt-1 block text-[11px] text-[var(--omvra-color-text-body)]"><span className="font-semibold text-[var(--omvra-color-text-body)]">Next step:</span> {attention.nextStep}</span></span><Button variant="tertiary" size="sm" type="button" onClick={() => setResetExecutionDialogOpen(true)}>Reset execution</Button></div></div>; })()}
         <GoalsConnectorLayer connections={connections} elements={activeGoal?.elements ?? []} selectedElementId={selectedElement?.id} connectorPath={connection => goalConnectorPath(activeGoal?.elements ?? [], connection, canvasElementHeights)} onSelectConnector={connectionId => { setSelectedElementId(connectionId); setConnectorMode(false); setConnectorSourceId(null); setConnectorSourceBranch(undefined); }} onMoveSelection={moveCanvasSelection} />
         <GoalsCanvasNodes elements={activeGoal?.elements ?? []} selectedElementId={selectedElement?.id} connectorMode={connectorMode} connectorSourceId={connectorSourceId} connectorSourceSide={connectorSourceSide} connectorSourceBranch={connectorSourceBranch} panMode={panMode} spaceHeld={spaceHeldRef.current} canvasElementHeight={element => goalCanvasElementHeight(element, canvasElementHeights)} getElementTitle={element => getElementTitle(element, people)} getElementBody={element => getElementBody(element, people)} isConnected={elementId => isGoalElementConnected(activeGoal?.elements ?? [], elementId)} isExecutionLocked={isRuntimeExecutionLocked} nodeClass={nodeClass} elementIcon={elementIcon} conditionPositiveLabel={conditionPositiveLabel} conditionNegativeLabel={conditionNegativeLabel} readinessForElement={readinessForElement} readinessLabel={readinessLabel} readinessChipClass={readinessChipClass} isCompletionElement={isCompletionElement} compactChipClass={compactChipClass} statusChipClass={statusChipClass} statusLabel={statusLabel} StatusIcon={StatusIcon} runtimeStatusForElement={element => runtimeStatusForElement(element, runtimeProjection)} onSelectElement={setSelectedElementId} onNodeClick={element => { if (connectorMode) { if (connectorSourceId) connectNodes(element.id); else beginConnection(element.id, 'right'); } else setSelectedElementId(element.id); }} onMoveSelection={moveCanvasSelection} onStartDrag={(element, event) => { if (spaceHeldRef.current || panMode || connectorMode || isRuntimeExecutionLocked(element)) return; setSelectedElementId(element.id); setDrag({ id: element.id, startX: event.clientX, startY: event.clientY, originX: element.x, originY: element.y }); }} onConnectNode={connectNodes} onBeginConnection={beginConnection} />
     </GoalsCanvasSurface>
@@ -764,6 +771,7 @@ export function GoalsView({ people = [], tasks = [], milestones = [], projects =
         <GoalsInspectorIdentity element={selectedElement} activeGoal={activeGoal} people={people} selectedAgent={selectedAgent} selectedAgentMissing={Boolean(selectedAgentMissing)} selectedAgentConfiguration={selectedAgentConfiguration} selectedAgentMode={selectedAgentMode} onUpdateElement={updateElement} onUpdateGoal={updateGoal} onUpdateAgentName={updateAgentName} />
         {selectedElement.type === 'goal' && <GoalsProjectBindingsSection goal={activeGoal} projects={projects} />}
         <GoalsRequirementsSection goal={activeGoal} element={selectedElement} />
+        {activeGoal && (selectedElement.type === 'goal' || selectedElement.type === 'subgoal' || selectedElement.type === 'agent') && <GoalsSkillsSection key={selectedElement.id} goalId={activeGoal.id} element={selectedElement} locked={selectedElementLocked} recorded={runtimeProjection?.execution?.contractPacket?.skillReferences} lookupKey={`${skillSettingsKey}${JSON.stringify([activeGoal.projectBindings, projects.map(project => project.repositoryFolder)])}`} onUpdateElement={updateElement} />}
         <GoalsAgentSection element={selectedElement} people={people} selectedAgent={selectedAgent} selectedAgentMissing={Boolean(selectedAgentMissing)} selectedAgentConfiguration={selectedAgentConfiguration} selectedAgentMode={selectedAgentMode} onUpdateConfiguration={updateAgentConfiguration} />
         <GoalsControlFlowSection element={selectedElement} retryTargetTitle={selectedRetryTarget ? activeGoal?.elements.find(element => element.id === selectedRetryTarget)?.title ?? 'Missing node' : undefined} onUpdateElement={updateElement} />
         {selectedElement.type === 'deliverable' && (
@@ -795,7 +803,7 @@ export function GoalsView({ people = [], tasks = [], milestones = [], projects =
               <p className="mt-1 text-[11px] text-[var(--omvra-color-text-secondary)]">Runtime handoff records appear here after execution. Supporting artifacts are kept on separate nodes.</p>
               {(runtimeProjection?.handoffs ?? []).filter(handoff => !handoff.deliverableId || handoff.deliverableId === selectedElement.id).length === 0
                 ? <p className="mt-2 text-[11px] text-[var(--omvra-color-text-muted)]">No terminal handoff recorded yet.</p>
-                : <div className="mt-2 space-y-2">{(runtimeProjection?.handoffs ?? []).filter(handoff => !handoff.deliverableId || handoff.deliverableId === selectedElement.id).map(handoff => <div key={handoff.id} className="rounded-md border border-slate-200 bg-white px-2.5 py-2"><p className="text-[10px] text-[var(--omvra-color-text-muted)]">{handoff.deliveredAt ? new Date(handoff.deliveredAt).toLocaleString() : 'Recorded handoff'}</p>{(handoff.producedArtifactReferences ?? []).map((reference, index) => <p key={`${handoff.id}-${index}`} className="mt-1 truncate text-xs font-medium text-[var(--omvra-color-text-body)]">{reference.label ?? reference.locator ?? 'Produced output'}{reference.format ? ` · ${reference.format}` : ''}</p>)}</div>)}</div>}
+                : <div className="mt-2 space-y-2">{(runtimeProjection?.handoffs ?? []).filter(handoff => !handoff.deliverableId || handoff.deliverableId === selectedElement.id).map(handoff => <div key={handoff.id} className="rounded-md border border-slate-200 bg-card px-2.5 py-2"><p className="text-[10px] text-[var(--omvra-color-text-muted)]">{handoff.deliveredAt ? new Date(handoff.deliveredAt).toLocaleString() : 'Recorded handoff'}</p>{(handoff.producedArtifactReferences ?? []).map((reference, index) => <p key={`${handoff.id}-${index}`} className="mt-1 truncate text-xs font-medium text-[var(--omvra-color-text-body)]">{reference.label ?? reference.locator ?? 'Produced output'}{reference.format ? ` · ${reference.format}` : ''}</p>)}</div>)}</div>}
             </div>
           </GoalsDeliverableSection>
         )}

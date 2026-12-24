@@ -149,7 +149,7 @@ export function AnchoredPanel({
   return (
     <div
       className={cn(
-        'flex h-full min-h-0 flex-col overflow-hidden rounded-2xl bg-gradient-to-b from-[#f0f0f0] to-[#f0f0f0]/0 p-[2px] shadow-[0_0_1px_rgba(0,0,0,0.25)]',
+        'flex h-full min-h-0 flex-col overflow-hidden rounded-2xl bg-gradient-to-b from-[light-dark(#f0f0f0,var(--omvra-color-surface-muted))] to-transparent p-[2px] shadow-[0_0_1px_rgba(0,0,0,0.25)]',
         'omvra-settings-panel',
         className
       )}
@@ -166,8 +166,8 @@ export function AnchoredPanel({
           onSelect={scrollToSection}
           onBack={onBack}
         />
-        <div className="omvra-settings-content relative h-full min-h-0 overflow-hidden rounded-[14px] bg-white shadow-[0_0_1px_rgba(0,0,0,0.20)]">
-          <div className="pointer-events-none absolute -left-px -right-px -top-px z-10 flex h-[82px] items-start gap-4 bg-gradient-to-b from-white via-white to-white/0 px-8 pt-[17px]">
+        <div className="omvra-settings-content relative h-full min-h-0 overflow-hidden rounded-[14px] bg-card shadow-[0_0_1px_rgba(0,0,0,0.20)]">
+          <div className="pointer-events-none absolute -left-px -right-px -top-px z-10 flex h-[82px] items-start gap-4 bg-gradient-to-b from-card via-card to-card/0 px-8 pt-[17px]">
             <div className="min-w-0 flex-1 truncate text-sm font-semibold leading-[22px] text-[var(--omvra-color-text-secondary)]">
               {title}
             </div>
@@ -180,7 +180,7 @@ export function AnchoredPanel({
               size="icon"
               onClick={onClose}
               aria-label="Close panel"
-              className="omvra-settings-close absolute right-2 top-2 z-10 size-8 rounded-full border-black/10 bg-white text-[var(--omvra-color-text-heading)] shadow-none hover:bg-white"
+              className="omvra-settings-close absolute right-2 top-2 z-10 size-8 rounded-full border-ink/10 bg-card text-[var(--omvra-color-text-heading)] shadow-none hover:bg-card"
             >
               <XMarkIcon className="size-4" />
             </Button>
@@ -194,7 +194,7 @@ export function AnchoredPanel({
             {children}
           </AnchoredPanelScrollView>
           {footer && (
-            <div className="pointer-events-none absolute -bottom-px -left-px -right-px z-10 flex min-h-[82px] items-end bg-gradient-to-t from-white via-white to-white/0 px-8 py-3">
+            <div className="pointer-events-none absolute -bottom-px -left-px -right-px z-10 flex min-h-[82px] items-end bg-gradient-to-t from-card via-card to-card/0 px-8 py-3">
               <div className="pointer-events-auto w-full">
                 {footer}
               </div>

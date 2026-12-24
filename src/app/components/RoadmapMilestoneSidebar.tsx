@@ -1,9 +1,9 @@
-import type { ReactNode, RefObject } from 'react';
+import type { RefObject } from 'react';
 import type { ProjectMilestone, StatusColumn, TaskStatus, TimelineSwimlane } from '../types';
-import { getProjectVisual } from '../utils/projectVisual';
+import { formatShortRangeLabel } from '../utils/dateRange';
 import { getMilestoneHealthVisual, getStatusVisual, type MilestoneHealth } from '../utils/roadmap';
+import { MilestoneStatusComposition } from './MilestoneSections';
 import { ProjectBadge } from './ProjectBadge';
-import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 
@@ -31,7 +31,6 @@ interface RoadmapMilestoneSidebarProps {
   statusColumns: StatusColumn[];
   onAddMilestone: () => void;
   onMilestoneClick: (milestone: ProjectMilestone) => void;
-  renderRollupBar: (summary: RoadmapMilestoneSummary) => ReactNode;
 }
 
 export function RoadmapMilestoneSidebar({
@@ -43,126 +42,64 @@ export function RoadmapMilestoneSidebar({
   statusColumns,
   onAddMilestone,
   onMilestoneClick,
-  renderRollupBar,
 }: RoadmapMilestoneSidebarProps) {
   return (
-    <>
-      <div
-        className="absolute left-0 top-0 z-10 border-r border-gray-200 bg-white"
-        style={{ width: leftWidth, height: headerHeight }}
-      >
-        <div className="flex h-full items-end justify-between px-3 pb-3 pt-2">
-          <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--omvra-color-text-muted)]">
-            Milestones
-          </div>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button type="button" variant="link" onClick={onAddMilestone}>
-                Add
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom">Add milestone</TooltipContent>
-          </Tooltip>
-        </div>
-        <div className="pointer-events-none absolute right-0 top-1/2 flex h-[89px] w-[13px] -translate-y-1/2 items-center justify-center gap-px px-[2px] py-3">
-          <span className="h-[13px] w-px bg-[#b8b8b8]" />
-          <span className="h-[13px] w-px bg-[#b8b8b8]" />
-          <span className="h-[13px] w-px bg-[#b8b8b8]" />
-        </div>
+    <div className="roadmap-sidebar" style={{ width: leftWidth }}>
+      <div className="roadmap-sidebar-header" style={{ height: headerHeight }}>
+        <span>Milestones</span>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button type="button" variant="link" onClick={onAddMilestone} aria-label="Add milestone">Add</Button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">Add milestone</TooltipContent>
+        </Tooltip>
       </div>
 
-      <div
-        className="absolute bottom-0 left-0 top-[82px] z-40 overflow-hidden border-r border-gray-200 bg-[#f9fafb]"
-        style={{ width: leftWidth }}
-      >
-        <div
-          ref={scrollContentRef}
-          className="relative"
-          style={{
-            height: Math.max(0, chartHeight - headerHeight),
-          }}
-        >
-          {rows.map(row => {
-            const healthVisual = getMilestoneHealthVisual(row.summary.health);
-            const milestoneProjectVisual = getProjectVisual(row.projects[0], {
-              explicitColor: row.milestone.color,
-            });
-            const statusCounts = (['open', 'done', 'under-review', 'in-progress'] as TaskStatus[])
-              .map(status => ({
-                status,
-                color: getStatusVisual(statusColumns, status).color,
-                count: row.summary.counts[status] || 0,
-              }))
+      <div className="min-h-0 flex-1 overflow-hidden">
+        <div ref={scrollContentRef} className="relative" style={{ height: Math.max(0, chartHeight - headerHeight) }}>
+          {rows.map(({ milestone, projects, summary, top, height }) => {
+            const health = getMilestoneHealthVisual(summary.health);
+            const counts = [...statusColumns].reverse()
+              .map(column => ({ label: getStatusVisual(statusColumns, column.id).label.toLowerCase(), count: summary.counts[column.id as TaskStatus] || 0 }))
               .filter(item => item.count > 0);
-
-            const remainingCount = Math.max(
-              0,
-              row.summary.totalTasks - statusCounts.reduce((sum, item) => sum + item.count, 0)
-            );
+            // Tasks whose status has no column on the board any more.
+            const others = Math.max(0, summary.totalTasks - counts.reduce((sum, item) => sum + item.count, 0));
+            if (others > 0) counts.push({ label: 'other', count: others });
 
             return (
-              <div key={row.milestone.id} className="absolute inset-x-0" style={{ top: row.top - headerHeight, height: row.height }}>
-                  <button
-                    type="button"
-                    onClick={() => onMilestoneClick(row.milestone)}
-                    className="absolute left-0 flex w-full flex-col gap-3 border-t border-black/5 bg-white px-3 py-3 text-left hover:bg-[#fcfcfd] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--omvra-color-focus)]"
-                    style={{ height: row.height }}
-                  >
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="size-3 shrink-0 rounded-full" style={milestoneProjectVisual.markerStyle} aria-hidden="true" />
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-black">{row.milestone.title}</span>
-                  <span className="shrink-0 text-xs font-semibold text-[var(--omvra-color-text-accent)]">Open</span>
-                </div>
-
-                {renderRollupBar(row.summary)}
-
-                <div className="flex min-w-0 flex-wrap gap-1">
-                  {row.projects.length > 0 ? (
-                    row.projects.map(project => (
-                      <ProjectBadge
-                        key={`${row.milestone.id}-${project.id}`}
-                        project={project}
-                      />
-                    ))
-                  ) : (
-                    <ProjectBadge label="Unknown project" showDot={false} />
-                  )}
-                </div>
-
-                <div className="flex flex-col gap-2">
-                  <div className="text-xs font-medium text-[var(--omvra-color-text-secondary)]">Tasks</div>
-                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-y-1">
-                    <div className="flex min-w-0 flex-wrap items-center gap-1">
-                      {statusCounts.map(item => (
-                        <div
-                          key={`${row.milestone.id}-${item.status}`}
-                          className="flex h-5 items-center gap-1 rounded-full border border-black/5 bg-white px-1.5 text-xs font-bold text-[var(--omvra-color-text-secondary)]"
-                        >
-                          <span className="size-2 rounded-full" style={{ backgroundColor: item.color }} aria-hidden="true" />
-                          <span>{item.count}</span>
-                        </div>
-                      ))}
-                      {remainingCount > 0 ? (
-                        <div className="flex h-5 items-center gap-1 rounded-full border border-black/5 bg-white px-1.5 text-xs font-bold text-[var(--omvra-color-text-secondary)]">
-                          <span className="size-2 rounded-full bg-[#ff171b]" aria-hidden="true" />
-                          <span>{remainingCount}</span>
-                        </div>
-                      ) : null}
-                    </div>
-                    <Badge
-                      variant="outline"
-                      className={`h-5 rounded-full px-2 text-[10px] font-medium ${healthVisual.className}`}
-                    >
-                      {healthVisual.label}
-                    </Badge>
-                  </div>
-                </div>
-                  </button>
-              </div>
+              <button
+                key={milestone.id}
+                type="button"
+                onClick={() => onMilestoneClick(milestone)}
+                className="roadmap-sidebar-row"
+                style={{ top: top - headerHeight, height }}
+              >
+                <span className="roadmap-sidebar-heading">
+                  <span className="roadmap-sidebar-title" title={milestone.title}>{milestone.title}</span>
+                  <span className="roadmap-sidebar-dates">{formatShortRangeLabel(milestone.startDate, milestone.endDate)}</span>
+                </span>
+                {summary.totalTasks > 0 ? (
+                  <>
+                    <MilestoneStatusComposition counts={summary.counts} totalTasks={summary.totalTasks} statusColumns={statusColumns} />
+                    <span className="roadmap-sidebar-counts">{counts.map(item => `${item.count} ${item.label}`).join(' · ')}</span>
+                  </>
+                ) : null}
+                <span className="roadmap-sidebar-footer">
+                  <span className="roadmap-sidebar-health">
+                    <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: health.dotColor }} aria-hidden="true" />
+                    {health.label}
+                  </span>
+                  <span className="roadmap-sidebar-projects" title={projects.map(project => project.name).join(', ')}>
+                    {projects.length > 0
+                      ? projects.map(project => <ProjectBadge key={project.id} project={project} className="roadmap-sidebar-project" />)
+                      : <ProjectBadge label="Unknown project" showDot={false} className="roadmap-sidebar-project" />}
+                  </span>
+                </span>
+              </button>
             );
           })}
         </div>
       </div>
-    </>
+    </div>
   );
 }

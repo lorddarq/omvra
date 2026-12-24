@@ -33,7 +33,7 @@ Both sheets draw the real styles in default, hover, pressed, focus, invalid, rea
 | [tab](https://www.figma.com/design/xK22WyMtqAJLx21eZr3QqS/Omvra?node-id=1986-57715) | `Tabs` | Sheet 2 |
 | [fieldHeader, fieldHint](https://www.figma.com/design/xK22WyMtqAJLx21eZr3QqS/Omvra?node-id=1727-1744) | `Label`, `.omvra-hint` | Sheet 2 |
 
-Left to the tasks that build their screens: `listItem` and `group` (task 11), `emptyState` (task 12), `colorSelector` and the full dialogs (task 26).
+Left to the tasks that build their screens: `listItem` and `group` (task 11), `colorSelector` and the full dialogs (task 26).
 
 ## How it was checked
 
@@ -63,10 +63,17 @@ Still below the project's own levels:
 | Where | Level | Why it stays |
 | --- | --- | --- |
 | Disabled orange, green and red buttons | Lc 22–29 | Figma draws them at 45% opacity |
-| Orange links on the grey board header, such as Edit | Lc 57 | The header changes in task 12 |
 | Soft Delete button | Lc 54 | Colours come from the approved design |
-| Black titles on coloured timeline bars | Lc 57 | Users pick the bar colour; task 12 |
+| Black titles on coloured Calendar bars | Lc 57 | Users pick the bar colour. Timeline and Milestones bars reach Lc 60 since task 12 |
 
 ## Dark mode
 
-Nothing in the app switches dark mode on, and Figma has no dark design. The `.dark` token values are placeholders and most text fails contrast there. Dark mode needs a design before anyone turns it on.
+Settings > General > Appearance offers Light, Dark, or the same as the computer. Light stays the default. The choice is saved with the preferences and included in backups. Electron applies it before the page loads (`electron/services/appearance.cjs`), so the title bar and native menus follow.
+
+Figma has no dark design yet. The dark values in `src/styles/design-tokens.css` were picked for contrast, and a design can replace them there.
+
+- A colour that is not a token gets its dark partner in place: `light-dark(<light>, <dark>)`.
+- `ink` is black in light and white in dark. Use it with an opacity for lines and light washes, as in `border-ink/10`.
+- `.omvra-light-surface` keeps a part of the page light. The welcome tour uses it, because its pictures and logo are drawn for a light background.
+
+Check both looks with `scripts/design-language/capture-app.cjs`, with and without `--dark`.

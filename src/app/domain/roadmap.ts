@@ -23,6 +23,8 @@ export interface RoadmapMilestoneSummary {
 export interface MilestoneHealthVisual {
   label: string;
   className: string;
+  /** The dot in front of the label. */
+  dotColor: string;
 }
 
 const EMPTY_COUNTS: MilestoneStatusCounts = {
@@ -36,22 +38,27 @@ export const MILESTONE_HEALTH_VISUALS: Record<MilestoneHealth, MilestoneHealthVi
   complete: {
     label: 'Complete',
     className: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+    dotColor: 'var(--omvra-color-indicator-positive)',
   },
   'at-risk': {
     label: 'At risk',
     className: 'border-red-200 bg-red-50 text-red-700',
+    dotColor: 'var(--omvra-color-indicator-attention)',
   },
   'in-progress': {
     label: 'In progress',
     className: 'border-blue-200 bg-blue-50 text-blue-700',
+    dotColor: 'var(--omvra-color-indicator-active)',
   },
   planned: {
     label: 'Planned',
-    className: 'border-gray-200 bg-gray-50 text-gray-700',
+    className: 'border-gray-200 bg-gray-50 text-[light-dark(var(--color-gray-700),var(--omvra-color-text-body))]',
+    dotColor: 'var(--omvra-color-indicator-neutral)',
   },
   empty: {
     label: 'No tasks',
-    className: 'border-gray-200 bg-white text-gray-500',
+    className: 'border-gray-200 bg-card text-[light-dark(var(--color-gray-500),var(--omvra-color-text-secondary))]',
+    dotColor: 'var(--omvra-color-indicator-neutral)',
   },
 };
 

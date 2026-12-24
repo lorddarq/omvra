@@ -4,6 +4,8 @@ import type { LoadClassification, ProjectMilestone, RoadmapStage, Task, TaskAtta
 import { buildLocalMcpAddress, normalizeMcpBindHost, normalizeMcpPort, normalizeMcpServerAddress } from '../constants/mcp.ts';
 import { getTaskProjectIds } from './roadmap.ts';
 import { withAgentPreferences } from './agentPreferences.ts';
+import { sanitizeAppearance, type Appearance } from './appearance.ts';
+import { sanitizeSkillFallback, sanitizeSkillRoots, type SkillFallback, type SkillRoot } from './skillRoots.ts';
 import { normalizeTaskCollaboration } from './taskCollaboration.ts';
 import {
   DEFAULT_MARKDOWN_APPEARANCE,
@@ -19,9 +21,11 @@ export interface AppPreferencesLike {
   pipelineLoadStatusIds: TaskStatus[];
   cleanupGoalArtifacts: boolean;
   goalAuditArchiveDirectory: string;
-  skillRoots?: Array<{ root: string; source?: string }>;
+  skillRoots?: SkillRoot[];
+  skillFallback?: SkillFallback;
   customScrollbarsEnabled: boolean;
   condensedUI?: boolean;
+  appearance?: Appearance;
   performanceLoggingEnabled?: boolean;
   executionLoadStatusId?: TaskStatus;
   pipelineLoadStatusId?: TaskStatus;
@@ -404,13 +408,11 @@ export function sanitizePreferences(
     autoArchivePolicy: normalizeAutoArchivePolicy(preferences.autoArchivePolicy),
     cleanupGoalArtifacts: Boolean(preferences.cleanupGoalArtifacts),
     goalAuditArchiveDirectory: typeof preferences.goalAuditArchiveDirectory === 'string' ? preferences.goalAuditArchiveDirectory.trim() : '',
-    skillRoots: Array.isArray(preferences.skillRoots)
-      ? preferences.skillRoots
-          .filter(item => item && typeof item.root === 'string' && item.root.trim())
-          .map(item => ({ root: item.root.trim(), source: typeof item.source === 'string' ? item.source : 'omvra-configured' }))
-      : (fallback.skillRoots || []),
+    skillRoots: sanitizeSkillRoots(preferences.skillRoots, fallback.skillRoots),
+    skillFallback: sanitizeSkillFallback(preferences.skillFallback),
     customScrollbarsEnabled: preferences.customScrollbarsEnabled !== false,
     condensedUI: preferences.condensedUI === true,
+    appearance: sanitizeAppearance(preferences.appearance),
     performanceLoggingEnabled: preferences.performanceLoggingEnabled === true,
     updateChannel: preferences.updateChannel === 'rc' ? 'rc' : 'stable',
     markdownAppearance: sanitizeMarkdownAppearance(preferences.markdownAppearance, fallback.markdownAppearance || DEFAULT_MARKDOWN_APPEARANCE),

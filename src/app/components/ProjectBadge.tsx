@@ -12,7 +12,7 @@ interface ProjectBadgeProps {
 export function ProjectBadge({
   project,
   label,
-  className = 'inline-flex h-5 items-center gap-1.5 rounded-full border border-transparent bg-black/5 px-2 text-[11px] font-semibold text-[var(--omvra-color-text-secondary)]',
+  className = 'inline-flex h-5 items-center gap-1.5 rounded-full border border-transparent bg-ink/5 px-2 text-[11px] font-semibold text-[var(--omvra-color-text-secondary)]',
   showDot = true,
 }: ProjectBadgeProps) {
   const visual = getProjectVisual(project, { fallbackLabel: label });

@@ -28,6 +28,8 @@ import {
   type MarkdownAppearance,
 } from '../utils/markdownAppearance.ts';
 import { getDefaultStatusId } from '../utils/mcpPreferences.ts';
+import type { Appearance } from '../utils/appearance.ts';
+import type { SkillFallback, SkillRoot } from '../utils/skillRoots.ts';
 import { type StatusColumnState } from '../utils/workspaceSanitizers.ts';
 import {
   type GoalPolicyV1,
@@ -59,9 +61,11 @@ export interface AppPreferences {
   pipelineLoadStatusIds: TaskStatus[];
   cleanupGoalArtifacts: boolean;
   goalAuditArchiveDirectory: string;
-  skillRoots: Array<{ root: string; source?: string }>;
+  skillRoots: SkillRoot[];
+  skillFallback: SkillFallback;
   customScrollbarsEnabled: boolean;
   condensedUI: boolean;
+  appearance: Appearance;
   performanceLoggingEnabled: boolean;
   updateChannel: 'stable' | 'rc';
   markdownAppearance: MarkdownAppearance;
@@ -106,7 +110,9 @@ export interface WorkspaceStoreValue {
   togglePipelineLoadStatus: (statusId: TaskStatus) => void;
   setCleanupGoalArtifacts: (enabled: boolean) => void;
   setGoalAuditArchiveDirectory: (directory: string) => void;
-  setExternalSkillsDirectory: (directory: string) => void;
+  setSkillRoots: (roots: SkillRoot[]) => void;
+  setSkillFallback: (fallback: SkillFallback) => void;
+  setAppearance: (appearance: Appearance) => void;
   setCustomScrollbarsEnabled: (enabled: boolean) => void;
   setCondensedUI: (enabled: boolean) => void;
   setPerformanceLoggingEnabled: (enabled: boolean) => void;
@@ -137,8 +143,10 @@ export function createDefaultAppPreferences(
     cleanupGoalArtifacts: false,
     goalAuditArchiveDirectory: '',
     skillRoots: [],
+    skillFallback: 'chain',
     customScrollbarsEnabled: true,
     condensedUI: false,
+    appearance: 'light',
     performanceLoggingEnabled: false,
     updateChannel: 'stable',
     markdownAppearance: { ...DEFAULT_MARKDOWN_APPEARANCE },

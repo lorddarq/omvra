@@ -273,6 +273,8 @@ declare global {
       skills: {
         pickDirectory: () => Promise<string | null>;
         describe: (instructions: string) => Promise<{ known: string[]; named: string[] }>;
+        inspectRoots: (skillRoots: import('./app/utils/skillRoots').SkillRoot[]) => Promise<import('./app/utils/skillRoots').SkillRootReport[]>;
+        resolveForGoal: (payload: { goalId: string; requirements: import('./app/utils/skillRoots').GoalSkillRequirement[] }) => Promise<import('./app/utils/skillRoots').SkillResolution[]>;
       };
       openExternal: (url: string) => Promise<{ success: boolean; error?: string }>;
       agentWork: import('../electron/services/agent-work-maintenance.cjs').AgentWorkApi;
@@ -286,6 +288,12 @@ declare global {
         resolveManagedWorkspace: (taskId: string) => Promise<{ ok: boolean; value?: { workspacePath: string; source: 'scratch-workspace' }; error?: string }>;
         prepareExecution: (payload: Record<string, unknown>) => Promise<any>;
         confirmStart: (payload: Record<string, unknown>) => Promise<any>;
+        setup: {
+          findApps: () => Promise<{ ok: boolean; value?: AgentSetupApp[]; error?: string }>;
+          /** Saves nothing. `location` only looks at the files. */
+          check: (payload: { profile: AgentRuntimeProfile; workspacePath: string; stage?: 'location' | 'connection' }) => Promise<{ ok: boolean; value?: AgentSetupResult; error?: string }>;
+          save: (payload: { profile: AgentRuntimeProfile; workspacePath: string; saveFolder?: boolean }) => Promise<{ ok: boolean; value?: { saved: boolean; profile?: AgentRuntimeProfile; result: AgentSetupResult }; error?: string }>;
+        };
         testConnection: (payload: AgentRuntimeResolutionInput & { workspacePath: string }) => Promise<AgentRuntimeOperationResult>;
         openExternal: (payload: AgentRuntimeResolutionInput & {
           workspacePath: string;
@@ -367,6 +375,19 @@ declare global {
     createdAt?: string;
     updatedAt?: string;
   }
+
+  interface AgentSetupApp { id: 'codex' | 'claude' | 'opencode'; name: string; found: boolean; path?: string; version?: string | null }
+
+  interface AgentSetupCheck {
+    id: 'app' | 'answer' | 'sign-in' | 'folder' | 'model';
+    /** `attention` and `failed` stop the setup. `unknown` does not, and is never shown as passed. */
+    status: 'passed' | 'unknown' | 'attention' | 'failed' | 'waiting' | 'not-checked';
+    title: string;
+    detail: string;
+    fix?: 'location' | 'folder' | 'model';
+  }
+
+  interface AgentSetupResult { ok: boolean; headline?: string; checks: AgentSetupCheck[]; error?: string; observation?: AgentRuntimeObservation }
 
   interface AgentRuntimeDefaults {
     schemaVersion?: 1;

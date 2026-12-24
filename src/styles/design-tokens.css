@@ -1,6 +1,13 @@
 /* Omvra design tokens. Values come from docs/architecture/ui-2-design-tokens.md, which mirrors
    Figma. Keep names stable; controls.css and the components consume them. */
-:root {
+/* .omvra-light-surface keeps a light picture, such as the welcome tour, light inside the dark look. */
+:root,
+.omvra-light-surface {
+  color-scheme: light;
+
+  /* Lines and light washes over a surface, used with an opacity: black in light, white in dark. */
+  --omvra-color-ink: #000000;
+
   --omvra-color-brand-surface: #fcfde8;
   --omvra-color-brand-surface-strong: #e1ef67;
   --omvra-color-brand-highlight: #eff79f;
@@ -157,8 +164,12 @@
   --omvra-space-8: 2rem;
 }
 
-/* No dark design exists yet. These values only keep the shared controls readable if it is switched on. */
+/* The dark look, chosen in Settings > General. Figma has no dark design yet, so these values were
+   picked for reading contrast (APCA: 75 for text, 60 for labels, 30 for disabled).
+   Give a color that is not a token its dark partner with light-dark(<light>, <dark>). */
 .dark {
+  color-scheme: dark;
+  --omvra-color-ink: #ffffff;
   --omvra-color-surface-canvas: #18181b;
   --omvra-color-surface-default: #27272a;
   --omvra-color-surface-subtle: #222225;
@@ -176,7 +187,7 @@
   --omvra-color-text-heading: #f4f4f5;
   --omvra-color-text-body: #e4e4e7;
   --omvra-color-text-secondary: #d4d4d8;
-  --omvra-color-text-muted: #b4b4bc;
+  --omvra-color-text-muted: #bdbdc5;
   --omvra-color-text-disabled: #85858d;
   --omvra-color-text-accent: #ffb066;
   --omvra-color-text-create: #a9c8ff;
@@ -202,6 +213,97 @@
   --omvra-color-feedback-neutral-surface: #3f3f46;
   --omvra-color-focus: rgba(255, 150, 50, 0.8);
   --omvra-elevation-outline: 0 0 0 1px rgba(255, 255, 255, 0.14);
+  --omvra-elevation-dialog: 0 24px 70px rgba(0, 0, 0, 0.6), var(--omvra-elevation-outline);
+  --omvra-color-icon-positive: #8ad9a0;
+  --omvra-color-icon-warning: #f0c777;
+  --omvra-color-icon-danger: #ffb3ab;
+  --omvra-color-icon-info: #a9c8ff;
+  --omvra-color-border-positive: #4f9a68;
+  --omvra-color-border-warning: #a8843f;
+  --omvra-color-border-danger: #b8574e;
+  --omvra-color-indicator-warning: #f0c777;
+  --omvra-color-indicator-danger: #ff7a6e;
+  --omvra-color-indicator-info: #8ab8ff;
+  --omvra-color-indicator-neutral: #9a9aa3;
+  --omvra-color-indicator-progress: #c4c4ca;
+
+  /* Tailwind's pale shades, used for panels, lines and status notes. The 300, 400 and 500 shades
+     stay as they are: people pick them as column colors. */
+  --color-slate-50: var(--omvra-color-surface-subtle);
+  --color-gray-50: var(--omvra-color-surface-subtle);
+  --color-zinc-50: var(--omvra-color-surface-subtle);
+  --color-slate-100: #35353a;
+  --color-gray-100: #35353a;
+  --color-zinc-100: #35353a;
+  --color-slate-200: #45454c;
+  --color-gray-200: #45454c;
+  --color-zinc-200: #45454c;
+  --color-slate-600: var(--omvra-color-text-secondary);
+  --color-red-50: var(--omvra-color-feedback-danger-surface);
+  --color-red-100: #6b2f2a;
+  --color-red-200: #6b2f2a;
+  --color-red-600: var(--omvra-color-feedback-danger);
+  --color-red-700: var(--omvra-color-feedback-danger);
+  --color-rose-50: var(--omvra-color-feedback-danger-surface);
+  --color-rose-200: #6b2f2a;
+  --color-rose-600: var(--omvra-color-feedback-danger);
+  --color-rose-700: var(--omvra-color-feedback-danger);
+  --color-amber-50: var(--omvra-color-feedback-warning-surface);
+  --color-amber-200: #5f4c22;
+  --color-amber-600: var(--omvra-color-feedback-warning);
+  --color-amber-700: var(--omvra-color-feedback-warning);
+  --color-amber-800: var(--omvra-color-feedback-warning);
+  --color-emerald-50: var(--omvra-color-feedback-positive-surface);
+  --color-emerald-200: #2f5a3e;
+  --color-emerald-600: var(--omvra-color-feedback-positive);
+  --color-emerald-700: var(--omvra-color-feedback-positive);
+  --color-blue-50: var(--omvra-color-feedback-info-surface);
+  --color-blue-200: #2c4a74;
+  --color-blue-600: var(--omvra-color-feedback-info);
+  --color-blue-700: var(--omvra-color-feedback-info);
+  --color-sky-50: var(--omvra-color-feedback-info-surface);
+  --color-sky-100: #2c4a74;
+  --color-sky-700: var(--omvra-color-feedback-info);
+  --color-sky-800: var(--omvra-color-feedback-info);
+}
+
+.omvra-light-surface {
+  --color-slate-50: theme(--color-slate-50);
+  --color-gray-50: theme(--color-gray-50);
+  --color-zinc-50: theme(--color-zinc-50);
+  --color-slate-100: theme(--color-slate-100);
+  --color-gray-100: theme(--color-gray-100);
+  --color-zinc-100: theme(--color-zinc-100);
+  --color-slate-200: theme(--color-slate-200);
+  --color-gray-200: theme(--color-gray-200);
+  --color-zinc-200: theme(--color-zinc-200);
+  --color-slate-600: theme(--color-slate-600);
+  --color-red-50: theme(--color-red-50);
+  --color-red-100: theme(--color-red-100);
+  --color-red-200: theme(--color-red-200);
+  --color-red-600: theme(--color-red-600);
+  --color-red-700: theme(--color-red-700);
+  --color-rose-50: theme(--color-rose-50);
+  --color-rose-200: theme(--color-rose-200);
+  --color-rose-600: theme(--color-rose-600);
+  --color-rose-700: theme(--color-rose-700);
+  --color-amber-50: theme(--color-amber-50);
+  --color-amber-200: theme(--color-amber-200);
+  --color-amber-600: theme(--color-amber-600);
+  --color-amber-700: theme(--color-amber-700);
+  --color-amber-800: theme(--color-amber-800);
+  --color-emerald-50: theme(--color-emerald-50);
+  --color-emerald-200: theme(--color-emerald-200);
+  --color-emerald-600: theme(--color-emerald-600);
+  --color-emerald-700: theme(--color-emerald-700);
+  --color-blue-50: theme(--color-blue-50);
+  --color-blue-200: theme(--color-blue-200);
+  --color-blue-600: theme(--color-blue-600);
+  --color-blue-700: theme(--color-blue-700);
+  --color-sky-50: theme(--color-sky-50);
+  --color-sky-100: theme(--color-sky-100);
+  --color-sky-700: theme(--color-sky-700);
+  --color-sky-800: theme(--color-sky-800);
 }
 
 body {

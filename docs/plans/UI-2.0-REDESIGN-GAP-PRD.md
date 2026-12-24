@@ -33,7 +33,7 @@ Omvra looks and works as designed in UI 2.0, and what the new screens show is ba
 | F3 | The design's main action is orange. Code tokens define it as blue (`#1a60cb`). Figma has colour ramps but no named variables for action, text, surface or border. | Design, Look |
 | F4 | Shared controls (buttons, fields, dropdowns, toasts, tables, date navigation) differ from the Figma components. Some duplicates remain from the last clean-up. | Look |
 | F5 | The expanded sidebar lists Dashboard, which has no screen, and leaves out Calendar. A Notifications icon exists without a screen. | Design |
-| F6 | No designs for dark mode or narrow windows. The code has dark tokens. | Design |
+| F6 | No designs for dark mode or narrow windows. Dark mode works from tokens in the code. | Design |
 
 ### Planning views (1504:5654)
 
@@ -191,7 +191,7 @@ The two tracks meet at tasks 4 and 8. Task 4 comes first for both, because the n
 | --- | --- | --- |
 | U-1 | Dashboard and Notifications have no screens | Leave out of the sidebar until designed |
 | U-2 | Main action colour, orange or blue | Orange, as in the current designs, if contrast passes |
-| U-3 | Dark mode in this milestone | Keep today's behaviour working; design it later |
+| U-3 | Dark mode in this milestone | **Decided 2026-12-24:** an Appearance choice in Settings, light by default. It has no Figma design yet |
 | U-4 | Moving between computers | Sorin set the direction: one person switching computers. The live database stays local and finished copies go in the folder (S-1 in the storage note). Sorin accepts this with task 3 |
 | U-5 | Schedule | **Decided 2026-12-24:** 4 January to 26 March 2027, both tracks in parallel. Not based on measured pace |
 

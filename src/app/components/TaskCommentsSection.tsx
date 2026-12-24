@@ -1,6 +1,7 @@
 import { Button } from './ui/button';
 import type { TaskComment } from '../types';
 import { EmptyStateCard } from './EmptyStateCard';
+import { EMPTY_STATES } from './emptyStates';
 import { Textarea } from '@/app/components/ui/textarea';
 
 interface TaskCommentsSectionProps {
@@ -29,9 +30,9 @@ export function TaskCommentsSection({
           value={newComment}
           onChange={(event) => onNewCommentChange(event.target.value)}
           placeholder="Add a comment..."
-          className="min-h-[126px] resize-none rounded-none border-0 bg-white px-4 py-4 text-sm font-medium leading-5 text-[var(--omvra-color-text-secondary)] shadow-none outline-none placeholder:text-[#b5b5ba] focus-visible:ring-0"
+          className="min-h-[126px] resize-none rounded-none border-0 bg-card px-4 py-4 text-sm font-medium leading-5 text-[var(--omvra-color-text-secondary)] shadow-none outline-none placeholder:text-[light-dark(#b5b5ba,var(--omvra-color-text-muted))] focus-visible:ring-0"
         />
-        <div className="flex min-h-12 items-center justify-end gap-2 border-t border-black/[0.06] bg-white px-4">
+        <div className="flex min-h-12 items-center justify-end gap-2 border-t border-ink/[0.06] bg-card px-4">
           <Button variant="tertiary"
             type="button"
             onClick={() => onNewCommentChange('')}
@@ -66,11 +67,7 @@ export function TaskCommentsSection({
           ))}
         </div>
       ) : (
-        <EmptyStateCard
-          compact
-          title="No comments yet"
-          description="Add context, review notes, or handoff details here to keep the task conversation attached to the work."
-        />
+        <EmptyStateCard compact {...EMPTY_STATES.taskComments} />
       )}
     </div>
   );

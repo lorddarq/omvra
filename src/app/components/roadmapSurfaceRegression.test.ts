@@ -3,31 +3,23 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { EMPTY_STATES } from './emptyStates.ts';
 
 const componentsDirectory = dirname(fileURLToPath(import.meta.url));
 const readComponent = (name: string) => readFileSync(resolve(componentsDirectory, name), 'utf8');
 
 test('[Roadmap] an empty roadmap explains the cause and offers the matching next action', () => {
   const source = readComponent('views/RoadmapView.tsx');
-  assert.match(
-    source,
-    /milestones\.length === 0 \? \(\s*<EmptyStateCard\s*\n\s*icon=\{<Flag className="size-5" \/>\}\s*\n\s*title="No roadmap milestones yet"\s*\n\s*description="Create a milestone to group task work around a project delivery point, then track composition and date risk here\."\s*\n\s*action=\{<Button onClick=\{onAddMilestone\}>Create first milestone<\/Button>\}/,
-    'A workspace with zero milestones must explain what a milestone is for and offer a "Create first milestone" action, not just an empty chart',
-  );
-  assert.match(
-    source,
-    /filteredMilestones\.length === 0 \? \(\s*<EmptyStateCard\s*\n\s*icon=\{<Filter className="size-5" \/>\}\s*\n\s*title="No milestones match these filters or visibility settings"\s*\n\s*description="Adjust the roadmap filters or enable completed work in Settings to bring milestones back into view\."\s*\n\s*action=\{<Button onClick=\{resetFilters\} variant="outline">Reset filters<\/Button>\}/,
-    'When milestones exist but filters hide all of them, the empty state must name filtering as the cause and offer a "Reset filters" action, distinct from the zero-milestones case',
-  );
+  assert.match(source, /milestones\.length === 0 \? \(\s*<div[^>]*><EmptyStateCard \{\.\.\.EMPTY_STATES\.milestones\} onAction=\{onAddMilestone\} \/>/, 'A workspace with zero milestones must offer to create one');
+  assert.match(source, /filteredMilestones\.length === 0 \? \(\s*<div[^>]*><EmptyStateCard \{\.\.\.EMPTY_STATES\.milestonesFiltered\} onAction=\{resetFilters\} \/>/, 'When filters hide every milestone, the action must reset them');
+  assert.equal(EMPTY_STATES.milestones.actionLabel, 'Create milestone');
+  assert.match(EMPTY_STATES.milestonesFiltered.description, /filters/, 'The message must name filtering as the cause');
 });
 
-test('[Roadmap] a milestone row with no linked tasks shows a named compact empty state rather than a blank row', () => {
+test('[Roadmap] a milestone row with no linked tasks says so and offers to link them', () => {
   const source = readComponent('views/RoadmapView.tsx');
-  assert.match(
-    source,
-    /sortedTasks\.length === 0 \? \(\s*<div className="absolute left-4 right-4 top-\[64px\]">\s*<EmptyStateCard\s*\n\s*compact\s*\n\s*icon=\{<Flag className="size-4" \/>\}\s*\n\s*title="No linked tasks yet"/,
-    'A milestone row with zero linked tasks must render a compact "No linked tasks yet" empty state instead of leaving the row visually blank',
-  );
+  assert.match(source, /sortedTasks\.length === 0 \? \(\s*<EmptyStateCard compact [^>]*\{\.\.\.EMPTY_STATES\.milestoneRow\} onAction=\{\(\) => onLinkTasks\(row\.milestone\)\}/);
+  assert.equal(EMPTY_STATES.milestoneRow.title, 'No linked tasks');
 });
 
 test('[Roadmap] milestone start-work rows keep blocked tasks visible and disabled, naming the block explicitly', () => {

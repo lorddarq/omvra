@@ -44,7 +44,7 @@ export function useWorkspaceDialogs(tasks: Task[]) {
 
   const handleAddTaskFromTimeline = useCallback((
     date: Date,
-    swimlaneId: string,
+    swimlaneId?: string,
     endDate?: Date,
     mode?: 'projects' | 'people'
   ) => {

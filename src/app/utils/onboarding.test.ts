@@ -35,5 +35,5 @@ test('onboarding restores focus to a stable control when its opener was removed'
   assert.match(source, /previousFocus\?\.isConnected/);
   assert.match(source, /previousFocus !== document\.body/);
   assert.match(source, /requestAnimationFrame/);
-  assert.match(source, /\[aria-label="Open preferences"\]/);
+  assert.match(source, /\.app-sidebar \[aria-label="Settings"\]/);
 });

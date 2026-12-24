@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
-const { getBundledSkillsRoot, getUserSkillsRoot, listBundledSkills, listAvailableSkills, getAvailableSkill, resolveRequiredSkills, resolveInstructionSkills } = require('./skill-service.cjs');
+const { getBundledSkillsRoot, getUserSkillsRoot, listBundledSkills, listAvailableSkills, getAvailableSkill, resolveRequiredSkills, resolveInstructionSkills, inspectSkillRoots } = require('./skill-service.cjs');
 
 const skillsRoot = path.resolve(__dirname, '../../src/skills');
 
@@ -368,4 +368,110 @@ test('representative workflow bundles fit the unchanged shared instruction budge
   } finally {
     fs.rmSync(userDataPath, { recursive: true, force: true });
   }
+});
+
+// A folder tree from { 'review/SKILL.md': '# Review' }, removed when the test ends.
+function makeTree(t, files = {}) {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'omvra-skill-tree-')));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  for (const [name, content] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
+    fs.writeFileSync(path.join(root, name), content);
+  }
+  return root;
+}
+const resolveOne = (requirement, options) => resolveRequiredSkills([requirement], { skillsRoot, ...options });
+
+test('with no folders set, skills come from Omvra, then the agent, then the project code', t => {
+  const repository = makeTree(t, { '.claude/skills/house-style/SKILL.md': '# House', '.claude/skills/process-modeler/SKILL.md': '# Local', '.agents/skills/agent-skill/SKILL.md': '# Repo' });
+  const options = { userDataPath: makeTree(t), repositoryFolders: [repository], agentSkills: [{ skillId: 'agent-skill', version: '2.1.0' }, 'process-modeler'] };
+  for (const skillRoots of [undefined, [], [{ root: makeTree(t), enabled: false }]]) {
+    const { ok, skills } = resolveRequiredSkills([{ skillId: 'process-modeler' }, { skillId: 'agent-skill' }, { skillId: 'house-style' }], { skillsRoot, ...options, skillRoots });
+    assert.equal(ok, true);
+    assert.deepEqual(skills.map(skill => skill.source), ['omvra-bundled', 'agent-runtime', 'codebase']);
+    assert.deepEqual(skills.map(skill => skill.fallback), Array(3).fill('no-configured-roots'));
+    assert.equal(skills[2].root, path.join(repository, '.claude/skills'));
+    assert.match(skills[2].integrityHash, /^sha256-/);
+  }
+});
+
+test('a folder that lacks the skill follows the chosen fallback, and says so', t => {
+  const root = makeTree(t, { 'other/SKILL.md': '# Other' });
+  const options = { userDataPath: makeTree(t), skillRoots: [{ root }] };
+  assert.equal(resolveOne({ skillId: 'process-modeler' }, options).skills[0].fallback, 'configured-root-miss');
+
+  const stopped = resolveOne({ skillId: 'process-modeler' }, { ...options, fallbackPolicy: 'stop' });
+  assert.deepEqual([stopped.ok, stopped.blockingResults[0].code, stopped.blockingResults[0].availableFrom], [false, 'FALLBACK_NOT_ALLOWED', 'omvra-bundled']);
+  assert.equal(resolveOne({ skillId: 'nowhere' }, { ...options, fallbackPolicy: 'stop' }).blockingResults[0].code, 'MISSING_SKILL');
+  assert.equal(resolveOne({ skillId: 'other' }, { ...options, fallbackPolicy: 'stop' }).ok, true);
+  // "Stop" protects folders the user set; with none on there is nothing to protect.
+  assert.equal(resolveOne({ skillId: 'process-modeler' }, { ...options, skillRoots: [], fallbackPolicy: 'stop' }).ok, true);
+});
+
+test('missing, unreadable and invalid folders are named, and never lend their trust', t => {
+  const file = path.join(makeTree(t, { 'plain.txt': 'x' }), 'plain.txt');
+  const gone = path.join(makeTree(t), 'gone');
+  const invalid = makeTree(t, { 'manifest.json': '{', 'process-modeler/SKILL.md': '# Mine' });
+  const result = resolveOne({ skillId: 'process-modeler' }, { userDataPath: makeTree(t), skillRoots: [{ root: gone }, { root: file }, { root: invalid }] });
+  assert.equal(result.skills[0].source, 'omvra-bundled');
+  assert.deepEqual(result.diagnostics.map(item => [item.code, item.root]), [['ROOT_NOT_FOUND', gone], ['ROOT_UNREADABLE', file], ['INVALID_MANIFEST', invalid]]);
+
+  const selfTrusted = makeTree(t, { 'a.md': '# A', 'manifest.json': JSON.stringify({ schemaVersion: 1, skills: [{ skillId: 'a', path: 'a.md', trustStatus: 'trusted' }] }) });
+  assert.equal(resolveOne({ skillId: 'a' }, { skillRoots: [{ root: selfTrusted, trustStatus: 'untrusted' }] }).blockingResults[0].code, 'UNTRUSTED_SKILL');
+});
+
+test('the folder order settles a shared id; two different skills in one folder do not', t => {
+  const first = makeTree(t, { 'review/SKILL.md': '# First' });
+  const second = makeTree(t, { 'review/SKILL.md': '# Second' });
+  const ordered = resolveOne({ skillId: 'review' }, { skillRoots: [{ root: second }, { root: first }] });
+  assert.equal(ordered.skills[0].root, second);
+  assert.deepEqual(ordered.diagnostics.map(item => [item.code, item.shadowedRoots]), [['DUPLICATE_SKILL', [first]]]);
+
+  const ambiguous = makeTree(t, { 'review/SKILL.md': '# One', 'team/review/SKILL.md': '# Two' });
+  const conflict = resolveOne({ skillId: 'review' }, { skillRoots: [{ root: ambiguous }, { root: first }] });
+  assert.equal(conflict.blockingResults[0].code, 'CONFLICTING_SKILL');
+  assert.equal(conflict.blockingResults[0].entrypoints.length, 2);
+  assert.equal(getAvailableSkill('review', { skillsRoot, skillRoots: [{ root: ambiguous }] }), null);
+  const copies = makeTree(t, { 'review/SKILL.md': '# Same', 'team/review/SKILL.md': '# Same' });
+  assert.equal(resolveOne({ skillId: 'review' }, { skillRoots: [{ root: copies }] }).ok, true);
+});
+
+test('version and source limits are kept, not worked around', t => {
+  const root = makeTree(t, { 'a.md': '# A', 'manifest.json': JSON.stringify({ schemaVersion: 1, skills: [{ skillId: 'process-modeler', path: 'a.md', version: '3.0.0', trustStatus: 'trusted' }] }) });
+  const options = { userDataPath: makeTree(t), skillRoots: [{ root }] };
+  const wrongVersion = resolveOne({ skillId: 'process-modeler', version: '^9.0.0' }, options).blockingResults[0];
+  assert.equal(wrongVersion.code, 'INCOMPATIBLE_SKILL');
+  assert.deepEqual(wrongVersion.found[0], { source: 'omvra-configured', version: '3.0.0' });
+  const bundled = resolveOne({ skillId: 'process-modeler', source: 'omvra-bundled' }, options).skills[0];
+  assert.deepEqual([bundled.source, bundled.fallback], ['omvra-bundled', 'configured-root-incompatible']);
+  assert.equal(resolveOne({ skillId: 'process-modeler', source: 'codebase' }, options).blockingResults[0].code, 'INCOMPATIBLE_SKILL');
+  // A saved folder cannot pass itself off as another source.
+  assert.equal(resolveOne({ skillId: 'process-modeler' }, { skillRoots: [{ root, source: 'omvra-bundled' }] }).skills[0].source, 'omvra-configured');
+  assert.equal(resolveOne({ skillId: 'org' }, { agentSkills: [{ skillId: 'org', permissionStatus: 'denied' }] }).blockingResults[0].code, 'SKILL_PERMISSION_DENIED');
+});
+
+test('a manifest cannot point outside its folder, by path or by link', t => {
+  const outside = makeTree(t, { 'secret.md': 'secret' });
+  const root = makeTree(t, { 'manifest.json': JSON.stringify({ schemaVersion: 1, skills: [
+    { skillId: 'by-path', path: `../${path.basename(outside)}/secret.md`, trustStatus: 'trusted' },
+    { skillId: 'by-link', path: 'link.md', trustStatus: 'trusted' },
+  ] }) });
+  fs.symlinkSync(path.join(outside, 'secret.md'), path.join(root, 'link.md'));
+  const options = { skillsRoot, userDataPath: makeTree(t), skillRoots: [{ root }] };
+  assert.deepEqual(resolveRequiredSkills([{ skillId: 'by-path' }, { skillId: 'by-link' }], options).blockingResults.map(item => item.code), ['INVALID_MANIFEST', 'INVALID_MANIFEST']);
+  const injected = resolveInstructionSkills('Skills: by-path, by-link', options);
+  assert.deepEqual([injected.skills.length, injected.deferred.length], [0, 2]);
+  assert.equal(getAvailableSkill('by-link', options), null);
+});
+
+test('notes beside a SKILL.md are not skills, and Settings sees each folder as the lookup does', t => {
+  const first = makeTree(t, { 'review/SKILL.md': '# First', 'review/REFERENCE.md': 'notes', 'review/refs/deep.md': 'notes', 'README.md': 'about', 'loose.md': '# Loose' });
+  const second = makeTree(t, { 'review/SKILL.md': '# Second', 'x/twin/SKILL.md': '# A', 'y/twin/SKILL.md': '# B' });
+  const states = folder => Object.fromEntries(folder.skills.map(skill => [skill.skillId, skill.state]));
+  const [one, two, off, gone] = inspectSkillRoots([{ root: first }, { root: second }, { root: second, enabled: false }, { root: path.join(first, 'gone') }]);
+  assert.deepEqual(states(one), { loose: 'ready', review: 'ready' });
+  assert.deepEqual(states(two), { review: 'overridden', twin: 'conflict' });
+  assert.equal(off.enabled, false);
+  assert.equal(gone.error.code, 'ROOT_NOT_FOUND');
+  assert.deepEqual(inspectSkillRoots([{ root: ' ' }, null]), []);
 });

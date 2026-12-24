@@ -1811,6 +1811,7 @@ function resolveTaskExecutionContext(store, taskId, options = {}) {
         userDataPath: options.userDataPath || options.userSkillsRoot || preferences.userDataPath,
         agentSkills: options.agentSkills || preferences.agentSkills,
         availableSkills: options.availableSkills || preferences.availableSkills,
+        repositoryFolders: [workspaceResolution.repositoryFolder],
       })
     : { ok: true, requestedSkillIds: [], skills: [], unavailable: [], deferred: [], diagnostics: [], profileFidelity: 'standard' };
   const resolutionNotes = [];

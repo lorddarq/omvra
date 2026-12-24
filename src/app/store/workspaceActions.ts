@@ -9,6 +9,8 @@ import {
   updateGoalPolicy,
   type GoalPolicyV1,
 } from '../utils/goalPolicy.ts';
+import type { Appearance } from '../utils/appearance.ts';
+import { sanitizeSkillRoots, type SkillFallback, type SkillRoot } from '../utils/skillRoots.ts';
 import type { StatusColumnState } from '../utils/workspaceSanitizers.ts';
 import {
   deleteMilestoneFromWorkspace,
@@ -154,18 +156,20 @@ export function useWorkspaceActions(options: WorkspaceActionOptions) {
   const setGoalAuditArchiveDirectory = useCallback((directory: string) => {
     setPreferences(previous => ({ ...previous, goalAuditArchiveDirectory: directory.trim() }));
   }, [setPreferences]);
-  const setExternalSkillsDirectory = useCallback((directory: string) => {
-    const root = directory.trim();
-    setPreferences(previous => ({
-      ...previous,
-      skillRoots: root ? [{ root, source: 'omvra-configured' }] : [],
-    }));
+  const setSkillRoots = useCallback((roots: SkillRoot[]) => {
+    setPreferences(previous => ({ ...previous, skillRoots: sanitizeSkillRoots(roots) }));
+  }, [setPreferences]);
+  const setSkillFallback = useCallback((skillFallback: SkillFallback) => {
+    setPreferences(previous => ({ ...previous, skillFallback }));
   }, [setPreferences]);
   const setCustomScrollbarsEnabled = useCallback((enabled: boolean) => {
     setPreferences(previous => ({ ...previous, customScrollbarsEnabled: enabled }));
   }, [setPreferences]);
   const setCondensedUI = useCallback((enabled: boolean) => {
     setPreferences(previous => ({ ...previous, condensedUI: enabled }));
+  }, [setPreferences]);
+  const setAppearance = useCallback((appearance: Appearance) => {
+    setPreferences(previous => ({ ...previous, appearance }));
   }, [setPreferences]);
   const setPerformanceLoggingEnabled = useCallback((enabled: boolean) => {
     setPreferences(previous => ({ ...previous, performanceLoggingEnabled: enabled }));
@@ -237,7 +241,9 @@ export function useWorkspaceActions(options: WorkspaceActionOptions) {
     togglePipelineLoadStatus,
     setCleanupGoalArtifacts,
     setGoalAuditArchiveDirectory,
-    setExternalSkillsDirectory,
+    setSkillRoots,
+    setSkillFallback,
+    setAppearance,
     setCustomScrollbarsEnabled,
     setCondensedUI,
     setPerformanceLoggingEnabled,
@@ -269,7 +275,9 @@ export function useWorkspaceActions(options: WorkspaceActionOptions) {
     setCondensedUI,
     setPerformanceLoggingEnabled,
     setCustomScrollbarsEnabled,
-    setExternalSkillsDirectory,
+    setSkillRoots,
+    setSkillFallback,
+    setAppearance,
     setGoalAuditArchiveDirectory,
     setMarkdownAppearance,
     setMcpAccessToken,

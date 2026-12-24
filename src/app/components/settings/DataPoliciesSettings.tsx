@@ -5,8 +5,8 @@ import type { DataPolicyAction, DataPolicyResult, DataPolicyStatus, PolicyPrevie
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Switch } from '../ui/switch';
-import { Dialog, DialogTitle, DialogDescription, DialogFooter } from '../ui/dialog';
-import { DialogSurface } from '../dialogs/DialogSurface';
+import { Dialog } from '../ui/dialog';
+import { DialogSurface, DialogSurfaceBody, DialogSurfaceFooter, DialogSurfaceHeader } from '../dialogs/DialogSurface';
 
 const fields: {key:Exclude<keyof RetentionPolicy,'automatic'>;label:string}[] = [
   {key:'sessionDays',label:'Session and turn history (days)'},{key:'sessions',label:'Closed sessions'},{key:'turns',label:'Finished turns'},
@@ -100,17 +100,36 @@ export function DataPoliciesSettings() {
       {op&&<div role="status" aria-live="polite" className="space-y-2 text-xs"><p>{op.action==='policy'?'Policy update':op.action==='prune'?'Pruning':'Compaction'}: {op.status}. {op.batches} batches, {op.deletedRows} rows deleted, {op.summariesCleared} summaries cleared, {bytes(op.reclaimedBytes)} reclaimed.{op.error?` Error: ${op.error}.`:''}{op.reason?` ${op.reason}.`:''}</p>{running&&op.action!=='policy'&&<Button size="sm" variant="outline" disabled={busy||op.cancelRequested} onClick={()=>void perform(async()=>{unwrap(await api.cancel(op.id));await refresh();})}>{op.cancelRequested?'Stopping after current batch…':'Cancel operation'}</Button>}</div>}
     </>}
     <Dialog open={!!preview} onOpenChange={open=>{if(!open&&!busy)setPreview(null);}}>
-      {/* Same layering as other confirmations opened from Settings: above the settings sheet without new z-index values. */}
-      <DialogSurface overlayClassName="omvra-settings-overlay" className="max-w-lg gap-4 border border-black/5 bg-white p-6" onCloseAutoFocus={e=>{e.preventDefault();trigger.current?.focus();}}>
-        <DialogTitle>{preview?.action==='compact'?'Compact database?':preview?.action==='policy'?'Apply data policy?':'Prune agent history?'}</DialogTitle>
-        <DialogDescription>{preview?.action==='compact'?'Reclaim free pages only. Zero history rows will be deleted. Compaction waits for idle storage and may be deferred while records need recovery.':'Eligible history is removed permanently under this policy. Protected snapshots are checked again in every batch. Completed deletions cannot be undone.'}</DialogDescription>
-        {preview&&<div className="space-y-2 text-xs"><p>Automatic maintenance: {preview.policy.automatic?'on':'off'}. Event history: {preview.policy.eventDays} days; session history: {preview.policy.sessionDays} days; notifications: {preview.policy.notificationDays} days; summaries: {preview.policy.summaryDays} days.</p><p>Policy version {preview.policyVersion}. Estimates expire at {time(preview.expiresAt)}.</p><ul>{Object.entries(preview.eligible).map(([k,n])=><li key={k}>{names[k]||k}: {n}</li>)}</ul><p>Approximate {preview.action==='compact'?'reclaimable':'eligible'} bytes: {bytes(preview.estimatedBytes)}. Actual reclaimed space can differ.</p><p>{Object.entries(preview.protectedRecords.categories).map(([k,n])=>`Protected ${names[k]||k}: ${n}`).join(' · ')}</p><p>Protected sessions: {preview.protectedRecords.count} (approximately {bytes(preview.protectedRecords.estimatedBytes)}). {preview.protectedRecords.reason}</p></div>}
-        {error&&<p role="alert" className="text-xs text-red-700">{error}</p>}
-        <DialogFooter><Button variant="outline" disabled={busy} onClick={()=>setPreview(null)}>Keep current data</Button><Button disabled={busy} onClick={e=>{e.preventDefault();void perform(async()=>{
+      <DialogSurface nested tint={preview?.action==='compact'?'info':'danger'} className="w-[516px]" onCloseAutoFocus={e=>{e.preventDefault();trigger.current?.focus();}}>
+        <DialogSurfaceHeader
+          title={preview?.action==='compact'?'Compact database?':preview?.action==='policy'?'Apply data policy?':'Prune agent history?'}
+          description={preview?.action==='compact'?'This only gives free space back to your disk. No history is deleted. It waits until nothing is being saved.':'History older than your limits is deleted for good. Sessions that are active, reusable or need recovery are kept.'}
+          onClose={()=>setPreview(null)} closeDisabled={busy}
+        />
+        <DialogSurfaceBody className="space-y-3 text-xs text-[var(--omvra-color-text-body)]">
+          {preview&&<>
+            <table className="w-full text-left">
+              <thead><tr className="text-[var(--omvra-color-text-secondary)]"><th scope="col" className="pb-2 font-medium">Type</th><th scope="col" className="pb-2 text-right font-medium">Status</th></tr></thead>
+              <tbody>{[
+                ['Automatic maintenance',preview.policy.automatic?'On':'Off'],['Event history',`${preview.policy.eventDays} days`],['Session history',`${preview.policy.sessionDays} days`],
+                ['Notifications',`${preview.policy.notificationDays} days`],['Summaries',`${preview.policy.summaryDays} days`],
+                ...(preview.action==='compact'?[]:Object.entries(preview.eligible).map(([k,n])=>[`${names[k]||k} to delete`,String(n)])),
+              ].map(([label,value])=><tr key={label} className="border-t border-[var(--omvra-color-border-subtle)]"><th scope="row" className="py-1.5 font-normal">{label}</th><td className="py-1.5 text-right font-medium tabular-nums">{value}</td></tr>)}</tbody>
+            </table>
+            <div className="space-y-1 rounded-xl bg-[var(--omvra-color-surface-subtle)] p-3 leading-4 text-[var(--omvra-color-text-secondary)]">
+              <p>Policy version {preview.policyVersion}. This estimate expires at {time(preview.expiresAt)}.</p>
+              <p>About {bytes(preview.estimatedBytes)} can be {preview.action==='compact'?'given back':'deleted'}. The real figure can differ.</p>
+              <p>{preview.protectedRecords.count} protected sessions are kept, about {bytes(preview.protectedRecords.estimatedBytes)}. {preview.protectedRecords.reason}</p>
+              {Object.keys(preview.protectedRecords.categories).length>0&&<p>{Object.entries(preview.protectedRecords.categories).map(([k,n])=>`Protected ${(names[k]||k).toLowerCase()}: ${n}`).join(' · ')}</p>}
+            </div>
+          </>}
+          {error&&<p role="alert" className="omvra-notice omvra-notice--sm omvra-tone-danger">{error}</p>}
+        </DialogSurfaceBody>
+        <DialogSurfaceFooter><Button variant="tertiary" disabled={busy} onClick={()=>setPreview(null)}>Keep current data</Button><Button variant={preview?.action==='compact'?'primary':'destructive'} disabled={busy} onClick={e=>{e.preventDefault();void perform(async()=>{
           if(!preview)return;
           try {const operation=unwrap(await api.execute(preview.id));setStatus(s=>s?{...s,operation}:s);setPreview(null);await refresh(operation.action==='policy'&&operation.status==='completed');}
           catch(e) {if(e instanceof Error&&e.message==='AGENT_WORK_PREVIEW_STALE') {setPreview(unwrap(await api.preview({action:preview.action,...(preview.action==='policy'?{policy:preview.policy}:{})})));}throw e;}
-        });}}>{busy?'Starting…':'Confirm'}</Button></DialogFooter>
+        });}}>{busy?'Starting…':'Confirm'}</Button></DialogSurfaceFooter>
       </DialogSurface>
     </Dialog>
   </section>;

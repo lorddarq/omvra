@@ -3,27 +3,22 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { EMPTY_STATES, kanbanNoMatch, noSearchMatch, type EmptyStateMessage } from './emptyStates.ts';
 
 const componentsDirectory = dirname(fileURLToPath(import.meta.url));
 const readComponent = (name: string) => readFileSync(resolve(componentsDirectory, name), 'utf8');
 
-test('[Shared: EmptyStateCard] both the compact and full variants support a title, an explanatory description, and an action', () => {
+test('[Shared: EmptyStateCard] every message explains the cause, and its button only shows when it works', () => {
+  for (const [name, message] of [...Object.entries(EMPTY_STATES), ['kanbanNoMatch', kanbanNoMatch('launch')], ['noSearchMatch', noSearchMatch('projects', 'launch')]] as Array<[string, EmptyStateMessage]>) {
+    assert.ok(message.title && message.description, `${name} needs a title and a description`);
+    assert.ok(readFileSync(resolve(componentsDirectory, `../images/empty-states/${message.picture}.svg`)), `${name} needs its picture`);
+  }
+  assert.equal(kanbanNoMatch('  launch ').title, 'No tasks match “launch”');
+  assert.equal(kanbanNoMatch('').title, 'No tasks match these filters');
+
   const source = readComponent('EmptyStateCard.tsx');
-  assert.match(
-    source,
-    /interface EmptyStateCardProps \{\s*icon\?: ReactNode;\s*title: string;\s*description\?: string;\s*action\?: ReactNode;\s*compact\?: boolean;\s*className\?: string;\s*\}/,
-    'EmptyStateCard must keep title required and description/action available, so every call site can explain the cause and offer a next action',
-  );
-  assert.match(
-    source,
-    /\{description \? \(\s*<p className="[^"]*">\{description\}<\/p>\s*\) : null\}/,
-    'The compact variant must render the description when provided, not silently drop it for space',
-  );
-  assert.match(
-    source,
-    /\{action \? <div className="[^"]*">\{action\}<\/div> : null\}/,
-    'The full variant must render the provided action beneath the description so the empty state is never a dead end',
-  );
+  assert.match(source, /\{description \? <p className="empty-state-description">\{description\}<\/p> : null\}/, 'Both variants must render the description');
+  assert.match(source, /const action = actionLabel && onAction \? \(/, 'A button without a handler would be a dead end, so it must not show');
 });
 
 test('[Shared: ExecutionNotice] danger and assertive notices use alert semantics; everything else uses status semantics', () => {

@@ -5,7 +5,10 @@ import type { ProjectMilestone, Task, TimelineSwimlane } from '../types';
 import { getTasksForMilestone } from '../utils/roadmap';
 import { agentRuntimeWorkspaceSourceLabel, resolveAgentRuntimeWorkspace } from '../utils/agentRuntimeWorkspace';
 import { ContextMenuItem } from './ui/context-menu';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog';
+import { Dialog } from './ui/dialog';
+import { DialogSurface, DialogSurfaceBody, DialogSurfaceFooter, DialogSurfaceHeader } from './dialogs/DialogSurface';
+import { EmptyStateCard } from './EmptyStateCard';
+import { EMPTY_STATES } from './emptyStates';
 import { useAgentSessionLauncher } from './AgentSessionSupervisor';
 import { OverflowActionMenu } from './OverflowActionMenu';
 import { ExecutionNotice } from './ExecutionNotice';
@@ -19,6 +22,8 @@ interface MilestoneExecutionActionProps {
   projects: TimelineSwimlane[];
   trigger?: ReactNode;
   openRequest?: number;
+  /** Opens the milestone where its tasks can be linked. */
+  onLinkTasks?: () => void;
 }
 
 interface PreflightRow {
@@ -41,7 +46,7 @@ function runtimeLabel(mode?: string) {
   return mode === 'external-handoff' ? 'External handoff' : 'Not resolved';
 }
 
-export function MilestoneExecutionAction({ milestone, tasks, projects, trigger, openRequest }: MilestoneExecutionActionProps) {
+export function MilestoneExecutionAction({ milestone, tasks, projects, trigger, openRequest, onLinkTasks }: MilestoneExecutionActionProps) {
   const { requestTask } = useAgentSessionLauncher();
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -116,23 +121,20 @@ export function MilestoneExecutionAction({ milestone, tasks, projects, trigger, 
   return <>
     {content}
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="z-[100] max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>{milestone.title} · Start work</DialogTitle>
-          <DialogDescription>Review eligible task-scoped work before starting. This milestone never creates a shared provider conversation.</DialogDescription>
-        </DialogHeader>
-        <div className="space-y-2 text-sm">
+      <DialogSurface nested className="w-[672px]">
+        <DialogSurfaceHeader title={`${milestone.title} · Start work`} description="Review the tasks that can start. Each task gets its own agent session." onClose={() => setOpen(false)} />
+        <DialogSurfaceBody className="space-y-2 text-sm">
           {loading && <div className="rounded-md border border-slate-200 p-3 text-[var(--omvra-color-text-secondary)]">Resolving tasks, dependencies, runtimes, and active sessions…</div>}
-          {!loading && rows.length === 0 && <div className="rounded-md border border-slate-200 p-3 text-[var(--omvra-color-text-secondary)]">No linked tasks are available.</div>}
+          {!loading && rows.length === 0 && <EmptyStateCard compact {...EMPTY_STATES.milestoneStart} onAction={onLinkTasks && (() => { setOpen(false); onLinkTasks(); })} />}
           {rows.map(row => <div key={row.task.id} className="rounded-md border border-slate-200 p-3">
             <div className="flex items-start gap-2"><div className="min-w-0 flex-1"><div className="font-medium text-[var(--omvra-color-text-heading)]">{row.task.title}</div><div className="mt-1 flex flex-wrap gap-3 text-xs text-[var(--omvra-color-text-secondary)]"><span className="inline-flex items-center gap-1"><Server className="size-3" />{row.runtime}{row.sessionState ? ` · ${row.sessionState}` : ''}</span><span className="inline-flex items-center gap-1"><Folder className="size-3" />{row.folderSource}: {row.folder || 'Unavailable'}</span>{row.accepted > 0 && <span>{row.accepted} accepted contribution{row.accepted === 1 ? '' : 's'}</span>}{row.usage && <span>Usage {row.usage}</span>}</div></div><span className={`inline-flex items-center gap-1 text-xs font-semibold ${row.attention.tone === 'danger' ? 'text-red-700' : row.attention.tone === 'warning' ? 'text-amber-700' : row.attention.tone === 'success' ? 'text-emerald-700' : 'text-[var(--omvra-color-text-body)]'}`} aria-label={`${row.attention.label}. ${row.attention.nextStep}`}><span aria-hidden="true">{row.attention.symbol}</span>{row.attention.label}</span></div>
             {row.blockers.length > 0 && <ul className="mt-2 space-y-1 text-xs text-amber-800">{row.blockers.map(blocker => <li key={blocker}>• {blocker}</li>)}</ul>}
             <div className="mt-2 flex justify-end"><Button variant="tertiary" size="sm" type="button" onClick={() => { const opensExistingSession = row.attention.kind !== 'ready' && row.attention.kind !== 'starting'; requestTask(row.task, { repositoryFolder: projects.find(project => row.task.projectIds?.includes(project.id))?.repositoryFolder, startOnRequest: row.active ? false : !opensExistingSession }); setOpen(false); }} disabled={row.attention.kind === 'blocked'} aria-label={row.active ? `Open supervision for ${row.task.title}` : row.attention.kind === 'blocked' ? `Work blocked for ${row.task.title}` : `${row.attention.nextStep} for ${row.task.title}`}>{row.active ? 'Open supervision' : row.attention.kind === 'blocked' ? 'Blocked' : ['review', 'outcome-review'].includes(row.attention.kind) ? 'Review task' : ['failed', 'interrupted'].includes(row.attention.kind) ? 'Open supervision' : row.attention.kind === 'batch-finished' ? 'Continue task' : 'Start work'}</Button></div>
           </div>)}
           {error && <ExecutionNotice tone="danger" title="Milestone preflight could not complete">{error}</ExecutionNotice>}
-        </div>
-        <DialogFooter><Button variant="tertiary" type="button" onClick={() => setOpen(false)}>Close</Button></DialogFooter>
-      </DialogContent>
+        </DialogSurfaceBody>
+        <DialogSurfaceFooter><Button variant="tertiary" type="button" onClick={() => setOpen(false)}>Close</Button></DialogSurfaceFooter>
+      </DialogSurface>
     </Dialog>
   </>;
 }

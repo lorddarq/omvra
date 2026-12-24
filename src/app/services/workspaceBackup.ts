@@ -4,9 +4,12 @@ import type { Task, TaskAttachment, TaskStatus, TimelineSwimlane, Person, Status
 import type {
   KanbanViewState,
   RoadmapViewState,
+  CalendarViewState,
   TimelineViewState,
+  LoopsViewState,
   ViewType as WorkspaceViewType,
 } from '../hooks/useViewState.ts';
+import { resolveViewType } from '../hooks/useViewState.ts';
 import type { TimelineLayoutState } from './uiState.ts';
 import {
   buildLocalMcpAddress,
@@ -25,6 +28,8 @@ import { flattenPortableStoreEntries, normalizePortableStorageKey } from '../uti
 import { LOAD_CLASSIFICATIONS, ROADMAP_STAGES, getDefaultColumnSemantics } from '../utils/statusColumnSemantics.ts';
 import { createDefaultGoalPolicy, sanitizeGoalPolicy, type GoalPolicyV1 } from '../utils/goalPolicy.ts';
 import { withAgentPreferences } from '../utils/agentPreferences.ts';
+import { sanitizeAppearance, type Appearance } from '../utils/appearance.ts';
+import { sanitizeSkillFallback, sanitizeSkillRoots, type SkillFallback, type SkillRoot } from '../utils/skillRoots.ts';
 import { normalizeTaskCollaboration } from '../utils/taskCollaboration.ts';
 
 export const WORKSPACE_BACKUP_SCHEMA_VERSION = 2;
@@ -53,8 +58,10 @@ export interface WorkspacePreferences {
   pipelineLoadStatusId?: TaskStatus;
   updateChannel: 'stable' | 'rc';
   markdownAppearance: MarkdownAppearance;
-  skillRoots?: Array<{ root: string; source?: string }>;
+  skillRoots?: SkillRoot[];
+  skillFallback?: SkillFallback;
   condensedUI?: boolean;
+  appearance?: Appearance;
   performanceLoggingEnabled?: boolean;
   mcpAgentAccessEnabled: boolean;
   mcpCapabilityProfile: 'read_only' | 'task_write' | 'admin';
@@ -86,8 +93,10 @@ export interface WorkspaceBackupUiState {
   currentView?: WorkspaceViewType;
   viewState?: {
     timeline?: Partial<TimelineViewState>;
+    calendar?: Partial<CalendarViewState>;
     kanban?: Partial<KanbanViewState>;
     roadmap?: Partial<RoadmapViewState>;
+    loops?: Partial<LoopsViewState>;
   };
   timeline?: Partial<TimelineLayoutState>;
 }
@@ -501,12 +510,10 @@ export function sanitizePreferences(
     autoArchivePolicy: normalizeAutoArchivePolicy(preferences.autoArchivePolicy),
     updateChannel: preferences.updateChannel === 'rc' ? 'rc' : 'stable',
     markdownAppearance: sanitizeMarkdownAppearance(preferences.markdownAppearance, fallback.markdownAppearance || DEFAULT_MARKDOWN_APPEARANCE),
-    skillRoots: Array.isArray(preferences.skillRoots)
-      ? preferences.skillRoots
-          .filter(item => item && typeof item.root === 'string' && item.root.trim())
-          .map(item => ({ root: item.root.trim(), source: typeof item.source === 'string' ? item.source : 'omvra-configured' }))
-      : (fallback.skillRoots || []),
+    skillRoots: sanitizeSkillRoots(preferences.skillRoots, fallback.skillRoots),
+    skillFallback: sanitizeSkillFallback(preferences.skillFallback),
     condensedUI: preferences.condensedUI === true,
+    appearance: sanitizeAppearance(preferences.appearance),
     performanceLoggingEnabled: preferences.performanceLoggingEnabled === true,
     mcpAgentAccessEnabled: Boolean(preferences.mcpAgentAccessEnabled),
     mcpCapabilityProfile:
@@ -788,15 +795,14 @@ export function repairWorkspaceBackupPayload(
 
   const ui: WorkspaceBackupUiState | undefined = isRecord(payload.ui)
     ? {
-        currentView:
-          payload.ui.currentView === 'timeline' || payload.ui.currentView === 'kanban' || payload.ui.currentView === 'roadmap'
-            ? payload.ui.currentView
-            : undefined,
+        currentView: resolveViewType(payload.ui.currentView),
         viewState: isRecord(payload.ui.viewState)
           ? {
               timeline: isRecord(payload.ui.viewState.timeline) ? cloneRecord(payload.ui.viewState.timeline) : undefined,
+              calendar: isRecord(payload.ui.viewState.calendar) ? cloneRecord(payload.ui.viewState.calendar) : undefined,
               kanban: isRecord(payload.ui.viewState.kanban) ? cloneRecord(payload.ui.viewState.kanban) : undefined,
               roadmap: isRecord(payload.ui.viewState.roadmap) ? cloneRecord(payload.ui.viewState.roadmap) : undefined,
+              loops: isRecord(payload.ui.viewState.loops) ? cloneRecord(payload.ui.viewState.loops) : undefined,
             }
           : undefined,
         timeline: isRecord(payload.ui.timeline)
@@ -910,12 +916,10 @@ export function createDefaultWorkspacePreferences(
     autoArchivePolicy: normalizeAutoArchivePolicy(undefined),
     updateChannel: overrides.updateChannel === 'rc' ? 'rc' : 'stable',
     markdownAppearance: sanitizeMarkdownAppearance(overrides.markdownAppearance, DEFAULT_MARKDOWN_APPEARANCE),
-    skillRoots: Array.isArray(overrides.skillRoots)
-      ? overrides.skillRoots
-          .filter(item => item && typeof item.root === 'string' && item.root.trim())
-          .map(item => ({ root: item.root.trim(), source: typeof item.source === 'string' ? item.source : 'omvra-configured' }))
-      : [],
+    skillRoots: sanitizeSkillRoots(overrides.skillRoots),
+    skillFallback: sanitizeSkillFallback(overrides.skillFallback),
     condensedUI: overrides.condensedUI === true,
+    appearance: sanitizeAppearance(overrides.appearance),
     performanceLoggingEnabled: overrides.performanceLoggingEnabled === true,
     mcpAgentAccessEnabled: Boolean(overrides.mcpAgentAccessEnabled),
     mcpCapabilityProfile:

@@ -138,6 +138,15 @@ interface AgentRuntimeDefaultsV1 {
 
 The profile contains launch configuration only. Provider name, implementation/version, model/mode, capabilities, availability, authentication state, and usage are runtime observations. Credentials, tokens, cookies, provider account IDs, and billing instruments are forbidden.
 
+### Setting up a connection
+
+`agent-runtime-setup-service.cjs` serves the "Connect an agent" wizard.
+
+- **Finding apps** looks for Codex, Claude Code and OpenCode in the folders of `agent-runtime-environment.cjs`. It runs nothing except each app's `--version`.
+- **Checking** returns each check on its own (app, sign-in, folder, model) and saves nothing. `unknown` is its own result and is never shown as passed. Codex reports its sign-in itself. For Claude Code, Omvra runs `claude auth status` and keeps only the yes or no; versions without that command give `unknown`.
+- **Saving** happens once, at the end. It updates an existing profile for the same app instead of adding a second one, and fills the global default only when it is empty.
+- From Start task, the wizard opens only when no profile resolves. It then hands back to the normal checks and start, so one session begins.
+
 ### Model choice
 
 A person record may carry `modelPreference`, `providerPreference` (`claude`, `codex` or `acp`) and `preferredSkills`. The rules live in `electron/domain/agent-model-choice.cjs`.

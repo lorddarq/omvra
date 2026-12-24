@@ -2,15 +2,18 @@
 // temporary workspace of made-up data. For each one it saves a screenshot, the names of
 // all visible controls, and text whose APCA contrast is low. It never opens a real workspace.
 //
-//   npm run build && npx electron scripts/design-language/capture-app.cjs <output folder> [--dark]
+//   npm run build && npx electron scripts/design-language/capture-app.cjs <output folder> [--dark] [--built] [--only=kanban,updates]
+//   --only limits the run to some views, plus `updates`, `settings` and `onboarding`, so parts can run side by side.
 //   node scripts/design-language/compare-captures.cjs <before folder> <after folder>
-const { app, BrowserWindow, dialog } = require('electron');
+const { app, BrowserWindow, dialog, nativeTheme } = require('electron');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
 const args = process.argv.slice(process.argv.findIndex(item => item.endsWith('capture-app.cjs')) + 1);
 const dark = args.includes('--dark');
+const only = args.find(item => item.startsWith('--only='))?.slice(7).split(',');
+const wanted = part => !only || only.includes(part.toLowerCase());
 const out = args.find(item => !item.startsWith('--'));
 if (!out) { console.error('Give an output folder.'); process.exit(1); }
 fs.mkdirSync(out, { recursive: true });
@@ -24,10 +27,16 @@ const task = (index, status, extra = {}) => ({
   id: `task-${index}`, title: `Made-up task ${index}`, status, size: 'm', complexity: 'medium',
   notes: `Plan the **made-up** work.\n\n- [x] First step\n- [ ] Second step`, priority: ['low', 'normal', 'moderate', 'urgent'][index % 4],
   blocked: index === 3, projectIds: [index % 2 ? '1' : '2'], swimlaneId: index % 2 ? '1' : '2', project: index % 2 ? 'Website' : 'Mobile app',
-  startDate: day(index * 2 - 4), endDate: day(index * 2 + 3), assigneeId: index % 2 ? 'p1' : 'a1', milestoneId: 'm1',
+  startDate: day(index * 2 - 4), endDate: day(index * 2 + 3), assigneeId: index % 2 ? 'p1' : 'a1', milestoneId: index < 5 ? 'm1' : undefined,
   dependencyIds: index === 3 ? ['task-1'] : [], timeEntries: [], attachments: [], __mcpRevision: 1,
   comments: [{ id: `c-${index}`, author: 'You', content: 'A made-up comment.', createdAt: '2026-01-01T00:00:00.000Z' }], ...extra,
 });
+// Two made-up skill folders that share one skill, and one folder that is gone.
+const skillFolder = (name, skills) => {
+  for (const skill of skills) { fs.mkdirSync(path.join(appData, name, skill), { recursive: true }); fs.writeFileSync(path.join(appData, name, skill, 'SKILL.md'), `# ${skill} from ${name}`); }
+  return { root: path.join(appData, name), source: 'omvra-configured' };
+};
+const skillRoots = [skillFolder('team-skills', ['house-style', 'release-notes', 'review']), skillFolder('my-skills', ['review', 'travel-plan']), { root: path.join(appData, 'moved-away'), source: 'omvra-configured' }];
 fs.writeFileSync(path.join(userData, 'omvra-store-dev.json'), JSON.stringify({ omvra: {
   tasks: { v1: ['open', 'in-progress', 'under-review', 'done', 'open', 'in-progress', 'open', 'under-review'].map((status, index) => task(index, status)) },
   swimlanes: { v1: [{ id: '1', name: 'Website', color: '#3b82f6' }, { id: '2', name: 'Mobile app', color: '#1f8a3b' }] },
@@ -37,10 +46,17 @@ fs.writeFileSync(path.join(userData, 'omvra-store-dev.json'), JSON.stringify({ o
     element('e1', 'goal', 'Made-up goal', 420, 60, { body: 'What good looks like.' }), element('e2', 'agent', 'Helper', 420, 240, { assigneeId: 'a1' }),
     element('e3', 'condition', 'Good enough?', 420, 420), element('e4', 'deliverable', 'Report', 700, 420),
   ] }] },
+  preferences: { v1: { skillRoots, appearance: dark ? 'dark' : 'light' } },
   onboarding: { v1: { version: 2, status: 'dismissed' } },
 } }));
 
+// A covered window must keep drawing, or the pictures show an earlier moment.
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 app.setPath('appData', appData);
+// --built shows the files from `npm run build` even when the development server is running.
+if (args.includes('--built')) app.on('browser-window-created', (_event, window) => { window.loadURL = () => Promise.reject(new Error('Showing the build.')); });
+// Started from this script, Electron takes scripts/ for the app and cannot find Omvra's own skills.
+app.getAppPath = () => path.resolve(__dirname, '../..');
 dialog.showErrorBox = (title, message) => console.log('[error box]', title, message);
 dialog.showMessageBoxSync = () => 1;
 process.on('exit', () => fs.rmSync(appData, { recursive: true, force: true }));
@@ -137,11 +153,12 @@ const report = {};
   const window = BrowserWindow.getAllWindows()[0];
   const page = window.webContents;
   page.on('console-message', event => { if (event.level === 'error') (report.errors ??= []).push(event.message.slice(0, 200)); });
+  page.setBackgroundThrottling(false);
   window.unmaximize();
   window.setContentSize(1440, 900);
   const js = code => page.executeJavaScript(code, true);
-  for (let attempt = 0; attempt < 200 && !(await js('Boolean(document.querySelector("[aria-label=\\"Open preferences\\"]"))').catch(() => false)); attempt += 1) await pause(50);
-  if (dark) await js('document.documentElement.classList.add("dark")');
+  for (let attempt = 0; attempt < 200 && !(await js('Boolean(document.querySelector(".app-sidebar [aria-label=\\"Settings\\"]"))').catch(() => false)); attempt += 1) await pause(50);
+  if ((await js(`document.documentElement.classList.contains('dark')`)) !== dark) (report.errors ??= []).push('the saved appearance is not used');
   await pause(1200);
   const shoot = async name => {
     await pause(450);
@@ -152,12 +169,32 @@ const report = {};
   const byLabel = label => `document.querySelector('[aria-label=${JSON.stringify(label)}]')`;
   const byText = text => `[...document.querySelectorAll('button')].find(item => item.checkVisibility() && item.textContent.trim() === ${JSON.stringify(text)})`;
   const close = async () => { for (let count = 0; count < 3; count += 1) { page.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' }); page.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' }); await pause(250); } };
-  const open = async (name, selector) => { if (!(await press(selector))) { (report.missing ??= []).push(name); return; } await pause(500); await shoot(name); await close(); };
+  const problem = text => (report.errors ??= []).push(text);
+  const escape = async () => { page.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' }); page.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' }); await pause(350); };
+  // Opens a dialog with the keyboard on its button, and checks that focus goes in, Escape closes it and focus comes back.
+  const open = async (name, selector, inside) => {
+    await js(`(${selector})?.focus()`);
+    if (!(await press(selector))) { (report.missing ??= []).push(name); return; }
+    await pause(500);
+    const layers = `document.querySelectorAll('[role=dialog],[role=alertdialog]').length`;
+    if (!(await js(`Boolean(document.activeElement?.closest('[role=dialog],[role=alertdialog]'))`))) problem(`${name}: focus did not move into the dialog`);
+    await shoot(name);
+    const before = await js(layers);
+    if (inside) await inside();
+    await escape();
+    if ((await js(layers)) >= before) problem(`${name}: Escape did not close it`);
+    else if (!(await js(`document.activeElement === (${selector})`))) problem(`${name}: focus did not return to its button`);
+  };
 
-  for (const view of await js(`[...document.querySelectorAll('.view-toggle-button')].map(item => item.getAttribute('aria-label'))`)) {
+  await press(byLabel('Collapse sidebar'));
+  await shoot('sidebar-collapsed');
+  await press(byLabel('Expand sidebar'));
+
+  for (const view of await js(`[...document.querySelectorAll('.app-sidebar-group button:not([aria-haspopup])')].map(item => item.getAttribute('aria-label'))`)) {
+    if (!wanted(view)) continue;
     await press(byLabel(view));
     await pause(900);
-    const name = `view-${view.replace(/^Switch to | view$/g, '').toLowerCase()}`;
+    const name = `view-${view.toLowerCase()}`;
     await shoot(name);
     if (/kanban/i.test(view)) {
       // Searching must work, not only look right.
@@ -169,27 +206,213 @@ const report = {};
       await js(`document.querySelector('.kanban-toolbar input[type=search]')?.select()`);
       page.delete();
       await pause(500);
-      await open('dialog-task-edit', byLabel('Edit task'));
+      await open('dialog-task-edit', byLabel('Edit task'), async () => { await js(`document.querySelector('[role=dialog] textarea')?.scrollIntoView({ block: 'center' })`); await shoot('task-description'); if (await press(`document.querySelector('[aria-label^="Contributors:"]')`)) { await shoot('contributors'); await escape(); } else (report.missing ??= []).push('contributors'); });
       await open('dialog-task-details', `document.querySelector('.kanban-task-card-ui')`);
-      await open('dialog-column', `document.querySelector('.kanban-column-header-ui .omvra-button--link')`);
+      await open('dialog-column', `document.querySelector('.kanban-column-header-ui .omvra-button--link')`, () => open('dialog-column-delete', byText('Delete')));
+      await open('dialog-column-new', byLabel('Add board'));
       await open('dialog-task-new', `document.querySelector('.kanban-column-shell .omvra-button--create')`);
     }
     if (/timeline/i.test(view)) await open('dialog-project', byLabel('Add project'));
+    if (/calendar/i.test(view)) {
+      const key = async keyCode => { page.sendInputEvent({ type: 'keyDown', keyCode }); page.sendInputEvent({ type: 'keyUp', keyCode }); await pause(250); };
+      const iso = offset => js(`(() => { const date = new Date(); date.setDate(date.getDate() + ${offset}); return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(part => String(part).padStart(2, '0')).join('-'); })()`);
+      const focusedDay = () => js(`document.activeElement?.dataset.day`);
+      const saved = await js(`window.electron.storeGet('omvra.tasks.v1')`);
+      const setTasks = async tasks => { await js(`window.electron.storeSet('omvra.tasks.v1', ${JSON.stringify(tasks)})`); await pause(900); };
+      const today = await iso(0);
+      const same = { startDate: today, endDate: today };
+      const crowd = [
+        ...saved,
+        ...Array.from({ length: 7 }, (_, index) => task(20 + index, ['open', 'in-progress', 'under-review'][index % 3], { ...same, title: `Same-day task ${index + 1} with a title that needs more than one line` })),
+        task(30, 'in-progress', { title: 'Three weeks of work', startDate: await iso(-10), endDate: await iso(11) }),
+        task(31, 'open', { title: 'No dates', startDate: undefined, endDate: undefined }),
+      ];
+      await setTasks(crowd);
+      await shoot('calendar-week-crowded');
+      await open('calendar-task-details', `document.querySelector('.calendar-card')`);
+      await open('calendar-add-task', `document.querySelector('.calendar-week-day[data-today] .calendar-week-add')`, async () => {
+        const dates = await js(`[...document.querySelectorAll('[role=dialog] input[type=date]')].map(item => item.value)`);
+        if (dates.length !== 2 || dates.some(value => value !== today)) problem(`calendar: a new task gets the dates ${JSON.stringify(dates)}`);
+      });
+      // With no project and no assignee the Timeline cannot show it, so neither can the calendar.
+      await press(`document.querySelector('.calendar-week-day[data-today] .calendar-week-add')`);
+      await pause(500);
+      await page.insertText('Homeless task');
+      await pause(200);
+      await press(byText('Create'));
+      await pause(700);
+      if (!(await js(`document.querySelector('[data-sonner-toast]')?.textContent.includes('It needs dates')`))) problem('calendar: a new task that is not shown is not explained');
+      await shoot('calendar-task-not-shown');
+      await js(`document.querySelector('.kanban-toolbar input[type=search]').focus()`);
+      await page.insertText('same-day');
+      await pause(400);
+      await shoot('calendar-week-filtered');
+      const matches = await js(`document.querySelectorAll('.calendar-card, .calendar-bar').length`);
+      if (matches !== 7) problem(`calendar: searching for "same-day" shows ${matches} tasks instead of 7`);
+      await page.insertText(' nothing');
+      await pause(400);
+      await shoot('calendar-week-no-match');
+      await js(`document.querySelector('.kanban-toolbar input[type=search]').select()`);
+      page.delete();
+      await js(`document.querySelector('[aria-label="Calendar view"]').focus()`);
+      await key('Space'); await key('Down'); await key('Return');
+      await shoot('calendar-month');
+      if (await js(`document.body.textContent.includes('No dates')`)) problem('calendar: shows a task without dates');
+      if (!(await js(`Boolean(document.querySelector('.calendar-bar[data-continues-before][data-continues-after]'))`))) problem('calendar: a task over three weeks does not continue on both sides');
+      if (await press(`document.querySelector('[data-today] .calendar-month-more')`)) {
+        await shoot('calendar-day-list');
+        const listed = await js(`document.querySelectorAll('.calendar-day-list li').length`);
+        const named = Number((await js(`document.querySelector('[data-day="${today}"]').getAttribute('aria-label')`)).match(/(\d+) tasks?$/)?.[1]);
+        if (listed !== named) problem(`calendar: the day list has ${listed} tasks, the day says ${named}`);
+        await escape();
+        if (!(await focusedDay())) problem('calendar: focus did not return to the day');
+      } else (report.missing ??= []).push('calendar-day-list');
+      await js(`document.querySelector('[data-day="${today}"]').focus()`);
+      await key('Right');
+      if ((await focusedDay()) !== await iso(1)) problem(`calendar: Right went to ${await focusedDay()}`);
+      await key('Down'); await key('Down'); await key('Down'); await key('Down'); await key('Down'); await key('Down');
+      if ((await focusedDay()) !== await iso(43)) problem(`calendar: moving down six weeks went to ${await focusedDay()}`);
+      await key('PageUp');
+      await key('Return');
+      await shoot('calendar-month-keyboard');
+      await escape();
+      const state = await js(`window.electron.storeGet('omvra_viewstate_calendar')`);
+      if (state?.mode !== 'month' || !state?.date) problem(`calendar: saved ${JSON.stringify(state)}`);
+      await press(byText('Today'));
+      await pause(300);
+      if ((await js(`window.electron.storeGet('omvra_viewstate_calendar')`)).date !== '') problem('calendar: Today did not clear the saved day');
+      window.setContentSize(1024, 640);
+      await shoot('calendar-month-small');
+      await js(`document.querySelector('[aria-label="Calendar view"]').focus()`);
+      await key('Space'); await key('Up'); await key('Return');
+      if (!(await js(`Boolean(document.querySelector('.calendar-week'))`))) problem(`calendar: did not go back to the week, focus is on ${await js(`document.activeElement?.outerHTML.slice(0, 200)`)}`);
+      await shoot('calendar-week-small');
+      await js(`document.querySelector('[aria-label="Calendar view"]').focus()`);
+      await key('Space'); await key('Down'); await key('Return');
+      window.setContentSize(1440, 900);
+      await setTasks([]);
+      await shoot('calendar-month-empty');
+      await setTasks(saved);
+    }
     if (/goal|workflow/i.test(view)) {
       await press(`[...document.querySelectorAll('button')].find(item => item.textContent.trim() === 'Made-up goal')`);
       await shoot('goal-open');
+      await press(`document.querySelector('.goals-view [role=group][aria-label*="Helper"]')`);
+      await pause(400);
+      const skillLines = () => js(`[...document.querySelectorAll('[id^=goal-skill-]')].flatMap(input => [...input.closest('section').querySelectorAll('li')]).map(item => item.innerText.replace(/\\n+/g, ' | '))`);
+      for (const skill of ['House style', 'process-modeler', 'nowhere-skill']) {
+        await js(`document.querySelector('[id^=goal-skill-]')?.focus()`);
+        await page.insertText(skill);
+        page.sendInputEvent({ type: 'keyDown', keyCode: 'Return' }); page.sendInputEvent({ type: 'char', keyCode: 'Return' }); page.sendInputEvent({ type: 'keyUp', keyCode: 'Return' });
+        await pause(200);
+      }
+      await pause(1200);
+      await js(`document.querySelector('[id^=goal-skill-]')?.scrollIntoView({ block: 'center' })`);
+      await shoot('goal-skills');
+      const lines = await skillLines();
+      if (!/house-style.*your folder .team-skills/.test(lines[0]) || !/process-modeler.*From Omvra.*not in your skill folders/.test(lines[1]) || !/nowhere-skill.*Not found/.test(lines[2])) problem(`goal: required skills show ${JSON.stringify(lines)}`);
+      const savedSkills = (await js(`window.electron.storeGet('omvra.goals.v1')`))[0].elements.find(item => item.id === 'e2').requiredSkills;
+      if (JSON.stringify(savedSkills) !== '[{"skillId":"house-style"},{"skillId":"process-modeler"},{"skillId":"nowhere-skill"}]') problem(`goal: saved required skills ${JSON.stringify(savedSkills)}`);
       await open('dialog-goal-new', byText('New goal'));
     }
-    if (/milestone|roadmap/i.test(view)) await open('dialog-milestone', `[...document.querySelectorAll('button')].find(item => /^(add|new|create) milestone$/i.test(item.textContent.trim()) || /^(add|new|create) milestone$/i.test(item.getAttribute('aria-label') || ''))`);
+    if (/milestone|roadmap/i.test(view)) {
+      await open('dialog-milestone', `[...document.querySelectorAll('button')].find(item => /^(add|new|create) milestone$/i.test(item.textContent.trim()) || /^(add|new|create) milestone$/i.test(item.getAttribute('aria-label') || ''))`);
+      await press(`[...document.querySelectorAll('button')].find(item => item.textContent.includes('Made-up milestone'))`);
+      await pause(500);
+      await shoot('dialog-milestone-details');
+      await press(byLabel('Milestone actions'));
+      await pause(200);
+      if (await press(`[...document.querySelectorAll('[role=menuitem]')].find(item => item.checkVisibility() && item.textContent.trim().endsWith('Start work'))`)) { await pause(500); await shoot('milestone-start-work'); await escape(); } else (report.missing ??= []).push('milestone-start-work');
+      await press(byLabel('Milestone actions'));
+      await pause(200);
+      await press(`[...document.querySelectorAll('button,[role=menuitem]')].find(item => item.checkVisibility() && /edit$/i.test(item.textContent.trim()) && item.closest('[role=dialog]'))`);
+      await pause(700);
+      await shoot('milestone-editor');
+      await open('milestone-link-tasks', byText('Link tasks'), async () => { await js(`[...document.querySelectorAll('[data-slot=popover-content] input[type=checkbox]')].slice(0, 2).forEach(item => item.click())`); await shoot('milestone-link-tasks-selected'); });
+      await open('milestone-delete', byText('Delete'));
+      // Type a goal, then change the same milestone from outside: the typing must stay.
+      await js(`(() => { const field = document.querySelector('#milestone-notes'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(field, 'My own typing'); field.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+      await js(`(async () => { const saved = await window.electron.storeGet('omvra.milestones.v1'); await window.electron.storeSet('omvra.milestones.v1', saved.map(item => ({ ...item, notes: 'Their text', title: 'Renamed elsewhere' }))); })()`);
+      await pause(900);
+      await shoot('milestone-changed-elsewhere');
+      if ((await js(`document.querySelector('#milestone-notes')?.value`)) !== 'My own typing') problem('milestone editor: a change made elsewhere replaced the typing');
+      if (!(await js(`Boolean([...document.querySelectorAll('[role=alert]')].find(item => item.textContent.includes('changed elsewhere')))`))) problem('milestone editor: a change made elsewhere is not shown');
+      // Saving keeps the typing and what someone else changed.
+      await press(byText('Update'));
+      await pause(900);
+      const stored = await js(`window.electron.storeGet('omvra.milestones.v1').then(items => items[0])`);
+      if (stored?.notes !== 'My own typing' || stored?.title !== 'Renamed elsewhere') problem(`milestone editor: saved ${JSON.stringify([stored?.title, stored?.notes])}`);
+      await close();
+    }
   }
-  await press(byLabel('Open preferences'));
+  if (wanted('onboarding')) {
+    await js(`window.dispatchEvent(new Event('omvra:replay-onboarding'))`);
+    await pause(900);
+    for (let step = 1; step < 20; step += 1) {
+      await pause(1500);
+      await shoot(`onboarding-${step}`);
+      if (!(await press(`[...document.querySelectorAll('[role=dialog] button')].find(item => item.checkVisibility() && /^(take a tour|next)/i.test(item.textContent.trim()))`))) break;
+    }
+    await close();
+  }
+  const update = { version: '9.9.9', releaseName: 'Made up', releaseNotes: '- First change\n- Second change', releaseDate: null, isPrerelease: true };
+  if (wanted('updates')) for (const state of [{ status: 'available' }, { status: 'downloading', progressPercent: 54 }, { status: 'error', error: 'Made-up network failure' }, { status: 'downloaded', progressPercent: 100 }]) {
+    page.send('updates/state-changed', { supported: true, packaged: true, channel: 'rc', update, progressPercent: null, error: null, requiresBackup: true, lastCheckedAt: null, ...state });
+    await shoot(`update-${state.status}`);
+    if (state.status === 'available') { await press(byText('Update now')); await shoot('update-backup'); }
+  }
+  page.send('updates/state-changed', { supported: false, packaged: false, channel: 'rc', status: 'idle', update: null, progressPercent: null, error: null, requiresBackup: false, lastCheckedAt: null });
+  let tabs = [];
+  if (wanted('settings')) {
+  await press(byLabel('Settings'));
   await pause(800);
-  const tabs = await js(`[...document.querySelectorAll('nav button, [role=dialog] nav a, [data-settings-nav] button')].filter(item => item.checkVisibility()).map(item => item.textContent.trim())`);
+  tabs = await js(`[...document.querySelectorAll('nav:not(.app-sidebar) button, [role=dialog] nav a, [data-settings-nav] button')].filter(item => item.checkVisibility()).map(item => item.textContent.trim())`);
   await shoot('settings');
   for (const tab of tabs) {
-    await press(`[...document.querySelectorAll('nav button, [role=dialog] nav a, [data-settings-nav] button')].find(item => item.textContent.trim() === ${JSON.stringify(tab)})`);
+    await press(`[...document.querySelectorAll('nav:not(.app-sidebar) button, [role=dialog] nav a, [data-settings-nav] button')].find(item => item.textContent.trim() === ${JSON.stringify(tab)})`);
     await shoot(`settings-${tab.replace(/^[a-z0-9-]+(?=[A-Z])/, '').toLowerCase().replace(/[^a-z]+/g, '-')}`);
   }
+  // The look changes at once, is saved, and reaches Electron, which colors the title bar.
+  await press(`[...document.querySelectorAll('nav:not(.app-sidebar) button, [role=dialog] nav a, [data-settings-nav] button')].find(item => item.textContent.trim().endsWith('General'))`);
+  await pause(400);
+  const choose = async value => { await js(`(() => { const field = document.querySelector('#appearance'); field.value = '${value}'; field.dispatchEvent(new Event('change', { bubbles: true })); })()`); await pause(700); return JSON.stringify([await js(`document.documentElement.classList.contains('dark')`), nativeTheme.themeSource, (await js(`window.electron.storeGet('omvra.preferences.v1')`)).appearance]); };
+  const start = dark ? 'dark' : 'light';
+  for (const [value, expected] of [[dark ? 'light' : 'dark', [!dark, dark ? 'light' : 'dark', dark ? 'light' : 'dark']], ['system', null], [start, [dark, start, start]]]) {
+    const actual = await choose(value);
+    if (expected ? actual !== JSON.stringify(expected) : !actual.includes('"system","system"')) problem(`appearance: choosing ${value} gives ${actual}`);
+    if (expected?.[0] === !dark) await shoot('settings-other-look');
+  }
+  // Skill folders: reorder, switch off and remove, with the keyboard focus kept.
+  await press(`[...document.querySelectorAll('nav:not(.app-sidebar) button, [role=dialog] nav a, [data-settings-nav] button')].find(item => item.textContent.trim().endsWith('Workflows'))`);
+  await pause(500);
+  const savedRoots = async () => { await pause(400); return (await js(`window.electron.storeGet('omvra.preferences.v1')`)).skillRoots.map(item => path.basename(item.root) + (item.enabled === false ? ' off' : '')).join(', '); };
+  const expectRoots = async (step, expected) => { const actual = await savedRoots(); if (actual !== expected) problem(`skill folders: after ${step} saved "${actual}"`); };
+  await js(`document.querySelector('[aria-label="Skill folders, in the order Omvra looks"] details').open = true`);
+  await js(`document.querySelector('#skill-folders-heading')?.scrollIntoView({ block: 'start' })`);
+  await shoot('settings-skill-folders');
+  const folderText = await js(`document.querySelector('#skill-folders-heading')?.closest('section').innerText`);
+  for (const text of ['3 skills', '2 skills', 'Folder not found']) if (!folderText?.includes(text)) problem(`skill folders: "${text}" is not shown`);
+  await js(`${byLabel('Move my-skills up')}?.focus()`);
+  await press(byLabel('Move my-skills up'));
+  await expectRoots('moving up', 'my-skills, team-skills, moved-away');
+  if ((await js(`document.activeElement?.getAttribute('aria-label')`)) !== 'Move my-skills down') problem('skill folders: moving to the top lost the focus');
+  await press(byLabel('Use team-skills'));
+  await expectRoots('switching off', 'my-skills, team-skills off, moved-away');
+  await press(byLabel('Remove moved-away from the list'));
+  await expectRoots('removing', 'my-skills, team-skills off');
+  await js(`(() => { const field = document.querySelector('#skill-fallback'); field.value = 'stop'; field.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await pause(400);
+  if ((await js(`window.electron.storeGet('omvra.preferences.v1')`)).skillFallback !== 'stop') problem('skill folders: the fallback choice was not saved');
+  await shoot('settings-skill-folders-changed');
+  // Adding goes through the system's folder window, answered here with a made-up folder.
+  dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [skillFolder('new-skills', ['first']).root] });
+  await press(`document.querySelector('#skill-folders-heading').closest('section').querySelector('.omvra-button--tertiary')`);
+  await expectRoots('adding', 'my-skills, team-skills off, new-skills');
+  skillFolder('new-skills', ['second']);
+  await press(byText('Check again'));
+  await pause(400);
+  const added = await js(`document.querySelector('[data-root$="new-skills"]')?.innerText`);
+  if (!added?.includes('2 skills')) problem(`skill folders: after checking again the new folder shows ${JSON.stringify(added)}`);
   await close();
   window.setContentSize(1024, 640);
   await press(`document.querySelectorAll('.view-toggle-button')[1]`);
@@ -215,7 +438,8 @@ const report = {};
     }
     await shoot(name);
   }
-  report.requests = await js(`performance.getEntriesByType('resource').map(item => item.name).filter(item => /^https?:/.test(item))`);
+  }
+  report.requests = await js(`performance.getEntriesByType('resource').map(item => item.name).filter(item => /^https?:/.test(item) && !item.startsWith('http://localhost:5173/'))`);
   report.loadedFonts = await js(`[...document.fonts].filter(item => item.status === 'loaded').map(item => item.family)`);
   fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1));
   const screens = Object.keys(report).filter(key => report[key]?.controls);

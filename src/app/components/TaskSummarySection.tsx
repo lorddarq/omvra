@@ -5,6 +5,7 @@ import { resolveStatusColor } from '../utils/roadmap';
 import { PERSON_CAPACITY_POINTS } from '../utils/taskLoad';
 import { getReadableTextClassFor } from '../utils/contrast';
 import { EmptyStateCard } from './EmptyStateCard';
+import { EMPTY_STATES } from './emptyStates';
 import { TASK_PRIORITY_ICONS } from './taskPriorityIcons';
 import { AgentIcon } from './icons/AgentIcon';
 import { UserIcon } from './icons/UserIcon';
@@ -112,16 +113,13 @@ interface TaskDependencyDetailsSectionProps {
     status?: string;
     statusColor?: string;
   }>;
+  onAdd?: () => void;
 }
 
-export function TaskDependencyDetailsSection({ dependencies }: TaskDependencyDetailsSectionProps) {
+export function TaskDependencyDetailsSection({ dependencies, onAdd }: TaskDependencyDetailsSectionProps) {
   if (dependencies.length === 0) {
     return (
-      <EmptyStateCard
-        compact
-        title="No roadmap dependencies"
-        description="Add predecessor work from the same milestone when this task should wait on other delivery steps."
-      />
+      <EmptyStateCard compact {...EMPTY_STATES.taskDependencies} onAction={onAdd} />
     );
   }
 
@@ -221,7 +219,7 @@ function LoadMetricRow({ label, value }: Pick<SummaryFieldProps, 'label' | 'valu
   return (
     <div className="flex min-w-0 items-center justify-between gap-3">
       <div className="shrink-0 text-xs font-medium leading-5 text-[var(--omvra-color-text-secondary)]">{label}</div>
-      <div className="inline-flex min-h-5 shrink-0 items-center rounded-full border border-[#ffb6b6] bg-[#ffd9d9] px-2 py-0.5 text-[11px] font-bold leading-none text-[#b80000]">
+      <div className="inline-flex min-h-5 shrink-0 items-center rounded-full border border-[light-dark(#ffb6b6,var(--omvra-color-border-danger))] bg-[light-dark(#ffd9d9,var(--omvra-color-feedback-danger-surface))] px-2 py-0.5 text-[11px] font-bold leading-none text-[light-dark(#b80000,var(--omvra-color-feedback-danger))]">
         {value}
       </div>
     </div>
@@ -236,7 +234,7 @@ function SummaryPill({
 }: Pick<SummaryFieldProps, 'value' | 'capitalize' | 'className'> & { icon?: ReactNode }) {
   return (
     <div
-      className={`inline-flex min-h-5 max-w-full items-center gap-1 rounded-full border border-black/10 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-[var(--omvra-color-text-secondary)] ${capitalize ? 'capitalize' : ''} ${className}`}
+      className={`inline-flex min-h-5 max-w-full items-center gap-1 rounded-full border border-ink/10 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-[var(--omvra-color-text-secondary)] ${capitalize ? 'capitalize' : ''} ${className}`}
     >
       {icon}
       <span className="min-w-0 truncate">{value}</span>

@@ -36,7 +36,8 @@ import type { AppMainViewsProps } from '../components/views/AppMainViews.tsx';
 import type { AppPanelsProps } from '../components/AppPanels.tsx';
 import type { AppStatusBarProps } from '../components/statuses/AppStatusBar.tsx';
 import type { ComponentProps } from 'react';
-import { AppHeader } from '../components/headers/AppHeader.tsx';
+import type { CalendarViewState, LoopsViewState, RoadmapViewState } from './useViewState.ts';
+import { AppSidebar } from '../components/AppSidebar.tsx';
 import { DeleteConfirmDialog } from '../components/dialogs/DeleteConfirmDialog.tsx';
 import { UpdateAvailablePopup } from '../components/UpdateAvailablePopup.tsx';
 import {
@@ -67,7 +68,7 @@ export interface AppShellState {
     onOpenPeople: () => void;
     onOpenAgents: () => void;
   };
-  headerProps: ComponentProps<typeof AppHeader>;
+  sidebarProps: ComponentProps<typeof AppSidebar>;
   mainViewsProps: AppMainViewsProps;
   statusBarProps: AppStatusBarProps;
   panelsProps: AppPanelsProps;
@@ -97,7 +98,9 @@ export function useAppShell(): AppShellState {
     setMarkdownAppearance,
     setCleanupGoalArtifacts,
     setGoalAuditArchiveDirectory,
-    setExternalSkillsDirectory,
+    setSkillRoots,
+    setSkillFallback,
+    setAppearance,
     setCustomScrollbarsEnabled,
     setCondensedUI,
     mergeWorkspaceSnapshot,
@@ -154,6 +157,10 @@ export function useAppShell(): AppShellState {
     currentView,
     switchView,
     getViewStateSnapshot,
+    rememberViewState,
+    saveViewState,
+    sidebarCollapsed,
+    setSidebarCollapsed,
     applyKanbanScrollState,
     setTimelineScrollState,
     restoreKanbanScroll,
@@ -314,6 +321,9 @@ export function useAppShell(): AppShellState {
     void refreshMcpAuditLog();
   }, [preferences.mcpAgentAccessEnabled, refreshMcpAuditLog]);
 
+  const saveCalendarState = useCallback((state: CalendarViewState) => saveViewState('calendar', { ...state }), [saveViewState]);
+  const rememberRoadmapScroll = useCallback((state: RoadmapViewState) => rememberViewState('roadmap', { ...state }), [rememberViewState]);
+  const rememberWorkflowsState = useCallback((state: LoopsViewState) => rememberViewState('loops', { ...state }), [rememberViewState]);
   const handleTimelineScroll = useCallback((state: { scrollLeft: number; scrollTop: number }) => {
     setTimelineScrollState(state);
   }, [setTimelineScrollState]);
@@ -515,7 +525,9 @@ export function useAppShell(): AppShellState {
           ...repaired.preferences,
           customScrollbarsEnabled: preferences.customScrollbarsEnabled,
           skillRoots: repaired.preferences.skillRoots ?? preferences.skillRoots,
+          skillFallback: repaired.preferences.skillFallback ?? preferences.skillFallback,
           condensedUI: repaired.preferences.condensedUI ?? preferences.condensedUI,
+          appearance: repaired.preferences.appearance ?? preferences.appearance,
           performanceLoggingEnabled: repaired.preferences.performanceLoggingEnabled ?? preferences.performanceLoggingEnabled,
           cleanupGoalArtifacts: preferences.cleanupGoalArtifacts,
           goalAuditArchiveDirectory: preferences.goalAuditArchiveDirectory,
@@ -582,7 +594,7 @@ export function useAppShell(): AppShellState {
 
   return {
     isHydrated: hasHydratedCanonicalWorkspace && hasHydratedUiState,
-    headerProps: {
+    sidebarProps: {
       currentView,
       onViewChange: (view) => {
         switchView(view);
@@ -593,7 +605,8 @@ export function useAppShell(): AppShellState {
       onOpenPreferences: openPreferences,
       onOpenPeople: openPeoplePanel,
       onOpenAgents: openAgentsPanel,
-      condensedUI: preferences.condensedUI,
+      collapsed: sidebarCollapsed ?? preferences.condensedUI,
+      onCollapsedChange: setSidebarCollapsed,
     },
     mainViewsProps: {
       currentView,
@@ -614,10 +627,18 @@ export function useAppShell(): AppShellState {
         onTimelineUpdateTaskDates: handleUpdateTaskDates,
         onTimelineEditSwimlane: handleEditSwimlane,
         onTimelineAddSwimlane: handleAddSwimlane,
+        onTimelineAddPerson: openPeoplePanel,
         onTimelineReorderSwimlanes: handleReorderSwimlanes,
         onTimelineReorderPeople: handleReorderPeople,
         onTimelineReorderTasks: handleReorderTasks,
         onTimelineScroll: handleTimelineScroll,
+      },
+      calendar: {
+        showCompleted: timelineLayoutState.showCompleted,
+        calendarInitialState: getViewStateSnapshot('calendar') as CalendarViewState,
+        onCalendarStateChange: saveCalendarState,
+        onCalendarTaskClick: handleTaskClick,
+        onCalendarAddTask: handleAddTaskFromTimeline,
       },
       kanban: {
         kanbanInitialFilters: hydratedKanbanFilters,
@@ -636,8 +657,15 @@ export function useAppShell(): AppShellState {
       roadmap: {
         showCompleted: timelineLayoutState.showCompleted,
         onRoadmapAddMilestone: addMilestone,
+        onRoadmapLinkTasks: editMilestoneFromDetails,
         onRoadmapMilestoneClick: openMilestoneDetails,
         onRoadmapTaskClick: handleTaskClick,
+        roadmapInitialScroll: getViewStateSnapshot('roadmap') as RoadmapViewState,
+        onRoadmapScroll: rememberRoadmapScroll,
+      },
+      workflows: {
+        workflowsInitialState: getViewStateSnapshot('loops') as LoopsViewState,
+        onWorkflowsStateChange: rememberWorkflowsState,
       },
     },
     onboardingActions: {
@@ -688,9 +716,11 @@ export function useAppShell(): AppShellState {
         showCompletedTimelineTasks: timelineLayoutState.showCompleted,
         cleanupGoalArtifacts: preferences.cleanupGoalArtifacts,
         goalAuditArchiveDirectory: preferences.goalAuditArchiveDirectory,
-        externalSkillsDirectory: preferences.skillRoots?.[0]?.root || '',
+        skillRoots: preferences.skillRoots,
+        skillFallback: preferences.skillFallback,
         customScrollbarsEnabled: preferences.customScrollbarsEnabled,
         condensedUI: preferences.condensedUI,
+        appearance: preferences.appearance,
         goalPolicy,
         storageMeter,
         mcpAgentAccessEnabled: preferences.mcpAgentAccessEnabled,
@@ -755,7 +785,9 @@ export function useAppShell(): AppShellState {
         onShowCompletedTimelineTasksChange: (show) => setTimelineLayoutState(current => ({ ...current, showCompleted: show })),
         onCleanupGoalArtifactsChange: setCleanupGoalArtifacts,
         onGoalAuditArchiveDirectoryChange: setGoalAuditArchiveDirectory,
-        onExternalSkillsDirectoryChange: setExternalSkillsDirectory,
+        onSkillRootsChange: setSkillRoots,
+        onSkillFallbackChange: setSkillFallback,
+        onAppearanceChange: setAppearance,
         onCustomScrollbarsEnabledChange: setCustomScrollbarsEnabled,
         onCondensedUIChange: setCondensedUI,
         onGoalPolicyChange: handleGoalPolicyChange,

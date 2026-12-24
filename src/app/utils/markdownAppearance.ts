@@ -98,7 +98,9 @@ export function getMarkdownAppearanceCssVariables(
     '--omvra-markdown-preformatted-padding-x': appearance.preformattedPaddingX,
     '--omvra-markdown-preformatted-padding-y': appearance.preformattedPaddingY,
     '--omvra-markdown-preformatted-bg': appearance.preformattedBg,
-    '--omvra-markdown-preformatted-color': appearance.preformattedColor,
+    '--omvra-markdown-preformatted-color': appearance.preformattedColor === DEFAULT_MARKDOWN_APPEARANCE.preformattedColor
+      ? `light-dark(${appearance.preformattedColor}, var(--omvra-color-text-body))`
+      : appearance.preformattedColor,
     '--omvra-markdown-preformatted-radius': appearance.preformattedRadius,
   } as CSSProperties;
 }

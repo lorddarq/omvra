@@ -149,7 +149,7 @@ export function McpAccessSettingsSection({
       </section>
 
       <section className="space-y-5" aria-labelledby="mcp-security-title">
-        <h3 id="mcp-security-title" className="text-base font-medium leading-6 text-[#5f6068]">
+        <h3 id="mcp-security-title" className="text-base font-medium leading-6 text-[light-dark(#5f6068,var(--omvra-color-text-secondary))]">
           Security
         </h3>
 
@@ -217,7 +217,7 @@ export function McpAccessSettingsSection({
       </section>
 
       <section className="space-y-5" aria-labelledby="mcp-diagnostics-title">
-        <h3 id="mcp-diagnostics-title" className="text-base font-medium leading-6 text-[#5f6068]">
+        <h3 id="mcp-diagnostics-title" className="text-base font-medium leading-6 text-[light-dark(#5f6068,var(--omvra-color-text-secondary))]">
           Diagnostics
         </h3>
 
@@ -363,7 +363,7 @@ function HealthResultCard({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl bg-[#fafafa] px-3 py-3">
+      <div className="rounded-xl bg-[var(--omvra-color-surface-subtle)] px-3 py-3">
         <HealthMetric label="Status:" value={statusLabel} tone={defaultTone} />
         <HealthMetric label="Latency:" value={latencyLabel} tone={defaultTone} />
         <HealthMetric label="Connection:" value={connectionLabel} tone={defaultTone} />

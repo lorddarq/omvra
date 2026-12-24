@@ -6,6 +6,7 @@ import type { TimelineKeyboardDateAction } from '../utils/date';
 import { PenWritingIcon } from './icons/PenWritingIcon';
 import { FilesCopyIcon } from './icons/FilesCopyIcon';
 import { useAgentSessionLauncher } from './AgentSessionSupervisor';
+import { TASK_PRIORITY_ICONS } from './taskPriorityIcons';
 import {
   ContextMenu,
   ContextMenuContent,
@@ -14,17 +15,10 @@ import {
 } from './ui/context-menu';
 
 const TIMELINE_TASK_TYPE = 'TIMELINE_TASK';
-const PRIORITY_STYLES: Record<string, { className: string }> = {
-  urgent: { className: 'bg-red-500/90' },
-  moderate: { className: 'bg-orange-500/90' },
-  normal: { className: 'bg-blue-500/90' },
-  low: { className: 'bg-green-500/90' },
-};
 
 interface DraggableTimelineTaskProps {
   task: Task;
-  position: { left: number; width: number };
-  getTaskColor: (status: string) => { className?: string; style?: React.CSSProperties; textClass?: string; bulletOutlineColor?: string };
+  getTaskColor: (status: string) => { className?: string; style?: React.CSSProperties; textClass?: string };
   handleResizeStart: (e: React.MouseEvent, task: Task, edge: 'start' | 'end') => void;
   onTaskClick: (task: Task) => void;
   onTaskEdit: (task: Task) => void;
@@ -38,7 +32,6 @@ interface DraggableTimelineTaskProps {
 
 export function DraggableTimelineTask({
   task,
-  position,
   getTaskColor,
   handleResizeStart,
   onTaskClick,
@@ -75,7 +68,7 @@ export function DraggableTimelineTask({
   const color = getTaskColor(task.status);
   const backgroundClass = color.className ?? '';
   const textClass = color.textClass ?? 'text-white';
-  const bulletOutlineColor = color.bulletOutlineColor ?? 'rgba(255,255,255,0.28)';
+  const priorityIcon = TASK_PRIORITY_ICONS[task.priority || 'normal'] ?? TASK_PRIORITY_ICONS.normal;
 
   function handleMouseDown(e: React.MouseEvent) {
     if (e.button !== 0) return;
@@ -134,14 +127,10 @@ export function DraggableTimelineTask({
           role="button"
           tabIndex={0}
           aria-label={accessibleLabel}
-          className={`timeline-task-bar absolute h-8 rounded-md px-3 flex items-center gap-2 cursor-pointer pointer-events-auto group/task ${backgroundClass} ${textClass} text-xs font-medium ${
-            isResizing ? 'is-resizing shadow-lg z-10' : ''
+          className={`timeline-task-bar ${backgroundClass} ${textClass} ${
+            isResizing ? 'is-resizing z-10' : ''
           } ${isDragging ? 'is-dragging opacity-0' : ''}`}
-          style={{
-            left: `${position.left + 4}px`,
-            width: `${position.width}px`,
-            ...(color.style || {}),
-          }}
+          style={color.style}
           onMouseDown={handleMouseDown}
           onMouseUp={handleMouseUp}
           onKeyDown={handleKeyDown}
@@ -149,37 +138,36 @@ export function DraggableTimelineTask({
       {/* Left resize handle */}
       <div
         aria-hidden="true"
-        className="timeline-task-resize-grip left-0 absolute top-0 bottom-0 w-2 cursor-ew-resize flex items-center justify-center opacity-0 group-hover/task:opacity-100"
+        className="timeline-task-resize-grip" data-edge="start"
         onMouseDown={(e) => {
           e.preventDefault();
           e.stopPropagation();
           handleResizeStart(e, task, 'start');
         }}
       >
-        <div className="timeline-task-resize-grip-indicator w-0.5 h-4 bg-white/50 rounded"></div>
+        <span className="timeline-task-resize-grip-indicator" />
       </div>
 
-      <div ref={dragHandleRef} className="flex min-w-0 flex-1 items-center gap-2 h-full">
-        <span
-          className={`timeline-task-priority shrink-0 rounded-xl w-3 h-3 ${
-            PRIORITY_STYLES[task.priority || 'normal']?.className || PRIORITY_STYLES.normal.className
-          }`}
-          style={{ boxShadow: `0 0 0 2px ${bulletOutlineColor}` }}
-        />
-        <span className="truncate flex-1 text-left">{task.title}</span>
+      <div ref={dragHandleRef} className="flex h-full min-w-0 flex-1 items-center">
+        <span className="timeline-task-label">
+          <span className="timeline-task-priority shrink-0">
+            <img src={priorityIcon.src} alt="" aria-hidden="true" className="size-4" />
+          </span>
+          <span className="truncate flex-1 text-left">{task.title}</span>
+        </span>
       </div>
 
       {/* Right resize handle */}
       <div
         aria-hidden="true"
-        className="timeline-task-resize-grip right-0 absolute top-0 bottom-0 w-2 cursor-ew-resize flex items-center justify-center opacity-0 group-hover/task:opacity-100"
+        className="timeline-task-resize-grip" data-edge="end"
         onMouseDown={(e) => {
           e.preventDefault();
           e.stopPropagation();
           handleResizeStart(e, task, 'end');
         }}
       >
-        <div className="timeline-task-resize-grip-indicator w-0.5 h-4 bg-white/50 rounded"></div>
+        <span className="timeline-task-resize-grip-indicator" />
       </div>
         </div>
       </ContextMenuTrigger>

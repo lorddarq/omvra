@@ -10,6 +10,8 @@ import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
+import { EmptyStateCard } from './EmptyStateCard';
+import { EMPTY_STATES } from './emptyStates';
 import { TaskCheckboxControl } from './TaskCheckboxControl';
 import { taskEditSelectClassName } from './taskFormStyles';
 
@@ -215,22 +217,23 @@ export function TaskAssignmentPopover({ value, people, onApply, onOpenChange, lo
                 closePopover();
                 window.requestAnimationFrame(() => triggerRef.current?.focus());
               }}
-              className="flex max-h-[min(560px,var(--radix-popover-content-available-height))] w-[min(420px,calc(100vw-32px))] flex-col overflow-hidden rounded-2xl border-black/10 p-0 shadow-[0_16px_40px_rgba(0,0,0,0.14)]"
+              className="flex max-h-[min(560px,var(--radix-popover-content-available-height))] w-[min(420px,calc(100vw-32px))] flex-col overflow-hidden rounded-[var(--omvra-radius-dialog)] border-0 p-0 shadow-[var(--omvra-elevation-dialog)]"
             >
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
-                <div className="space-y-1">
-                  <h3 className="text-sm font-semibold text-[#27272a]">Contributors</h3>
+                <div className="relative space-y-1 pr-8">
+                  <Button type="button" variant="ghost" size="icon" className="absolute -right-2 -top-2" onClick={closePopover} aria-label="Close contributors"><X className="size-[18px]" strokeWidth={1.5} /></Button>
+                  <h3 className="text-sm font-medium text-[var(--omvra-color-text-body)]">Contributors</h3>
                   <p className="text-xs leading-5 text-[var(--omvra-color-text-secondary)]">Choose people for {orchestrator?.name ?? 'the overseer'} to coordinate.</p>
                 </div>
 
                 <fieldset className="mt-4 space-y-2">
                   <legend className="sr-only">Available contributors</legend>
-                  <div className="rounded-xl border border-black/[0.07] bg-black/[0.015] p-1">
+                  <div className="rounded-xl border border-ink/[0.07] bg-ink/[0.015] p-1">
                     {candidates.length > 0 ? candidates.map(person => {
                       const contribution = draftContributions.find(item => item.personId === person.id);
                       const isActive = Boolean(contribution && ACTIVE_CONTRIBUTION_STATES.has(contribution.state));
                       return (
-                        <label key={person.id} className="flex min-h-10 items-center gap-3 rounded-lg px-2.5 py-2 text-sm text-[var(--omvra-color-text-body)] hover:bg-white">
+                        <label key={person.id} className="flex min-h-10 items-center gap-3 rounded-lg px-2.5 py-2 text-sm text-[var(--omvra-color-text-body)] hover:bg-card">
                           <TaskCheckboxControl
                             checked={Boolean(contribution)}
                             disabled={isActive}
@@ -238,17 +241,17 @@ export function TaskAssignmentPopover({ value, people, onApply, onOpenChange, lo
                             onCheckedChange={checked => toggleContributor(person, checked)}
                           />
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate font-medium text-[#3f3f46]">{person.name}</span>
+                            <span className="block truncate font-medium text-[light-dark(#3f3f46,var(--omvra-color-text-body))]">{person.name}</span>
                             <span className="block truncate text-[11px] text-[var(--omvra-color-text-muted)]">{person.role.trim() || 'Eligible agent'}</span>
                           </span>
                         </label>
                       );
                     }) : (
-                      <p className="px-3 py-4 text-xs leading-5 text-[var(--omvra-color-text-secondary)]">No contributors are available for this overseer.</p>
+                      <EmptyStateCard compact {...EMPTY_STATES.contributors} />
                     )}
                   </div>
                   {!hasEligibleAgents && people.some(person => person.kind === 'agentic') && (
-                    <p className="text-[11px] leading-4 text-[var(--omvra-color-text-secondary)]">No agents are available for new delegation. Enable eligibility in Agent settings.</p>
+                    <p className="text-[11px] leading-4 text-[var(--omvra-color-text-secondary)]">Your agents don’t accept work from other agents. Turn on delegation in an agent’s profile.</p>
                   )}
                 </fieldset>
 
@@ -263,7 +266,7 @@ export function TaskAssignmentPopover({ value, people, onApply, onOpenChange, lo
                         <div key={contribution.id} className="omvra-surface min-w-0 p-3">
                           <div className="flex min-w-0 items-center gap-2">
                             <div className="min-w-0 flex-1">
-                              <div className="truncate text-sm font-medium text-[#3f3f46]">{person?.name ?? 'Unavailable person'}</div>
+                              <div className="truncate text-sm font-medium text-[light-dark(#3f3f46,var(--omvra-color-text-body))]">{person?.name ?? 'Unavailable person'}</div>
                               <div className="text-[11px] text-[var(--omvra-color-text-muted)]">{person ? (contribution.role === 'subagent' ? 'Subagent' : 'Human contributor') : contribution.personId}</div>
                             </div>
                             <Badge variant="outline" className="shrink-0 capitalize">{contribution.state.replace('-', ' ')}</Badge>
@@ -278,7 +281,7 @@ export function TaskAssignmentPopover({ value, people, onApply, onOpenChange, lo
                             </Button>
                           </div>
                           {roleProvidesScope ? (
-                            <div className="mt-3 rounded-lg bg-black/[0.025] px-3 py-2">
+                            <div className="mt-3 rounded-lg bg-ink/[0.025] px-3 py-2">
                               <div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--omvra-color-text-muted)]">Scope from role</div>
                               <div className="mt-0.5 text-xs leading-5 text-[var(--omvra-color-text-body)]">{person!.role.trim()}</div>
                             </div>
@@ -318,9 +321,9 @@ export function TaskAssignmentPopover({ value, people, onApply, onOpenChange, lo
                 )}
               </div>
 
-              <div className="flex items-center justify-end gap-2 border-t border-black/[0.07] bg-[#fafafa] px-4 py-3">
-                <Button type="button" variant="ghost" size="sm" onClick={closePopover}>Cancel</Button>
-                <Button type="button" size="sm" onClick={handleApply} disabled={!canApply}>Apply</Button>
+              <div className="flex items-center justify-end gap-2 px-4 pb-4 pt-2">
+                <Button type="button" variant="tertiary" size="sm" onClick={closePopover}>Cancel</Button>
+                <Button type="button" variant="create" size="sm" onClick={handleApply} disabled={!canApply}>Apply</Button>
               </div>
             </PopoverContent>
           </Popover>

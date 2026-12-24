@@ -58,6 +58,8 @@ const {
 } = require('./mcp-response.cjs');
 const { recordWriteAttempt } = require('./mcp-audit-adapter.cjs');
 
+const PREFERENCES_KEY = 'omvra.preferences.v1';
+
 function parseTaskId(args) {
   const normalized = normalizeObject(args);
   if (typeof normalized.id === 'string' && normalized.id.trim()) {
@@ -354,13 +356,13 @@ function handleToolCall(store, req, params, { skillsRoot, userSkillsRoot, emitRu
     }
 
     case 'skills.list':
-      return { result: makeToolResult({ skills: listAvailableSkills({ skillsRoot, userDataPath: userSkillsRoot }) }) };
+      return { result: makeToolResult({ skills: listAvailableSkills({ skillsRoot, userDataPath: userSkillsRoot, skillRoots: store.get(PREFERENCES_KEY)?.skillRoots }) }) };
 
     case 'skills.get': {
       const skillId = typeof args.skillId === 'string' ? args.skillId.trim() : '';
       if (!skillId) return { error: invalidParams('Invalid params: "skillId" is required for skills.get.') };
-      const skill = getAvailableSkill(skillId, { skillsRoot, userDataPath: userSkillsRoot });
-      if (!skill) return { error: invalidParams(`Bundled skill "${skillId}" was not found.`) };
+      const skill = getAvailableSkill(skillId, { skillsRoot, userDataPath: userSkillsRoot, skillRoots: store.get(PREFERENCES_KEY)?.skillRoots });
+      if (!skill) return { error: invalidParams(`Skill "${skillId}" was not found, or its file did not pass its checks.`) };
       return { result: makeToolResult(skill) };
     }
 

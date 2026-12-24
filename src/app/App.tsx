@@ -1,4 +1,4 @@
-import { AppHeader } from './components/headers/AppHeader';
+import { AppSidebar } from './components/AppSidebar';
 import { AppMainViews } from './components/views/AppMainViews';
 import { AppPanels } from './components/AppPanels';
 import { AppStatusBar } from './components/statuses/AppStatusBar';
@@ -54,7 +54,7 @@ function AppContent({ performanceLoggingEnabled }: { performanceLoggingEnabled: 
             focusable="false"
           >
             <title>Loading</title>
-            <g fill="#71717A">
+            <g fill="currentColor">
               <g className="nc-loop-dots-4-16-icon-f">
                 <circle cx="3" cy="8" r="2" />
                 <circle cx="8" cy="8" r="2" />
@@ -91,17 +91,21 @@ function AppContent({ performanceLoggingEnabled }: { performanceLoggingEnabled: 
 
   return (
     <>
-      <div className="flex h-dvh flex-col bg-gray-50">
-        <AppHeader {...appShell.headerProps} />
-        {performanceLoggingEnabled ? (
-          <Profiler
-            id={`major-view:${appShell.mainViewsProps.currentView}`}
-            onRender={(_id, _phase, actualDuration) => recordReactCommit(appShell.mainViewsProps.currentView, actualDuration)}
-          >
-            <AppMainViews {...appShell.mainViewsProps} />
-          </Profiler>
-        ) : <AppMainViews {...appShell.mainViewsProps} />}
-        <AppStatusBar {...appShell.statusBarProps} />
+      <div className="flex h-dvh bg-[var(--omvra-color-surface-canvas)]">
+        <AppSidebar {...appShell.sidebarProps} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <main className="mr-1.5 mt-1.5 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-[var(--omvra-color-border-divider)] bg-[var(--omvra-color-surface-default)]">
+            {performanceLoggingEnabled ? (
+              <Profiler
+                id={`major-view:${appShell.mainViewsProps.currentView}`}
+                onRender={(_id, _phase, actualDuration) => recordReactCommit(appShell.mainViewsProps.currentView, actualDuration)}
+              >
+                <AppMainViews {...appShell.mainViewsProps} />
+              </Profiler>
+            ) : <AppMainViews {...appShell.mainViewsProps} />}
+          </main>
+          <AppStatusBar {...appShell.statusBarProps} />
+        </div>
         <AppPanels {...appShell.panelsProps} />
         <UpdateAvailablePopup {...appShell.updatePopupProps} />
       </div>
@@ -114,7 +118,7 @@ function AppContent({ performanceLoggingEnabled }: { performanceLoggingEnabled: 
         onAddTask={appShell.onboardingActions.onAddTask}
         onOpenPeople={appShell.onboardingActions.onOpenPeople}
         onOpenAgents={appShell.onboardingActions.onOpenAgents}
-        onOpenWorkspace={() => appShell.headerProps.onViewChange('kanban')}
+        onOpenWorkspace={() => appShell.sidebarProps.onViewChange('kanban')}
       />
       <OnboardingDialog
         open={onboardingOpen}

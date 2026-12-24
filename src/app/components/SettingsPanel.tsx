@@ -1,4 +1,6 @@
+import type { SkillFallback, SkillRoot } from '../utils/skillRoots';
 import { DataPoliciesSettings } from './settings/DataPoliciesSettings';
+import { SkillFoldersSettings } from './settings/SkillFoldersSettings';
 import { normalizeAutoArchivePolicy } from '../../../electron/domain/auto-archive.mjs';
 import type { AutoArchivePolicy } from '../types';
 import { FeatheredScrollList } from './FeatheredScrollList';
@@ -120,7 +122,7 @@ export function SettingsPanel({ isOpen, onClose, initialAnchor = 'general', chil
   return (
     <Sheet open={isOpen} onOpenChange={onClose}>
       <SheetContent
-        className="omvra-settings-sheet !bottom-2 !left-auto !right-2 !top-2 !h-auto !w-[min(800px,calc(100vw-16px))] !translate-x-0 !translate-y-0 gap-0 overflow-hidden rounded-[24px] border-0 bg-white p-2 shadow-[0_2px_8px_rgba(0,0,0,0.10),0_-6px_12px_rgba(0,0,0,0.10),0_14px_28px_rgba(0,0,0,0.10)] sm:max-w-none"
+        className="omvra-settings-sheet !bottom-2 !left-auto !right-2 !top-2 !h-auto !w-[min(800px,calc(100vw-16px))] !translate-x-0 !translate-y-0 gap-0 overflow-hidden rounded-[24px] border-0 bg-card p-2 shadow-[0_2px_8px_rgba(0,0,0,0.10),0_-6px_12px_rgba(0,0,0,0.10),0_14px_28px_rgba(0,0,0,0.10)] sm:max-w-none"
         overlayClassName="omvra-settings-overlay"
         showClose={false}
       >
@@ -170,10 +172,12 @@ export function AgentRuntimeSettingsSection({ children }: McpSettingsSectionProp
 interface WorkflowSettingsSectionProps {
   cleanupGoalArtifacts: boolean;
   goalAuditArchiveDirectory: string;
-  externalSkillsDirectory: string;
+  skillRoots: SkillRoot[];
+  skillFallback: SkillFallback;
   onCleanupGoalArtifactsChange: (enabled: boolean) => void;
   onGoalAuditArchiveDirectoryChange: (directory: string) => void;
-  onExternalSkillsDirectoryChange: (directory: string) => void;
+  onSkillRootsChange: (roots: SkillRoot[]) => void;
+  onSkillFallbackChange: (fallback: SkillFallback) => void;
   goalPolicy: GoalPolicyV1;
   onGoalPolicyChange: (updates: {
     currency?: string;
@@ -189,11 +193,13 @@ interface WorkflowSettingsSectionProps {
 export function WorkflowSettingsSection({
   cleanupGoalArtifacts,
   goalAuditArchiveDirectory,
-  externalSkillsDirectory,
+  skillRoots,
+  skillFallback,
   onCleanupGoalArtifactsChange,
   onGoalPolicyChange,
   onGoalAuditArchiveDirectoryChange,
-  onExternalSkillsDirectoryChange,
+  onSkillRootsChange,
+  onSkillFallbackChange,
   goalPolicy,
   onResetGoalPolicy,
   onExportGoalPolicyBackup,
@@ -245,7 +251,7 @@ export function WorkflowSettingsSection({
           onCheckedChange={onCleanupGoalArtifactsChange}
         />
       </div>
-      <div className="mt-5 border-t border-[#ececf0] pt-5">
+      <div className="mt-5 border-t border-[light-dark(#ececf0,var(--omvra-color-border-default))] pt-5">
         <div className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">Audit history location</div>
         <p className="mt-1 max-w-[40rem] text-xs leading-4 text-[var(--omvra-color-text-secondary)]">
           Retain Goal cleanup audit history indefinitely in an external folder.
@@ -273,36 +279,11 @@ export function WorkflowSettingsSection({
           </Button>
         </div>
       </div>
-      <div className="mt-5 border-t border-[#ececf0] pt-5">
-        <div className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">External skills location</div>
-        <p className="mt-1 max-w-[40rem] text-xs leading-4 text-[var(--omvra-color-text-secondary)]">
-          Use a local folder for skills that are not bundled with Omvra. Folder/SKILL.md skills work without a manifest and resolve before bundled fallbacks.
-        </p>
-        <div className="mt-3 flex items-center gap-2">
-          <Input
-            value={externalSkillsDirectory}
-            readOnly
-            placeholder="Not configured"
-            aria-label="External skills location"
-            className="min-w-0 flex-1"
-          />
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="shrink-0"
-            onClick={async () => {
-              const directory = await window.electron?.skills?.pickDirectory?.();
-              if (directory) onExternalSkillsDirectoryChange(directory);
-            }}
-          >
-            <FolderIcon className="h-3.5 w-3.5" aria-hidden="true" />
-            Choose folder
-          </Button>
-        </div>
+      <div className="mt-5 border-t border-[light-dark(#ececf0,var(--omvra-color-border-default))] pt-5">
+        <SkillFoldersSettings skillRoots={skillRoots} skillFallback={skillFallback} onSkillRootsChange={onSkillRootsChange} onSkillFallbackChange={onSkillFallbackChange} />
       </div>
-      <div className="mt-6 border-t border-[#ececf0] pt-5">
-        <div className="text-sm font-semibold leading-5 text-[#3f3f46]">Goals / Loops policy</div>
+      <div className="mt-6 border-t border-[light-dark(#ececf0,var(--omvra-color-border-default))] pt-5">
+        <div className="text-sm font-semibold leading-5 text-[light-dark(#3f3f46,var(--omvra-color-text-body))]">Goals / Loops policy</div>
         <p className="mt-1 max-w-[40rem] text-xs leading-4 text-[var(--omvra-color-text-secondary)]">
           Configure bounded execution defaults. Goal and subgoal overrides may narrow these limits, but cannot weaken safety or required human review.
         </p>
@@ -348,7 +329,7 @@ export function WorkflowSettingsSection({
             const current = goalPolicy.dimensions[dimension];
             const constrained = current.constrained;
             return (
-              <div key={dimension} className="rounded-2xl bg-[#f7f7f8] px-3 py-2.5">
+              <div key={dimension} className="rounded-2xl bg-[light-dark(#f7f7f8,var(--omvra-color-surface-subtle))] px-3 py-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">{dimensionLabels[dimension]}</div>
                   <label className="flex items-center gap-2 text-sm text-[var(--omvra-color-text-secondary)]">
@@ -401,7 +382,7 @@ export function WorkflowSettingsSection({
                         <SelectItem value="approval-required">Approval required</SelectItem>
                       </SelectContent>
                     </Select>
-                    <div className="flex h-9 items-center rounded-xl border border-[#e5e7eb] bg-[#f4f4f5] px-3 text-sm font-medium text-[var(--omvra-color-text-secondary)] shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+                    <div className="flex h-9 items-center rounded-xl border border-[light-dark(#e5e7eb,var(--omvra-color-border-default))] bg-[light-dark(#f4f4f5,var(--omvra-color-surface-muted))] px-3 text-sm font-medium text-[var(--omvra-color-text-secondary)] shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
                       {dimension === 'financial' ? goalPolicy.currency : current.unit}
                     </div>
                   </div>
@@ -448,7 +429,7 @@ export function WorkflowSettingsSection({
             <Download className="size-3.5" />
             Back up Policies
           </Button>
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-[#d9d9df] px-3 py-2 text-xs font-medium text-[var(--omvra-color-text-body)] hover:bg-[#f4f4f5]">
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-[light-dark(#d9d9df,var(--omvra-color-border-default))] px-3 py-2 text-xs font-medium text-[var(--omvra-color-text-body)] hover:bg-[light-dark(#f4f4f5,var(--omvra-color-surface-muted))]">
             <Upload className="size-3.5" />
             Restore Policies
             <input
@@ -548,13 +529,13 @@ export function TasksSettingsSection({
               onCheckedChange={onShowCompletedTimelineTasksChange}
             />
           </div>
-          <div className="space-y-2 border-t border-black/5 pt-4">
+          <div className="space-y-2 border-t border-ink/5 pt-4">
             <div className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">Kanban workflow categories</div>
             <p className="break-words text-xs leading-4 text-[var(--omvra-color-text-secondary)] [overflow-wrap:anywhere]">
               Define what each column means. Names can stay completely custom.
             </p>
             {statusColumns.map(column => (
-              <label key={column.id} className="flex items-center justify-between gap-4 rounded-xl bg-[#f7f7f8] px-3 py-2">
+              <label key={column.id} className="flex items-center justify-between gap-4 rounded-xl bg-[light-dark(#f7f7f8,var(--omvra-color-surface-subtle))] px-3 py-2">
                 <span className="min-w-0 truncate text-sm text-[var(--omvra-color-text-body)]">{column.title}</span>
                 <Select
                   value={column.roadmapStage ?? getDefaultColumnSemantics(column.id).roadmapStage}
@@ -662,11 +643,11 @@ export function DataSettingsSection({
               ...visibleTasks.map(task => ({ record: task, kind: 'Task', selected: selectedTaskIds, select: setSelectedTaskIds })),
               ...visibleMilestones.map(milestone => ({ record: milestone, kind: 'Milestone', selected: selectedMilestoneIds, select: setSelectedMilestoneIds })),
             ].map(({ record, kind, selected, select }) => (
-              <div key={`${kind}-${record.id}`} className="flex min-h-10 items-center gap-2 border-b border-black/[0.06] px-3 last:border-b-0 hover:bg-[#71717a]/5">
+              <div key={`${kind}-${record.id}`} className="flex min-h-10 items-center gap-2 border-b border-ink/[0.06] px-3 last:border-b-0 hover:bg-[#71717a]/5">
                 <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 self-stretch">
                   <TaskCheckboxControl ariaLabel={`Select ${kind.toLowerCase()}: ${record.title}`} checked={selected.includes(record.id)} onCheckedChange={checked => select(current => checked ? [...current, record.id] : current.filter(id => id !== record.id))} />
                   <span className="shrink-0 text-xs text-[var(--omvra-color-text-secondary)]">{kind}</span>
-                  <span className="min-w-0 flex-1 truncate text-sm text-[#3f3f46]" title={record.title}>{record.title}</span>
+                  <span className="min-w-0 flex-1 truncate text-sm text-[light-dark(#3f3f46,var(--omvra-color-text-body))]" title={record.title}>{record.title}</span>
                 </label>
               </div>
             ))}
@@ -751,7 +732,7 @@ export function DataSettingsSection({
 
         <div className="space-y-6">
           <div className="space-y-3">
-            <div className="text-sm font-semibold leading-5 text-[#c40000]">Danger Zone</div>
+            <div className="text-sm font-semibold leading-5 text-[light-dark(#c40000,var(--omvra-color-feedback-danger))]">Danger Zone</div>
             <div className="text-xs leading-4 text-[var(--omvra-color-text-secondary)]">
               <p>Purge the local storage used by the app.</p>
               <p>This is irreversible</p>

@@ -109,6 +109,8 @@ contextBridge.exposeInMainWorld('electron', {
   skills: {
     pickDirectory: () => ipcRenderer.invoke('skills/pick-directory'),
     describe: (instructions) => ipcRenderer.invoke('skills/describe', instructions),
+    inspectRoots: (skillRoots) => ipcRenderer.invoke('skills/inspect-roots', skillRoots),
+    resolveForGoal: (payload) => ipcRenderer.invoke('skills/resolve-for-goal', payload),
   },
 
   // Open external (validated in main)
@@ -132,6 +134,11 @@ contextBridge.exposeInMainWorld('electron', {
     confirmStart: (payload) => ipcRenderer.invoke('agent-runtime/confirm-start', payload),
     testConnection: (payload) => ipcRenderer.invoke('agent-runtime/test-connection', payload),
     openExternal: (payload) => ipcRenderer.invoke('agent-runtime/open-external', payload),
+    setup: {
+      findApps: () => ipcRenderer.invoke('agent-runtime/setup/find-apps'),
+      check: (payload) => ipcRenderer.invoke('agent-runtime/setup/check', payload),
+      save: (payload) => ipcRenderer.invoke('agent-runtime/setup/save', payload),
+    },
     sessions: {
       setNotificationVisibility: (payload) => ipcRenderer.invoke('agent-runtime/sessions/notification-visibility', payload),
       list: (payload) => ipcRenderer.invoke('agent-runtime/sessions/list', payload),

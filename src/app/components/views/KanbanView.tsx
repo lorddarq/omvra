@@ -11,6 +11,7 @@
 import { useRef, useEffect, useLayoutEffect, useCallback, useMemo, useState, type RefObject } from 'react';
 import { Task, TaskStatus, StatusColumn, TimelineSwimlane, Person } from '../../types';
 import { SwimlanesView } from './SwimlanesView';
+import { ColumnDialog } from '../dialogs/ColumnDialog';
 import { HorizontalScrollbar } from '../HorizontalScrollbar';
 import { ALL_FILTER_VALUE, KanbanToolbar } from '../KanbanToolbar';
 import {
@@ -76,6 +77,7 @@ export function KanbanView({
   const containerRef = scrollContainerRef ?? fallbackContainerRef;
   const didRestoreInitialScrollRef = useRef(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [isNewColumnOpen, setIsNewColumnOpen] = useState(false);
   const [order, setOrder] = useState<KanbanTaskOrder>('manual');
   const [filters, setFilters] = useState<KanbanTaskFilters>(() =>
     sanitizeKanbanTaskFilters(initialFilters, projects, people)
@@ -216,7 +218,7 @@ export function KanbanView({
         onFilterValueChange={setFilterValue}
         onClearFilter={clearFilter}
         onClearAllFilters={clearAllFilters}
-        onAddColumn={onAddColumn ? () => onAddColumn({ title: 'New Column' }) : undefined}
+        onAddColumn={onAddColumn ? () => setIsNewColumnOpen(true) : undefined}
       />
       <div
         ref={containerRef}
@@ -229,6 +231,8 @@ export function KanbanView({
           swimlanes={swimlanes}
           people={people}
           isFilterActive={isBoardFiltered}
+          searchQuery={searchQuery}
+          onClearFilters={() => { setSearchQuery(''); clearAllFilters(); }}
           onTaskClick={onTaskClick}
           onEditTask={onEditTask}
           onAddTask={onAddTask}
@@ -248,6 +252,7 @@ export function KanbanView({
         enabled={customScrollbarsEnabled}
         hideWhenNoOverflow
       />
+      <ColumnDialog isOpen={isNewColumnOpen} onClose={() => setIsNewColumnOpen(false)} onSave={column => onAddColumn?.(column)} />
     </div>
   );
 }

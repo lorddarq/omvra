@@ -60,7 +60,7 @@ function DisplayCard({
 }: DisplayCardProps) {
   return (
     <div
-      className="flex flex-col gap-4 rounded-xl border border-black/5 bg-white p-4 shadow-[0_1px_1px_rgba(0,0,0,0.08),0_2px_2px_rgba(0,0,0,0.06)]"
+      className="flex flex-col gap-4 rounded-xl border border-ink/5 bg-card p-4 shadow-[0_1px_1px_rgba(0,0,0,0.08),0_2px_2px_rgba(0,0,0,0.06)]"
       style={variant === 'agent' ? { backgroundImage: getAgentCardBackground(person.name) } : undefined}
     >
       <div className="flex items-start gap-3">
@@ -96,7 +96,7 @@ function DisplayCard({
         ))}
       </div>
 
-      <div className="h-px bg-[#e6e6e6]" />
+      <div className="h-px bg-[light-dark(#e6e6e6,var(--omvra-color-surface-muted))]" />
 
       <div className="grid gap-2 sm:grid-cols-2">
         <LoadPill
@@ -116,7 +116,7 @@ function DisplayCard({
 
 function StatusPill({ label, count }: { label: string; count: number }) {
   return (
-    <div className="flex h-5 items-center gap-1 rounded-full border border-black/5 px-1.5 text-[11px] leading-none text-[var(--omvra-color-text-secondary)]">
+    <div className="flex h-5 items-center gap-1 rounded-full border border-ink/5 px-1.5 text-[11px] leading-none text-[var(--omvra-color-text-secondary)]">
       <span>{label}:</span>
       <span className="font-semibold">{count}</span>
     </div>
@@ -130,7 +130,7 @@ function LoadPill({ label, percentage, neutral }: { label: string; percentage: n
     <div className="flex min-w-0 items-center gap-1">
       <span className="shrink-0 text-xs font-medium leading-5 text-[var(--omvra-color-text-secondary)]">{label}:</span>
       <span
-        className="flex h-5 min-w-0 items-center rounded-full border border-black/5 px-1.5 text-[11px] font-semibold leading-none"
+        className="flex h-5 min-w-0 items-center rounded-full border border-ink/5 px-1.5 text-[11px] font-semibold leading-none"
         style={{ backgroundColor: tone.backgroundColor, color: tone.color }}
       >
         {percentage}%
@@ -140,13 +140,13 @@ function LoadPill({ label, percentage, neutral }: { label: string; percentage: n
 }
 
 function getLoadTone(percentage: number) {
-  if (percentage > 120) return { backgroundColor: '#fbd7d7', color: '#820002' };
-  if (percentage >= 80) return { backgroundColor: '#fbeed7', color: '#71717a' };
-  return { backgroundColor: '#e7f6ea', color: '#71717a' };
+  if (percentage > 120) return { backgroundColor: 'light-dark(#fbd7d7, var(--omvra-color-feedback-danger-surface))', color: 'light-dark(#820002, var(--omvra-color-feedback-danger))' };
+  if (percentage >= 80) return { backgroundColor: 'light-dark(#fbeed7, var(--omvra-color-feedback-warning-surface))', color: 'var(--omvra-color-text-secondary)' };
+  return { backgroundColor: 'light-dark(#e7f6ea, var(--omvra-color-feedback-positive-surface))', color: 'var(--omvra-color-text-secondary)' };
 }
 
 function getNeutralLoadTone() {
-  return { backgroundColor: '#f6f6f6', color: '#71717a' };
+  return { backgroundColor: 'var(--omvra-color-surface-muted)', color: 'var(--omvra-color-text-secondary)' };
 }
 
 function getHumanAvatarColor(person: Person) {

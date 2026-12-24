@@ -328,3 +328,22 @@ test('skill registrar lists known skills and the names an agent already uses', (
   const known = handlers.get('skills/describe')(null, `Use \`${result.known[0]}\`.`);
   assert.deepEqual(known.named, [result.known[0]]);
 });
+
+test('skill registrar answers each requirement in order and passes on only known text fields', () => {
+  const { handlers, ipcMain } = createIpcHarness();
+  const asked = [];
+  registerSkillIpcHandlers({ ipcMain, getOptions: () => ({}), resolveGoalSkills: (goalId, requirements) => {
+    asked.push([goalId, ...requirements]);
+    return requirements[0].skillId === 'gone'
+      ? { skills: [], blockingResults: [{ code: 'MISSING_SKILL' }] }
+      : { skills: [{ skillId: 'review', version: '0.0.0', source: 'omvra-configured', root: '/skills' }], blockingResults: [] };
+  } });
+  const result = handlers.get('skills/resolve-for-goal')(null, { goalId: 'g', requirements: [{ skillId: ' review ', version: 2, root: '/other' }, { skillId: 'gone' }, null, {}] });
+  assert.deepEqual(asked, [['g', { skillId: 'review' }], ['g', { skillId: 'gone' }]]);
+  assert.deepEqual(result, [
+    { ok: true, skillId: 'review', version: null, source: 'omvra-configured', root: '/skills', fallback: null },
+    { ok: false, skillId: 'gone', code: 'MISSING_SKILL' },
+  ]);
+  assert.deepEqual(handlers.get('skills/resolve-for-goal')(null, undefined), []);
+  assert.deepEqual(handlers.get('skills/inspect-roots')(null, 'nonsense'), []);
+});

@@ -36,7 +36,7 @@ export function AppStatusBar({
 
   return (
     <div
-      className="flex min-h-8 items-center gap-3 border-t border-black/5 bg-gray-50 pl-4 pr-2 py-2 text-xs text-[var(--omvra-color-text-body)]"
+      className="flex min-h-8 items-center gap-3 pl-4 pr-2 py-2 text-xs text-[var(--omvra-color-text-body)]"
       aria-label={`Agent tasks status: ${getSessionDockLabel(sessionDock)}. ${mcp.label}.`}
     >
       <StatusPill
@@ -73,7 +73,7 @@ function SessionDockStatus({ sessionDock, onOpen }: { sessionDock: ReturnType<ty
         aria-expanded={expanded}
         aria-label={accessibleLabel}
         title={`${detail}. ${label}`}
-        className="group flex min-h-8 min-w-0 max-w-[calc(100vw-8rem)] items-center gap-2 rounded-lg bg-[#f0f2f5] px-2 py-1 text-left text-[var(--omvra-color-text-secondary)] transition-colors hover:bg-gray-200/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--omvra-color-focus)] focus-visible:ring-offset-1"
+        className="group flex min-h-8 min-w-0 max-w-[calc(100vw-8rem)] items-center gap-2 rounded-lg bg-[light-dark(#f0f2f5,var(--omvra-color-surface-muted))] px-2 py-1 text-left text-[var(--omvra-color-text-secondary)] transition-colors hover:bg-gray-200/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--omvra-color-focus)] focus-visible:ring-offset-1"
       >
         <span className={`flex size-4 shrink-0 items-center justify-center rounded-full ${getStatusLedClass(attention)}`} aria-hidden="true">
           <span className="size-2 rounded-full bg-current" />
@@ -88,8 +88,8 @@ function SessionDockStatus({ sessionDock, onOpen }: { sessionDock: ReturnType<ty
       </button>
 
       </PopoverTrigger>
-      <PopoverContent side="top" align="end" sideOffset={8} aria-label="Agent tasks" className="relative w-[min(381px,calc(100vw-2rem))] overflow-hidden rounded-xl border-black/10 bg-white p-0 shadow-[0_0_1px_1px_rgba(0,0,0,0.1),0_4px_12px_rgba(0,0,0,0.04)]">
-        <div className="pointer-events-none absolute -left-[200px] top-1/2 size-[220px] -translate-y-1/2 rounded-full bg-[#e5d9cf] blur-[100px]" aria-hidden="true" />
+      <PopoverContent side="top" align="end" sideOffset={8} aria-label="Agent tasks" className="relative w-[min(381px,calc(100vw-2rem))] overflow-hidden rounded-xl border-ink/10 bg-card p-0 shadow-[0_0_1px_1px_rgba(0,0,0,0.1),0_4px_12px_rgba(0,0,0,0.04)]">
+        <div className="pointer-events-none absolute -left-[200px] top-1/2 size-[220px] -translate-y-1/2 rounded-full bg-[light-dark(#e5d9cf,var(--omvra-color-surface-muted))] blur-[100px]" aria-hidden="true" />
         <div className="relative flex items-center justify-between px-5 pb-4 pt-6">
           <span className="text-sm font-medium tracking-[-0.14px] text-[var(--omvra-color-text-secondary)]">Agent tasks</span>
           <Button variant="link" type="button" onClick={() => setExpanded(false)}>Close</Button>
@@ -102,7 +102,7 @@ function SessionDockStatus({ sessionDock, onOpen }: { sessionDock: ReturnType<ty
                 <button key={binding.id} type="button" onClick={() => { setExpanded(false); onOpen(binding); }}
                   aria-label={`${title}. ${state?.label || 'Session status unavailable'}. Open supervision`}
                   title={`${title}. ${state?.description || 'Session status unavailable'}`}
-                  className="relative flex min-h-[46px] w-full items-center gap-3 py-3.5 pl-5 pr-3.5 text-left hover:bg-black/5 focus-visible:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--omvra-color-focus)]">
+                  className="relative flex min-h-[46px] w-full items-center gap-3 py-3.5 pl-5 pr-3.5 text-left hover:bg-ink/5 focus-visible:bg-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--omvra-color-focus)]">
                   <SessionStatusIcon attention={state} className={`size-4 shrink-0 ${state?.tone === 'danger' ? 'text-red-500' : state?.tone === 'warning' && state.kind !== 'batch-finished' ? 'text-amber-500' : 'text-[var(--omvra-color-text-secondary)]'}`} strokeWidth={1.25} />
                   <span className="min-w-0 flex-1 truncate text-xs font-medium text-[var(--omvra-color-text-body)]">{title}</span>
                   <ChevronRight className="size-[18px] shrink-0 text-neutral-400" strokeWidth={1.25} aria-hidden="true" />
@@ -111,7 +111,7 @@ function SessionDockStatus({ sessionDock, onOpen }: { sessionDock: ReturnType<ty
             })}
           </div>
         </FeatheredScrollList>
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[30px] bg-gradient-to-t from-white to-transparent" aria-hidden="true" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[30px] bg-gradient-to-t from-card to-transparent" aria-hidden="true" />
       </PopoverContent>
     </Popover>
   );
@@ -182,8 +182,8 @@ function StatusPill({
   return (
     <div className="flex min-w-0 shrink-0 items-center gap-1" title={title}>
       <span className="shrink-0 text-[var(--omvra-color-text-secondary)]">{icon}</span>
-      <span className="whitespace-nowrap text-center text-xs font-medium text-[#828282]">{label}</span>
-      <span className="flex min-h-[17px] shrink-0 items-center justify-center gap-1 rounded-full border border-black/10 px-1.5 py-0.5">
+      <span className="whitespace-nowrap text-center text-xs font-medium text-[light-dark(#828282,var(--omvra-color-text-secondary))]">{label}</span>
+      <span className="flex min-h-[17px] shrink-0 items-center justify-center gap-1 rounded-full border border-ink/10 px-1.5 py-0.5">
         <span className="relative flex size-2 shrink-0 items-center justify-center" aria-hidden="true">
           <span
             className={cn(
@@ -213,7 +213,7 @@ interface StateBadgeProps {
 export function StateBadge({ label, value, tone, title }: StateBadgeProps) {
   return (
     <span
-      className="flex min-h-[17px] shrink-0 items-center justify-center gap-1 rounded-full border border-black/10 px-1.5 py-0.5"
+      className="flex min-h-[17px] shrink-0 items-center justify-center gap-1 rounded-full border border-ink/10 px-1.5 py-0.5"
       title={title}
     >
       <span
@@ -253,7 +253,7 @@ function ProvenanceBadge({
 }: ProvenanceBadgeProps) {
   return (
     <span
-      className="flex min-h-[17px] shrink-0 items-center justify-center gap-1 rounded-full border border-black/5 px-1.5 py-0.5"
+      className="flex min-h-[17px] shrink-0 items-center justify-center gap-1 rounded-full border border-ink/5 px-1.5 py-0.5"
       style={{ backgroundColor, color: textColor }}
       title={title}
     >

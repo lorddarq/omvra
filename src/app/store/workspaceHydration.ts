@@ -6,6 +6,8 @@ import { buildLocalMcpAddress, DEFAULT_MCP_BIND_HOST, DEFAULT_MCP_PORT } from '.
 import { shouldBootstrapFromLocalStorage } from '../utils/canonicalHydration.js';
 import { DEFAULT_MARKDOWN_APPEARANCE, sanitizeMarkdownAppearance } from '../utils/markdownAppearance.ts';
 import { getDefaultStatusId } from '../utils/mcpPreferences.ts';
+import { sanitizeAppearance } from '../utils/appearance.ts';
+import { sanitizeSkillFallback, sanitizeSkillRoots } from '../utils/skillRoots.ts';
 import {
   getPortableStoreValue,
   hasAnyPortableLocalStorageData,
@@ -120,11 +122,11 @@ export function readInitialWorkspaceState(seeds: WorkspaceSeeds): InitialWorkspa
     ),
     cleanupGoalArtifacts: Boolean(storedPreferences.cleanupGoalArtifacts),
     goalAuditArchiveDirectory: typeof storedPreferences.goalAuditArchiveDirectory === 'string' ? storedPreferences.goalAuditArchiveDirectory : '',
-    skillRoots: Array.isArray(storedPreferences.skillRoots)
-      ? storedPreferences.skillRoots.filter(item => item && typeof item.root === 'string' && item.root.trim()).map(item => ({ root: item.root.trim(), source: typeof item.source === 'string' ? item.source : 'omvra-configured' }))
-      : [],
+    skillRoots: sanitizeSkillRoots(storedPreferences.skillRoots),
+    skillFallback: sanitizeSkillFallback(storedPreferences.skillFallback),
     customScrollbarsEnabled: storedPreferences.customScrollbarsEnabled !== false,
     condensedUI: storedPreferences.condensedUI === true,
+    appearance: sanitizeAppearance(storedPreferences.appearance),
     performanceLoggingEnabled: storedPreferences.performanceLoggingEnabled === true,
     updateChannel: storedPreferences.updateChannel === 'rc' ? 'rc' : 'stable',
     markdownAppearance: sanitizeMarkdownAppearance(storedPreferences.markdownAppearance, DEFAULT_MARKDOWN_APPEARANCE),

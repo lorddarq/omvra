@@ -1,20 +1,50 @@
-import type { ComponentPropsWithoutRef, ReactNode } from 'react';
+import { useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
+import { X } from 'lucide-react';
+import { Button } from '../ui/button';
 import { DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { cn } from '../ui/utils';
+
+interface DialogSurfaceProps extends ComponentPropsWithoutRef<typeof DialogContent> {
+  /** The soft color at the top. `danger` is for deletes. */
+  tint?: 'info' | 'danger' | 'positive' | 'warning' | 'none';
+  /** Set when this opens on top of another dialog, so that one is dimmed too. */
+  nested?: boolean;
+}
+
+/** Notes what had focus before the dialog opened. It runs while rendering, before an autofocused field takes focus. */
+function RememberOpener({ onOpen }: { onOpen: (opener: Element | null) => void }) {
+  useState(() => onOpen(document.activeElement));
+  return null;
+}
 
 export function DialogSurface({
   className,
   children,
+  tint = 'info',
+  nested = false,
+  overlayClassName,
+  onCloseAutoFocus,
   ...props
-}: ComponentPropsWithoutRef<typeof DialogContent>) {
+}: DialogSurfaceProps) {
+  const opener = useRef<Element | null>(null);
   return (
     <DialogContent
+      showClose={false}
+      data-tint={tint}
+      overlayClassName={cn('omvra-settings-overlay', nested && '!z-[80]', overlayClassName)}
       className={cn(
-        'fixed left-[50%] top-[50%] z-[80] translate-x-[-50%] translate-y-[-50%] max-h-[calc(100vh-2rem)] max-w-[calc(100vw-2rem)] overflow-x-hidden overflow-y-auto rounded-[28px] border-white/70 bg-[#f3f4f6] p-0 shadow-[0_24px_80px_rgba(15,23,42,0.18)]',
+        'omvra-dialog fixed left-[50%] top-[50%] z-[80] flex max-h-[calc(100vh-2rem)] max-w-[calc(100vw-2rem)] translate-x-[-50%] translate-y-[-50%] flex-col gap-0 overflow-x-hidden overflow-y-auto border-0 p-0 sm:max-w-none',
         className,
       )}
+      onCloseAutoFocus={event => {
+        onCloseAutoFocus?.(event);
+        if (event.defaultPrevented || !(opener.current instanceof HTMLElement) || !opener.current.isConnected) return;
+        event.preventDefault();
+        opener.current.focus();
+      }}
       {...props}
     >
+      <RememberOpener onOpen={element => { opener.current = element; }} />
       {children}
     </DialogContent>
   );
@@ -23,21 +53,33 @@ export function DialogSurface({
 interface DialogSurfaceHeaderProps extends Omit<ComponentPropsWithoutRef<'div'>, 'title'> {
   title: ReactNode;
   description?: ReactNode;
+  /** Shows a close button. Leave it out when the footer already offers a way back. */
+  onClose?: () => void;
+  closeDisabled?: boolean;
 }
 
 export function DialogSurfaceHeader({
   title,
   description,
+  onClose,
+  closeDisabled,
   className,
   ...props
 }: DialogSurfaceHeaderProps) {
   return (
-    <DialogHeader className={cn('border-b border-black/6 px-6 py-5 text-left', className)} {...props}>
-      <DialogTitle className="break-words text-[1.1rem] font-semibold tracking-[-0.02em] text-[#111827] [overflow-wrap:anywhere]">
-        {title}
-      </DialogTitle>
+    <DialogHeader className={cn('gap-3 px-6 pt-6 text-left', className)} {...props}>
+      <div className="flex min-h-6 items-center justify-between gap-3">
+        <DialogTitle className="min-w-0 break-words text-sm font-medium leading-5 text-[var(--omvra-color-text-body)] [overflow-wrap:anywhere]">
+          {title}
+        </DialogTitle>
+        {onClose ? (
+          <Button type="button" variant="ghost" size="icon" className="-my-1 -mr-2" onClick={onClose} disabled={closeDisabled} aria-label="Close dialog">
+            <X className="size-[18px]" strokeWidth={1.5} />
+          </Button>
+        ) : null}
+      </div>
       {description ? (
-        <DialogDescription className="max-w-[44rem] text-sm leading-6 text-[#6b7280]">
+        <DialogDescription className="text-[13px] leading-5 text-[var(--omvra-color-text-secondary)]">
           {description}
         </DialogDescription>
       ) : null}
@@ -49,7 +91,7 @@ export function DialogSurfaceBody({
   className,
   ...props
 }: ComponentPropsWithoutRef<'div'>) {
-  return <div className={cn('min-w-0 space-y-4 px-6 py-5', className)} {...props} />;
+  return <div className={cn('min-w-0 space-y-4 px-6 pt-5', className)} {...props} />;
 }
 
 export function DialogSurfaceSection({
@@ -59,7 +101,7 @@ export function DialogSurfaceSection({
   return (
     <section
       className={cn(
-        'rounded-[24px] border border-black/6 bg-white/70 p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_10px_24px_rgba(15,23,42,0.05)]',
+        'rounded-[24px] border border-ink/6 bg-card/70 p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_10px_24px_rgba(15,23,42,0.05)]',
         className,
       )}
       {...props}
@@ -71,5 +113,10 @@ export function DialogSurfaceFooter({
   className,
   ...props
 }: ComponentPropsWithoutRef<typeof DialogFooter>) {
-  return <DialogFooter className={cn('gap-2 border-t border-black/6 px-6 py-5', className)} {...props} />;
+  return <DialogFooter className={cn('gap-2 px-6 pb-6 pt-4', className)} {...props} />;
+}
+
+/** The small explanation below a field. */
+export function DialogHint({ children, id }: { children: ReactNode; id?: string }) {
+  return <p id={id} className="text-xs leading-4 text-[var(--omvra-color-text-secondary)]">{children}</p>;
 }

@@ -94,7 +94,7 @@ export const markdownComponents: Components = {
     );
   },
   blockquote: ({ children }) => (
-    <blockquote className="omvra-markdown-block min-w-0 break-words border-l-2 border-gray-300 pl-3 text-sm text-[var(--omvra-color-text-body)] [overflow-wrap:anywhere]">{children}</blockquote>
+    <blockquote className="omvra-markdown-block min-w-0 break-words border-l-2 border-[light-dark(var(--color-gray-300),var(--omvra-color-border-control))] pl-3 text-sm text-[var(--omvra-color-text-body)] [overflow-wrap:anywhere]">{children}</blockquote>
   ),
   pre: ({ children }) => {
     const textContent = flattenMarkdownText(children).replace(/\n$/, '');

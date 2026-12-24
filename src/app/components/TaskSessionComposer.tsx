@@ -39,7 +39,7 @@ export function TaskSessionComposer({
 
   return (
     <div
-      className="relative flex min-h-[72px] items-end cursor-text rounded-xl border border-black/10 bg-white p-3 shadow-[0_0_0.5px_1px_rgba(113,113,113,0.15)] transition-[border-color,box-shadow] focus-within:border-[var(--omvra-color-focus)] focus-within:ring-2 focus-within:ring-[var(--omvra-color-focus)]"
+      className="relative flex min-h-[72px] items-end cursor-text rounded-xl border border-ink/10 bg-card p-3 shadow-[0_0_0.5px_1px_rgba(113,113,113,0.15)] transition-[border-color,box-shadow] focus-within:border-[var(--omvra-color-focus)] focus-within:ring-2 focus-within:ring-[var(--omvra-color-focus)]"
       onClick={() => inputRef.current?.focus()}
     >
       <textarea
@@ -51,7 +51,7 @@ export function TaskSessionComposer({
         onKeyDown={handleKeyDown}
         placeholder={placeholder}
         aria-label={running ? 'Add optional guidance to current work' : 'Start an optional follow-up instruction'}
-        className="block max-h-32 min-h-10 w-full resize-none bg-transparent pr-8 text-sm leading-5 text-[var(--omvra-color-text-body)] outline-none disabled:cursor-not-allowed disabled:opacity-50 placeholder:text-[#aeaeae]"
+        className="block max-h-32 min-h-10 w-full resize-none bg-transparent pr-8 text-sm leading-5 text-[var(--omvra-color-text-body)] outline-none disabled:cursor-not-allowed disabled:opacity-50 placeholder:text-[light-dark(#aeaeae,var(--omvra-color-text-muted))]"
       />
       <div className="absolute bottom-2 right-2 flex justify-end">
         <Button variant="ghost" size="icon"

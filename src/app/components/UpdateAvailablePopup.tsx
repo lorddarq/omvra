@@ -1,8 +1,10 @@
-import { Button } from './ui/button';
-import { CheckCircle2, Download, Rocket, X } from 'lucide-react';
-import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
+import { useEffect, useState, type ReactNode } from 'react';
+import { CircleCheck, FolderOpen, RefreshCw, TriangleAlert, WandSparkles, X } from 'lucide-react';
 import { useAppUpdateState } from '../hooks/useAppUpdateState.ts';
 import { parseUpdateReleaseNotes } from '../utils/updateReleaseNotes.ts';
+import { DialogSurface } from './dialogs/DialogSurface';
+import { Button } from './ui/button';
+import { Dialog, DialogTitle } from './ui/dialog';
 
 interface UpdateAvailablePopupProps {
   updateChannel: 'stable' | 'rc';
@@ -10,214 +12,117 @@ interface UpdateAvailablePopupProps {
   onExportWorkspaceBackup: () => Promise<boolean>;
 }
 
-export function UpdateAvailablePopup({
-  updateChannel,
-  onUpdateChannelChange,
-  onExportWorkspaceBackup,
-}: UpdateAvailablePopupProps) {
+/** The update card in the corner. It never blocks the app or takes the keyboard while someone is working. */
+export function UpdateAvailablePopup({ updateChannel, onUpdateChannelChange, onExportWorkspaceBackup }: UpdateAvailablePopupProps) {
   const {
-    updateState,
-    installBlocked,
-    handleCloseUpdate,
-    handleUpdatePrimaryAction,
-    handleExportBackup,
-    handleRemindLater,
-    isAvailableDismissedForSession,
-  } = useAppUpdateState({
-    updateChannel,
-    onUpdateChannelChange,
-    onExportWorkspaceBackup,
-  });
+    updateState, installBlocked, isAvailableDismissedForSession,
+    handleCloseUpdate, handleDismissUpdate, handleDownloadUpdate, handleUpdatePrimaryAction, handleExportBackup, handleRemindLater,
+  } = useAppUpdateState({ updateChannel, onUpdateChannelChange, onExportWorkspaceBackup });
+  const { status } = updateState;
 
-  if (!shouldShowUpdatePopup(updateState, isAvailableDismissedForSession)) {
-    return null;
+  // The same error state is used when a check fails. Only a failed download is shown here.
+  const [downloading, setDownloading] = useState(false);
+  useEffect(() => {
+    if (status === 'downloading') setDownloading(true);
+    else if (status !== 'error') setDownloading(false);
+  }, [status]);
+
+  const close = () => { void handleCloseUpdate(); };
+  const closeButton = <Button variant="ghost" size="icon-sm" type="button" onClick={close} aria-label="Dismiss update"><X strokeWidth={1.5} /></Button>;
+
+  if (status === 'downloading') {
+    const percent = Math.max(0, Math.min(100, updateState.progressPercent ?? 0));
+    return (
+      <UpdateCard tint="none" title="Downloading update" hideTitle>
+        <div role="progressbar" aria-label="Downloading update" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="relative h-9 overflow-hidden rounded-xl bg-[var(--omvra-color-feedback-warning-surface)] text-[13px] font-medium">
+          <DownloadLabel percent={percent} className="text-[var(--omvra-color-text-primary)]" />
+          <div aria-hidden="true" className="absolute inset-0 bg-[var(--omvra-color-action-primary)] text-white" style={{ clipPath: `inset(0 ${100 - percent}% 0 0)` }}><DownloadLabel percent={percent} /></div>
+        </div>
+      </UpdateCard>
+    );
   }
+  if (status === 'error' && downloading) {
+    return (
+      <UpdateCard tint="warning" title="Unable to download update" icon={<TriangleAlert className="text-[var(--omvra-color-feedback-warning)]" />} onClose={() => void handleDismissUpdate()}>
+        <p>The download could not be completed.</p>
+        {updateState.error && <p className="break-words [overflow-wrap:anywhere]">{updateState.error}</p>}
+        <p>Would you like to retry?</p>
+        <div className="flex justify-end gap-2 pt-1">
+          <Button variant="ghost" type="button" onClick={() => void handleDismissUpdate()}>Cancel</Button>
+          <Button variant="secondary" type="button" onClick={() => void handleDownloadUpdate()}>Retry</Button>
+        </div>
+      </UpdateCard>
+    );
+  }
+  if (installBlocked && (status === 'available' || status === 'downloaded')) {
+    return (
+      <UpdateCard tint="info" title="Data backup" icon={<FolderOpen className="text-[var(--omvra-color-feedback-info)]" />} action={closeButton} onClose={close}>
+        <p>Your current channel is the {updateChannel === 'rc' ? 'release candidate' : 'stable release'} channel.</p>
+        <p>Before each update you are asked to save a backup, so no data is lost.</p>
+        <Button variant="secondary" type="button" className="w-full" onClick={() => void handleExportBackup()}>Export backup</Button>
+      </UpdateCard>
+    );
+  }
+  if (status === 'downloaded') {
+    return (
+      <UpdateCard tint="positive" title="Update ready" icon={<CircleCheck className="text-[var(--omvra-color-feedback-positive)]" />} action={closeButton} onClose={close}>
+        <p>Your update was downloaded. Restart to apply it.</p>
+        <Button variant="confirm" type="button" className="w-full" onClick={() => void handleUpdatePrimaryAction()}>Restart to install</Button>
+      </UpdateCard>
+    );
+  }
+  if (status !== 'available' || isAvailableDismissedForSession) return null;
 
   const highlights = parseUpdateReleaseNotes(updateState.update?.releaseNotes, { maxItems: 3 });
-  const title = getPopupTitle(updateState, updateChannel, installBlocked);
-  const buttonLabel = getPrimaryButtonLabel(updateState, installBlocked);
-  const isBusy = updateState.status === 'downloading';
-  const progressPercent = Math.max(0, Math.min(100, updateState.progressPercent ?? 20));
-  const isAvailableDialog = updateState.status === 'available' && !installBlocked;
-  const isDownloadingDialog = updateState.status === 'downloading';
-  const showPrimaryButton = !isDownloadingDialog;
-
-  const handlePrimaryAction = async () => {
-    if (installBlocked) {
-      await handleExportBackup();
-      return;
-    }
-
-    await handleUpdatePrimaryAction();
-  };
-
   return (
-    <Dialog open>
-      <DialogContent
-        showClose={false}
+    <UpdateCard
+      tint="warning"
+      title="Update available!"
+      icon={<WandSparkles className="text-[var(--omvra-color-text-accent)]" />}
+      action={<Button variant="ghost" size="sm" type="button" className="text-[var(--omvra-color-text-accent)]" onClick={() => void handleRemindLater()}>Skip</Button>}
+      onClose={close}
+    >
+      <p className="font-medium text-[var(--omvra-color-text-body)]">{updateState.update?.version ? `${updateState.update.version} changes:` : 'Changes:'}</p>
+      {highlights.items.length > 0
+        ? <ul className="ml-4 list-disc space-y-0.5">{highlights.items.map(item => <li key={item}>{item}</li>)}</ul>
+        : <p>{highlights.summary || 'Improvements and fixes.'}</p>}
+      {highlights.hasMore && <p>…and more</p>}
+      <Button variant="primary" type="button" className="w-full" onClick={() => { setDownloading(true); void handleUpdatePrimaryAction(); }}>Update now</Button>
+    </UpdateCard>
+  );
+}
+
+interface UpdateCardProps {
+  tint: 'info' | 'positive' | 'warning' | 'none';
+  title: string;
+  hideTitle?: boolean;
+  icon?: ReactNode;
+  action?: ReactNode;
+  onClose?: () => void;
+  children: ReactNode;
+}
+
+function UpdateCard({ tint, title, hideTitle, icon, action, onClose, children }: UpdateCardProps) {
+  return (
+    <Dialog open modal={false} onOpenChange={open => { if (!open) onClose?.(); }}>
+      <DialogSurface
+        tint={tint}
         aria-describedby={undefined}
-        overlayClassName="z-[90] bg-transparent"
-        onEscapeKeyDown={(event) => event.preventDefault()}
-        onInteractOutside={(event) => event.preventDefault()}
-        className="top-auto left-auto right-6 bottom-[44px] z-[100] w-[288px] max-w-[calc(100vw-2rem)] translate-x-0 translate-y-0 gap-0 overflow-hidden rounded-[24px] border-0 bg-white p-0 shadow-[0px_2px_8px_rgba(0,0,0,0.1),0px_2px_4px_rgba(0,0,0,0.04),0px_1px_2px_rgba(0,0,0,0.06),0px_0px_41px_rgba(0,0,0,0.2)] sm:max-w-none"
+        onOpenAutoFocus={event => event.preventDefault()}
+        onInteractOutside={event => event.preventDefault()}
+        className="bottom-11 left-auto right-6 top-auto z-[100] w-72 translate-x-0 translate-y-0 gap-3 p-4 text-xs leading-4 text-[var(--omvra-color-text-secondary)]"
       >
-        <section className="relative overflow-hidden rounded-[24px] bg-white">
-          <DialogTitle className="sr-only">{title}</DialogTitle>
-
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute left-[115px] top-6 h-[329px] w-[344px] -rotate-[105deg] rounded-full bg-[radial-gradient(circle_at_center,rgba(164,180,255,0.32)_0%,rgba(164,180,255,0.16)_38%,rgba(164,180,255,0.06)_58%,rgba(255,255,255,0)_76%)]"
-          />
-
-          <Button variant="ghost" size="icon-sm" className="absolute right-3 top-3"
-            type="button"
-            onClick={() => {
-              void handleCloseUpdate();
-            }}
-            aria-label="Dismiss update"
-          >
-            <X className="size-4" strokeWidth={1.8} />
-          </Button>
-
-          <div className="relative flex flex-col gap-3 p-4">
-            <div className="flex flex-col gap-3">
-              <div className="flex min-h-4 items-center gap-1">
-                {getPopupIcon(updateState, installBlocked)}
-                <p className="text-[14px] font-semibold leading-6 text-[var(--omvra-color-text-secondary)]">
-                  {title}
-                </p>
-              </div>
-
-              {isAvailableDialog ? (
-                <div className="rounded-[12px] bg-[linear-gradient(135deg,rgba(100,108,169,0.10)_0%,rgba(185,197,255,0.16)_100%)] p-3 text-[12px] leading-4 text-[#525965]">
-                  <p className="font-bold text-[var(--omvra-color-text-secondary)]">Changes:</p>
-                  <div className="mt-3 space-y-3">
-                    {highlights.items.length > 0 ? (
-                      <ul className="ml-[18px] list-disc space-y-0.5">
-                        {highlights.items.map(item => (
-                          <li key={item}>{item}</li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p>{highlights.summary || 'Latest Omvra improvements and update tooling polish.'}</p>
-                    )}
-                    {highlights.hasMore ? (
-                      <p>...and more</p>
-                    ) : null}
-                  </div>
-                </div>
-              ) : null}
-
-              {installBlocked ? (
-                <div className="rounded-[12px] bg-[linear-gradient(135deg,rgba(100,108,169,0.10)_0%,rgba(185,197,255,0.16)_100%)] p-3 text-[12px] leading-4 text-[#525965]">
-                  <p>
-                    Your current channel is the {getChannelLabel(updateChannel)} channel.
-                  </p>
-                  <p className="mt-4">
-                    As a consequence, prior to each update you will be asked to save a backup to prevent data-loss.
-                  </p>
-                </div>
-              ) : null}
-
-              {isDownloadingDialog ? (
-                <div
-                  aria-label={`Download progress ${progressPercent}%`}
-                  className="relative h-9 overflow-hidden rounded-[12px] bg-[#aeadb7]"
-                >
-                  <div
-                    className="absolute inset-y-0 left-0 rounded-[12px] bg-[var(--omvra-color-action-primary)]"
-                    style={{ width: `${progressPercent}%` }}
-                  />
-                  <div className="relative flex h-full items-center justify-center">
-                    <span className="text-[14px] font-bold leading-5 text-white">{progressPercent}%</span>
-                  </div>
-                </div>
-              ) : null}
-            </div>
-
-            {updateState.error ? (
-              <p className="text-[11px] leading-4 text-[#c40000]">{updateState.error}</p>
-            ) : null}
-
-            {showPrimaryButton ? (
-              <Button variant="primary" className="self-center"
-                type="button"
-                disabled={isBusy}
-                onClick={() => {
-                  void handlePrimaryAction();
-                }}
-              >
-                {buttonLabel}
-              </Button>
-            ) : null}
-
-            {isAvailableDialog ? (
-              <Button variant="ghost" className="self-center"
-                type="button"
-                onClick={() => {
-                  void handleRemindLater();
-                }}
-              >
-                Remind me later
-              </Button>
-            ) : null}
-          </div>
-        </section>
-      </DialogContent>
+        <div className={hideTitle ? 'sr-only' : 'flex min-h-6 items-center gap-2 [&>svg]:size-5 [&>svg]:shrink-0'}>
+          {icon}
+          <DialogTitle className="min-w-0 flex-1 text-[13px] font-medium leading-5 text-[var(--omvra-color-text-body)]">{title}</DialogTitle>
+          {action}
+        </div>
+        {children}
+      </DialogSurface>
     </Dialog>
   );
 }
 
-function shouldShowUpdatePopup(updateState: AppUpdateState, isAvailableDismissedForSession: boolean) {
-  return (updateState.status === 'available' && !isAvailableDismissedForSession)
-    || updateState.status === 'downloading'
-    || updateState.status === 'downloaded';
-}
-
-function getPopupTitle(
-  updateState: AppUpdateState,
-  updateChannel: 'stable' | 'rc',
-  installBlocked: boolean,
-) {
-  if (installBlocked) {
-    return 'Data backup';
-  }
-  if (updateState.status === 'downloaded') {
-    return 'Download ready';
-  }
-  if (updateState.status === 'downloading') {
-    return 'Downloading update...';
-  }
-
-  return updateState.update?.version
-    ? `Version ${updateState.update.version} available`
-    : `Update available on ${getChannelLabel(updateChannel)}`;
-}
-
-function getPrimaryButtonLabel(updateState: AppUpdateState, installBlocked: boolean) {
-  if (installBlocked) return 'Export Backup';
-  if (updateState.status === 'downloading') {
-    return updateState.progressPercent !== null
-      ? `Downloading ${updateState.progressPercent}%`
-      : 'Downloading...';
-  }
-  if (updateState.status === 'downloaded') {
-    return 'Restart to install';
-  }
-  return 'Update Now';
-}
-
-function getPopupIcon(updateState: AppUpdateState, installBlocked: boolean) {
-  if (installBlocked) return null;
-  if (updateState.status === 'downloaded') {
-    return <CheckCircle2 className="size-4 text-[var(--omvra-color-text-muted)]" strokeWidth={1.8} />;
-  }
-  if (updateState.status === 'downloading') {
-    return <Download className="size-4 text-[var(--omvra-color-text-muted)]" strokeWidth={1.8} />;
-  }
-  return <Rocket className="size-4 text-[var(--omvra-color-text-muted)]" strokeWidth={1.8} />;
-}
-
-function getChannelLabel(channel: 'stable' | 'rc') {
-  return channel === 'rc' ? 'release candidate' : 'stable release';
+function DownloadLabel({ percent, className = '' }: { percent: number; className?: string }) {
+  return <span className={`flex h-full items-center gap-2 px-3 ${className}`}><RefreshCw className="size-4" aria-hidden="true" />Downloading update…<span className="ml-auto tabular-nums">{percent}%</span></span>;
 }

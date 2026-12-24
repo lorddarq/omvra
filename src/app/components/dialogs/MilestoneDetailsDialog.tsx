@@ -16,8 +16,9 @@ import {
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import type { WorkspaceReadModel } from '../../domain/workspaceReadModel';
-import { DialogSurface, DialogSurfaceBody, DialogSurfaceFooter, DialogSurfaceHeader, DialogSurfaceSection } from './DialogSurface';
+import { DialogSurface, DialogSurfaceBody, DialogSurfaceFooter, DialogSurfaceSection } from './DialogSurface';
 import { EmptyStateCard } from '../EmptyStateCard';
+import { EMPTY_STATES } from '../emptyStates';
 import {
   MilestoneLinkedTasksSection,
   MilestoneSummaryCard,
@@ -38,7 +39,6 @@ interface MilestoneDetailsDialogProps {
   readModel?: WorkspaceReadModel;
   onClose: () => void;
   onEdit: (milestone: ProjectMilestone) => void;
-  onDelete?: (milestoneId: string) => void;
   onArchive?: (milestoneId: string) => void;
   onRestore?: (milestoneId: string) => void;
   onTaskClick: (task: Task) => void;
@@ -53,12 +53,10 @@ export function MilestoneDetailsDialog({
   readModel,
   onClose,
   onEdit,
-  onDelete,
   onArchive,
   onRestore,
   onTaskClick,
 }: MilestoneDetailsDialogProps) {
-  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [taskSearchQuery, setTaskSearchQuery] = useState('');
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
@@ -74,7 +72,6 @@ export function MilestoneDetailsDialog({
   const sortedTasks = summary
     ? [...summary.linkedTasks].sort((a, b) => (a.endDate || '').localeCompare(b.endDate || ''))
     : [];
-  const canDelete = Boolean(milestone && onDelete);
   const normalizedNotes = milestone?.notes?.trim() || '';
   const isLongDescription = normalizedNotes.length > 900 || normalizedNotes.split('\n').length > 14;
   const filteredTasks = useMemo(() => {
@@ -99,12 +96,6 @@ export function MilestoneDetailsDialog({
     setIsDescriptionExpanded(false);
     setStartWorkRequest(0);
   }, [isOpen, milestone?.id]);
-
-  const handleDelete = () => {
-    if (!milestone || !onDelete) return;
-    onDelete(milestone.id);
-    setDeleteConfirmOpen(false);
-  };
 
   const handleCopyMilestoneDetails = async () => {
     if (!milestone || !summary) return;
@@ -190,15 +181,14 @@ export function MilestoneDetailsDialog({
     <>
       <Dialog open={isOpen} onOpenChange={onClose}>
         <DialogSurface
-          showClose={false}
-          overlayClassName="omvra-settings-overlay"
+          tint="none"
           className="h-[min(1600px,calc(100vh-2rem))] w-[min(837px,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] gap-0 overflow-hidden p-0 sm:max-w-none"
         >
           <div className="sr-only">
             <DialogTitle>{milestone?.title || 'Roadmap milestone'}</DialogTitle>
             <DialogDescription>Review milestone details, linked tasks, and dependency context.</DialogDescription>
           </div>
-          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-black/6 px-8 py-5">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-ink/6 px-8 py-5">
             <div className="min-w-0">
               <h2 className="break-words text-[18px] font-normal tracking-[-0.02em] text-[var(--omvra-color-text-secondary)] [overflow-wrap:anywhere]">
                 {milestone?.title || 'Roadmap milestone'}
@@ -226,7 +216,7 @@ export function MilestoneDetailsDialog({
           </div>
 
           {milestone && summary && (
-            <DialogSurfaceBody className="flex min-h-0 flex-1 flex-col gap-8 overflow-y-auto bg-white px-8 py-8">
+            <DialogSurfaceBody className="flex min-h-0 flex-1 flex-col gap-8 overflow-y-auto bg-card px-8 py-8">
               <MilestoneSummaryCard
                 projects={milestoneProjects}
                 summary={summary}
@@ -247,53 +237,32 @@ export function MilestoneDetailsDialog({
                     </Button>
                   ) : null}
                 </div>
-                <DialogSurfaceSection className={`relative overflow-hidden rounded-[12px] border border-black/10 bg-white px-4 py-4 shadow-none ${isLongDescription && !isDescriptionExpanded ? 'max-h-[300px]' : ''}`}>
-                  {normalizedNotes ? (
+                {normalizedNotes ? (
+                  <DialogSurfaceSection className={`relative overflow-hidden rounded-[12px] border border-ink/10 bg-card px-4 py-4 shadow-none ${isLongDescription && !isDescriptionExpanded ? 'max-h-[300px]' : ''}`}>
                     <MarkdownContent content={normalizedNotes} />
-                  ) : (
-                    <div className="text-[12px] leading-6 text-[var(--omvra-color-text-secondary)]">No description provided.</div>
-                  )}
-                </DialogSurfaceSection>
+                  </DialogSurfaceSection>
+                ) : (
+                  <EmptyStateCard compact {...EMPTY_STATES.milestoneDescription} onAction={() => onEdit(milestone)} />
+                )}
                 {isLongDescription && !isDescriptionExpanded && (
-                  <div className="-mt-[30px] h-8 rounded-b-xl bg-gradient-to-b from-white/0 to-white" aria-hidden="true" />
+                  <div className="-mt-[30px] h-8 rounded-b-xl bg-gradient-to-b from-card/0 to-card" aria-hidden="true" />
                 )}
               </section>
 
-              {sortedTasks.length > 0 && filteredTasks.length === 0 ? (
-                <section className="space-y-6">
-                  <h3 className="text-[14px] font-semibold text-[var(--omvra-color-text-secondary)]">Dependencies</h3>
-                  <div className="space-y-1">
-                    <label htmlFor="milestone-task-search" className="text-[12px] font-medium text-[var(--omvra-color-text-secondary)]">
-                      Search task:
-                    </label>
-                    <Input
-                      id="milestone-task-search"
-                      value={taskSearchQuery}
-                      onChange={(event) => setTaskSearchQuery(event.target.value)}
-                      placeholder="Task name"
-                    />
-                  </div>
-                  <EmptyStateCard
-                    compact
-                    title="No linked tasks match this search"
-                    description="Try a different task title or dependency keyword."
-                  />
-                </section>
-              ) : (
-                <MilestoneLinkedTasksSection
-                  tasks={filteredTasks}
-                  lateTaskIds={lateTaskIds}
-                  statusColumns={statusColumns}
-                  searchQuery={taskSearchQuery}
-                  onSearchQueryChange={setTaskSearchQuery}
-                  onTaskClick={onTaskClick}
-                />
-              )}
+              <MilestoneLinkedTasksSection
+                tasks={filteredTasks}
+                lateTaskIds={lateTaskIds}
+                statusColumns={statusColumns}
+                searchQuery={taskSearchQuery}
+                onSearchQueryChange={setTaskSearchQuery}
+                onTaskClick={onTaskClick}
+                onLinkTasks={() => onEdit(milestone)}
+              />
             </DialogSurfaceBody>
           )}
-          {milestone && <MilestoneExecutionAction milestone={milestone} tasks={tasks} projects={milestoneProjects} trigger={null} openRequest={startWorkRequest} />}
+          {milestone && <MilestoneExecutionAction milestone={milestone} tasks={tasks} projects={milestoneProjects} trigger={null} openRequest={startWorkRequest} onLinkTasks={() => onEdit(milestone)} />}
 
-          <DialogSurfaceFooter className="border-t-0 bg-white px-8 pb-6 pt-2">
+          <DialogSurfaceFooter className="border-t-0 bg-card px-8 pb-6 pt-2">
             <Button
               type="button"
               variant="outline"
@@ -301,37 +270,6 @@ export function MilestoneDetailsDialog({
               onClick={onClose}
             >
               Close
-            </Button>
-          </DialogSurfaceFooter>
-        </DialogSurface>
-      </Dialog>
-
-      <Dialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
-        <DialogSurface
-          showClose={false}
-          overlayClassName="omvra-settings-overlay"
-          className="max-w-[430px]"
-        >
-          <DialogSurfaceHeader
-            title="Delete milestone?"
-            description="This removes the milestone and clears milestone-linked dependency wiring from the affected tasks."
-            className="border-b-0"
-          />
-          <DialogSurfaceFooter className="border-t-0 bg-white pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setDeleteConfirmOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={handleDelete}
-            >
-              Delete milestone
             </Button>
           </DialogSurfaceFooter>
         </DialogSurface>

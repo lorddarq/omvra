@@ -69,7 +69,7 @@ export function McpActivityLogSection({
           description="Use a connected agent or refresh after activity starts to see the latest requests and results."
         />
       ) : (
-        <div className="max-h-[422px] overflow-y-auto rounded-xl bg-[#f7f7f8] px-3 py-3">
+        <div className="max-h-[422px] overflow-y-auto rounded-xl bg-[light-dark(#f7f7f8,var(--omvra-color-surface-subtle))] px-3 py-3">
           {auditLog.map((entry) => (
             <ActivityLogEntry key={entry.auditId} entry={entry} />
           ))}
@@ -78,7 +78,7 @@ export function McpActivityLogSection({
 
       <div className="space-y-3">
         <div className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">Status</div>
-        <div className="rounded-xl bg-[#fafafa] px-3 py-3 text-xs leading-4 text-[var(--omvra-color-text-secondary)]">
+        <div className="rounded-xl bg-[var(--omvra-color-surface-subtle)] px-3 py-3 text-xs leading-4 text-[var(--omvra-color-text-secondary)]">
           <p>{listenerStatusLabel}</p>
           <p>{connectionStatusLabel}</p>
           <p>{tokenExpiryLabel}</p>
@@ -156,9 +156,9 @@ function McpAuditSummaryCard({ summary }: { summary: McpAuditSummary | null }) {
 
 function SummaryMetric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg bg-[#f7f7f8] px-2.5 py-2">
+    <div className="rounded-lg bg-[light-dark(#f7f7f8,var(--omvra-color-surface-subtle))] px-2.5 py-2">
       <div className="text-[11px] leading-4 text-[var(--omvra-color-text-secondary)]">{label}</div>
-      <div className="text-sm font-semibold leading-5 text-[#3f3f46]">{value}</div>
+      <div className="text-sm font-semibold leading-5 text-[light-dark(#3f3f46,var(--omvra-color-text-body))]">{value}</div>
     </div>
   );
 }
@@ -182,7 +182,7 @@ function ActivityActionButton({
 
 function ActivityLogEntry({ entry }: { entry: McpAuditEntry }) {
   return (
-    <div className="border-b border-[#e5e7eb] py-3 last:border-b-0 last:pb-0 first:pt-0">
+    <div className="border-b border-[light-dark(#e5e7eb,var(--omvra-color-border-default))] py-3 last:border-b-0 last:pb-0 first:pt-0">
       <div className="space-y-0.5 text-xs leading-4 text-[var(--omvra-color-text-secondary)]">
         <p>{entry.toolName || entry.method || entry.type || 'mcp_event'}</p>
         {entry.outcome && <p>{entry.outcome}</p>}

@@ -27,16 +27,20 @@ test('AppMainViews ignores shell-only updates but renders changed view inputs', 
     currentView: 'timeline',
     frame: { viewRefreshKey: 0, timelineContainerRef: {}, kanbanContainerRef: {} },
     timeline: { onTimelineScroll: () => undefined },
+    calendar: { showCompleted: false },
     kanban: { onKanbanTaskClick: () => undefined },
     roadmap: { onRoadmapTaskClick: () => undefined },
+    workflows: { onWorkflowsStateChange: () => undefined },
   } as any;
 
   const rebuiltByShellPoll = {
     ...shared,
     frame: { ...shared.frame },
     timeline: { ...shared.timeline },
+    calendar: { ...shared.calendar },
     kanban: { ...shared.kanban },
     roadmap: { ...shared.roadmap },
+    workflows: { ...shared.workflows },
   };
   assert.equal(areAppMainViewsPropsEqual(shared, rebuiltByShellPoll), true);
 
@@ -45,6 +49,7 @@ test('AppMainViews ignores shell-only updates but renders changed view inputs', 
     currentView: 'kanban',
   };
   assert.equal(areAppMainViewsPropsEqual(shared, changedViewInput), false);
+  assert.equal(areAppMainViewsPropsEqual(shared, { ...rebuiltByShellPoll, calendar: { showCompleted: true } }), false);
 });
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -439,6 +444,7 @@ test('useViewState exposes hydrated timeline state on first render and preserves
   try {
     const hydratedStates: AllViewStates = {
       loops: { zoom: 1, panX: 0, panY: 0 },
+      calendar: { mode: 'month', date: '2026-03-09' },
       timeline: {
         scrollLeft: 320,
         collapsedSwimlanes: ['project-1'],

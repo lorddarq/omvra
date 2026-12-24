@@ -12,12 +12,12 @@
 .reserved-slot--kanban-column {
   position: relative;
   display: flex;
-  width: 320px;
+  width: 18.75rem;
   flex-shrink: 0;
   align-items: stretch;
   justify-content: center;
   border-color: rgb(147 197 253);
-  border-radius: 0.75rem;
+  border-radius: 0.5rem;
   background: rgb(59 130 246 / 0.2);
 }
 
@@ -30,8 +30,8 @@
 .reserved-slot--timeline-task {
   position: absolute;
   z-index: 30;
-  height: 2rem;
-  border-radius: 0.375rem;
+  height: 34px;
+  border-radius: 0.5rem;
   background: rgb(59 130 246 / 0.3);
   box-shadow:
     0 1px 2px rgb(15 23 42 / 0.08),

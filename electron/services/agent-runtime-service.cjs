@@ -14,6 +14,7 @@ const ACP_PROTOCOL_VERSION = 1;
 const DEFAULT_TIMEOUT_MS = 8_000;
 const MAX_PROMPT_LENGTH = 4_000;
 const MAX_HANDOFF_RECORDS = 200;
+const LOCAL_MODES = ['acp-local-stdio', 'claude-stream-json-stdio', 'codex-app-server-stdio'];
 
 function cleanWorkspacePath(value) {
   if (typeof value !== 'string' || !value.trim()) throw new Error('workspacePath is required.');
@@ -82,20 +83,13 @@ function runBoundedCliProbe(spawnProcess, command, args, { workspacePath, timeou
   });
 }
 
-async function testConnection(store, payload, options = {}) {
-  const resolution = resolveProfile(store, payload);
-  if (!resolution.ok) return resolution;
-  const { profile } = resolution;
-  if (!['acp-local-stdio', 'claude-stream-json-stdio', 'codex-app-server-stdio'].includes(profile.integrationMode)) {
-    return { ok: false, state: 'unsupported', profile, error: 'Connection testing is only available for local stdio runtime profiles.' };
-  }
-  const isClaudeStreamJson = profile.integrationMode === 'claude-stream-json-stdio';
-  const workspacePath = cleanWorkspacePath(payload.workspacePath);
+/** Starts the app of one profile and asks what it can do. It saves nothing, so it also works for a connection that is still being set up. */
+async function probeConnection(profile, workspacePath, options = {}) {
   const spawnProcess = options.spawnProcess || spawn;
   const now = options.now || (() => new Date().toISOString());
   const timeoutMs = options.timeoutMs || DEFAULT_TIMEOUT_MS;
   const observedAt = now();
-  if (isClaudeStreamJson) {
+  if (profile.integrationMode === 'claude-stream-json-stdio') {
     try {
       const versionOutput = await runBoundedCliProbe(spawnProcess, profile.executablePath, [...(profile.fixedArgs || []), '--version'], { workspacePath, timeoutMs, runtimeName: 'Claude Code' });
       const helpOutput = await runBoundedCliProbe(spawnProcess, profile.executablePath, [...(profile.fixedArgs || []), '--help'], { workspacePath, timeoutMs, runtimeName: 'Claude Code' });
@@ -106,13 +100,10 @@ async function testConnection(store, payload, options = {}) {
         adapterVersion: versionOutput.trim().slice(0, 128) || null, providerName: 'anthropic', modelOrMode: null,
         agentCapabilities: { streamJson: true, sessionResume: true, modelSelection: true }, modelSelection: 'supported', models: [], authMethodCount: 0, observedAt, state: 'ready',
       };
-      persistObservation(store, profile.id, observation);
-      return { ok: true, state: 'ready', profile, source: resolution.source, observation };
+      return { ok: true, state: 'ready', observation };
     } catch (error) {
       const state = error.code === 'ENOENT' ? 'missing' : error.state || 'unavailable';
-      const observation = observationFromError(Object.assign(error, { state }), observedAt);
-      persistObservation(store, profile.id, observation);
-      return { ok: false, state, error: error.message, profile, source: resolution.source, observation };
+      return { ok: false, state, error: error.message, observation: observationFromError(Object.assign(error, { state }), observedAt) };
     }
   }
 
@@ -135,16 +126,25 @@ async function testConnection(store, payload, options = {}) {
       authMethodCount: negotiated.authMethods?.length || (signedOut ? 1 : 0), observedAt,
       state: signedOut ? 'signed-out' : 'ready',
     };
-    persistObservation(store, profile.id, observation);
-    return { ok: !signedOut, state: observation.state, ...(signedOut ? { error: profile.integrationMode === 'codex-app-server-stdio' ? 'Codex requires sign-in.' : 'The ACP agent requires sign-in.' } : {}), profile, source: resolution.source, observation };
+    return { ok: !signedOut, state: observation.state, ...(signedOut ? { error: profile.integrationMode === 'codex-app-server-stdio' ? 'Codex requires sign-in.' : 'The ACP agent requires sign-in.' } : {}), observation };
   } catch (error) {
     const state = error.code === 'ACP_RUNTIME_MISSING' ? 'missing' : error.code === 'ACP_PROTOCOL_INCOMPATIBLE' ? 'incompatible' : 'unavailable';
-    const observation = observationFromError(Object.assign(error, { state }), observedAt);
-    persistObservation(store, profile.id, observation);
-    return { ok: false, state, error: error.message, profile, source: resolution.source, observation };
+    return { ok: false, state, error: error.message, observation: observationFromError(Object.assign(error, { state }), observedAt) };
   } finally {
     client?.close();
   }
+}
+
+async function testConnection(store, payload, options = {}) {
+  const resolution = resolveProfile(store, payload);
+  if (!resolution.ok) return resolution;
+  const { profile } = resolution;
+  if (!LOCAL_MODES.includes(profile.integrationMode)) {
+    return { ok: false, state: 'unsupported', profile, error: 'Connection testing is only available for local stdio runtime profiles.' };
+  }
+  const result = await probeConnection(profile, cleanWorkspacePath(payload.workspacePath), options);
+  persistObservation(store, profile.id, result.observation);
+  return { ...result, profile, source: resolution.source };
 }
 
 async function openExternalHandoff(store, payload, options = {}) {
@@ -202,4 +202,4 @@ async function openExternalHandoff(store, payload, options = {}) {
   return { ok: true, state: 'handoff-opened', profile, source: resolution.source, handoff };
 }
 
-module.exports = { ACP_PROTOCOL_VERSION, MAX_PROMPT_LENGTH, getState, openExternalHandoff, testConnection };
+module.exports = { ACP_PROTOCOL_VERSION, MAX_PROMPT_LENGTH, getState, openExternalHandoff, persistObservation, probeConnection, runBoundedCliProbe, testConnection };

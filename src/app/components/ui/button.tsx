@@ -28,6 +28,7 @@ const buttonVariants = cva("omvra-button", {
       lg: "omvra-button--lg",
       icon: "omvra-button--icon",
       "icon-sm": "omvra-button--icon-sm",
+      round: "omvra-button--round",
     },
   },
   defaultVariants: {

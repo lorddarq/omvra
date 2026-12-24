@@ -646,6 +646,22 @@ test('goals.lifecycle exposes governed revision-checked and idempotent commands'
   ]);
 });
 
+test('skills.list and skills.get read the folders set in Settings, after their checks', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'omvra-configured-skills-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(root, 'house.md'), '# House');
+  fs.writeFileSync(path.join(root, 'odd.md'), '# Odd');
+  fs.writeFileSync(path.join(root, 'manifest.json'), JSON.stringify({ schemaVersion: 1, skills: [
+    { skillId: 'house', path: 'house.md', trustStatus: 'trusted' }, { skillId: 'odd', path: 'odd.md' },
+  ] }));
+  const store = makeStoreFromFixture('workspace-basic', { [PREFERENCES_KEY]: { mcpAgentAccessEnabled: true, skillRoots: [{ root }] } });
+  const dispatch = createRequestDispatcher(store, { skillsRoot: path.resolve(__dirname, '../../src/skills') });
+  const call = (name, args) => dispatch({ jsonrpc: '2.0', id: name, method: 'tools/call', params: { name, arguments: args } }, makeReq());
+  assert.ok(call('skills.list', {}).result.structuredContent.skills.some(skill => skill.skillId === 'house' && skill.source === 'omvra-configured'));
+  assert.equal(call('skills.get', { skillId: 'house' }).result.structuredContent.content, '# House');
+  assert.equal(call('skills.get', { skillId: 'odd' }).error.code, -32602);
+});
+
 test('goals.lifecycle uses the configured skill root when the bundled root is unavailable', () => {
   const bundledRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'omvra-bundled-skills-'));
   const configuredRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'omvra-configured-skills-'));

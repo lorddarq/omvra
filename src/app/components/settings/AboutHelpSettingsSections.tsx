@@ -206,7 +206,7 @@ export function AboutSettingsSection({
           <h4 id="about-version-title" className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">
             Version
           </h4>
-          <div className="rounded-xl bg-[#fafafa] px-4 py-3">
+          <div className="rounded-xl bg-[var(--omvra-color-surface-subtle)] px-4 py-3">
             <InfoRow label="App version" value={versionInfo.appVersion} />
             <InfoRow label="MCP version" value={versionInfo.mcpVersion} />
             <InfoRow label="Build" value={versionInfo.build} />
@@ -229,7 +229,7 @@ export function AboutSettingsSection({
               {updateBadge.label}
             </span>
           </div>
-          <div className="space-y-3 rounded-xl bg-[#fafafa] px-4 py-3">
+          <div className="space-y-3 rounded-xl bg-[var(--omvra-color-surface-subtle)] px-4 py-3">
             <div className="flex flex-wrap gap-2">
               <Button variant={updateChannel === 'stable' ? 'secondary' : 'ghost'} aria-pressed={updateChannel === 'stable'}
                 type="button"
@@ -256,13 +256,13 @@ export function AboutSettingsSection({
                 </p>
               ) : null}
               {updateState.error ? (
-                <p className="text-[#c40000]">{updateState.error}</p>
+                <p className="text-[light-dark(#c40000,var(--omvra-color-feedback-danger))]">{updateState.error}</p>
               ) : null}
               {installBlocked ? (
-                <p className="text-[#8a5a00]">Export a backup before installing this release candidate.</p>
+                <p className="text-[light-dark(#8a5a00,var(--omvra-color-feedback-warning))]">Export a backup before installing this release candidate.</p>
               ) : null}
               {backupExportedAt ? (
-                <p className="text-[#138a39]">Backup exported for this update.</p>
+                <p className="text-[light-dark(#138a39,var(--omvra-color-feedback-positive))]">Backup exported for this update.</p>
               ) : null}
             </div>
 
@@ -352,7 +352,7 @@ export function AboutSettingsSection({
               Share ideas, questions, and issues with the person building Omvra.
             </p>
           </div>
-          <div className="flex items-center justify-between gap-4 rounded-xl bg-[#fafafa] px-4 py-3">
+          <div className="flex items-center justify-between gap-4 rounded-xl bg-[var(--omvra-color-surface-subtle)] px-4 py-3">
             <div className="flex min-w-0 items-center gap-3">
               <img
                 src={profilePicture}
@@ -512,7 +512,7 @@ function formatUpdateDate(value: string) {
 
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="grid min-h-8 grid-cols-[minmax(0,1fr)_auto] items-center gap-4 border-b border-black/[0.04] last:border-b-0">
+    <div className="grid min-h-8 grid-cols-[minmax(0,1fr)_auto] items-center gap-4 border-b border-ink/[0.04] last:border-b-0">
       <span className="min-w-0 truncate text-xs leading-4 text-[var(--omvra-color-text-muted)]">{label}</span>
       <span className="max-w-[260px] truncate text-right text-xs font-semibold leading-4 text-[var(--omvra-color-text-secondary)]">{value}</span>
     </div>
@@ -560,7 +560,7 @@ function ResourceList({ title, children }: { title: string; children: ReactNode 
       <h4 id={`${title.toLowerCase()}-title`} className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">
         {title}
       </h4>
-      <div className="overflow-hidden rounded-xl bg-[#fafafa]">
+      <div className="overflow-hidden rounded-xl bg-[var(--omvra-color-surface-subtle)]">
         {children}
       </div>
     </section>
@@ -582,9 +582,9 @@ function ResourceRow({
     <button
       type="button"
       onClick={() => openExternal(resource.url)}
-      className="flex min-h-12 w-full items-center gap-3 border-b border-black/[0.04] px-4 py-3 text-left outline-none last:border-b-0 hover:bg-[#f4f4f5] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--omvra-color-focus)]"
+      className="flex min-h-12 w-full items-center gap-3 border-b border-ink/[0.04] px-4 py-3 text-left outline-none last:border-b-0 hover:bg-[light-dark(#f4f4f5,var(--omvra-color-surface-muted))] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--omvra-color-focus)]"
     >
-      {icon && <span className="flex size-5 shrink-0 items-center justify-center text-[#797981]">{icon}</span>}
+      {icon && <span className="flex size-5 shrink-0 items-center justify-center text-[light-dark(#797981,var(--omvra-color-text-secondary))]">{icon}</span>}
       <span className="min-w-0 flex-1 truncate text-sm font-medium leading-5 text-[var(--omvra-color-text-secondary)]">{resource.title}</span>
       <ExternalLink className="size-3.5 shrink-0 text-[var(--omvra-color-text-muted)]" />
     </button>
@@ -593,8 +593,8 @@ function ResourceRow({
 
 function FaqRow({ faq }: { faq: HelpFaq }) {
   return (
-    <details className="group border-b border-black/[0.04] last:border-b-0">
-      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 px-4 py-3 text-left outline-none hover:bg-[#f4f4f5] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--omvra-color-focus)] [&::-webkit-details-marker]:hidden">
+    <details className="group border-b border-ink/[0.04] last:border-b-0">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 px-4 py-3 text-left outline-none hover:bg-[light-dark(#f4f4f5,var(--omvra-color-surface-muted))] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--omvra-color-focus)] [&::-webkit-details-marker]:hidden">
         <span className="min-w-0 flex-1 text-sm font-medium leading-5 text-[var(--omvra-color-text-secondary)]">{faq.question}</span>
         <ChevronRight className="size-4 shrink-0 text-[var(--omvra-color-text-muted)] transition-transform group-open:rotate-90" />
       </summary>

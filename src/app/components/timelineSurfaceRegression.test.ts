@@ -11,7 +11,7 @@ test('[Timeline task bar] a long task title truncates instead of clipping or ove
   const source = readComponent('DraggableTimelineTask.tsx');
   assert.match(
     source,
-    /<div ref=\{dragHandleRef\} className="flex min-w-0 flex-1 items-center gap-2 h-full">/,
+    /<div ref=\{dragHandleRef\} className="flex h-full min-w-0 flex-1 items-center">/,
     'The draggable content wrapper needs min-w-0 or a long title cannot shrink below its intrinsic width, forcing the bar to overflow',
   );
   assert.match(
@@ -22,7 +22,7 @@ test('[Timeline task bar] a long task title truncates instead of clipping or ove
   assert.match(
     source,
     /timeline-task-priority shrink-0/,
-    'The priority bullet must stay shrink-0 so a narrow bar squeezes the title, not the priority indicator, out of view',
+    'The priority icon must stay shrink-0 so a narrow bar squeezes the title, not the priority indicator, out of view',
   );
 });
 
@@ -48,7 +48,8 @@ test('[Timeline accessibility] dates, task state, keyboard date editing, and the
   for (const action of ['Edit', 'Start work', 'Delete', 'Duplicate']) {
     assert.match(taskSource, new RegExp(`>${action}<|\\n\\s*${action}\\n`), `The task context menu must preserve ${action}`);
   }
-  assert.match(headerSource, /weekday: 'long'[\s\S]*year: 'numeric'[\s\S]*month: 'long'/, 'Day headers must announce a complete calendar date');
+  assert.match(headerSource, /<DayHeaderCell /);
+  assert.match(readComponent('headers/DayHeaderCell.tsx'), /weekday: 'long'[\s\S]*year: 'numeric'[\s\S]*month: 'long'/, 'Day headers must announce a complete calendar date');
   assert.match(scrollbarSource, /role="scrollbar"[\s\S]*tabIndex=\{0\}[\s\S]*onKeyDown=\{handleKeyDown\}/, 'The custom scrollbar must be focusable and keyboard operable');
   assert.match(timelineSource, /if \(e\.key !== 'Escape'\) return;[\s\S]*setTaskResizePreview\(null\);[\s\S]*setResizingTask\(null\);/, 'Escape must cancel an active pointer resize without committing dates');
   const timelineStyles = readFileSync(resolve(componentsDirectory, '../../styles/timeline.css'), 'utf8');

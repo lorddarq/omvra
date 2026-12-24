@@ -176,7 +176,8 @@ export function buildTimelineTrackPlan(
   rowIds: string[],
   mode: TimelineTrackPlanMode,
   trackHeight: number,
-  minimumRowHeight: number
+  minimumRowHeight: number,
+  rowPadding = 0
 ): TimelineTrackPlan {
   const tasksByRow = new Map<string, Task[]>(rowIds.map(rowId => [rowId, []]));
 
@@ -198,7 +199,7 @@ export function buildTimelineTrackPlan(
     const trackCount = rowTasks.length > 0
       ? Math.max(...Object.values(trackAssignments)) + 1
       : 1;
-    const height = Math.max(minimumRowHeight, trackCount * trackHeight);
+    const height = Math.max(minimumRowHeight, trackCount * trackHeight + rowPadding * 2);
 
     const row = {
       index,
@@ -353,4 +354,16 @@ export function getMaxTrackCount(
   }
 
   return maxTracks;
+}
+
+export const TIMELINE_BAR_HEIGHT = 34;
+/** From this width a bar's title follows the view, so it can still be read halfway along the bar. */
+export const LONG_BAR_WIDTH = 600;
+export const TIMELINE_TRACK_HEIGHT = 42;
+/** Space above the first track and below the last one. */
+export const TIMELINE_ROW_PADDING = 4;
+
+/** Where a bar starts in its row. Bars, drop previews and drag slots all use this. */
+export function getTimelineBarTop(trackIndex: number, trackHeight = TIMELINE_TRACK_HEIGHT): number {
+  return TIMELINE_ROW_PADDING + trackIndex * trackHeight + (trackHeight - TIMELINE_BAR_HEIGHT) / 2;
 }

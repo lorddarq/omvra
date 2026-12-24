@@ -46,7 +46,7 @@ export function McpCommandBlock({
       <pre
         className={cn(
           'max-w-full overflow-x-auto rounded-md border p-3 text-xs text-[var(--omvra-color-text-body)]',
-          variant === 'subtle' ? 'bg-white' : 'bg-gray-50'
+          variant === 'subtle' ? 'bg-card' : 'bg-gray-50'
         )}
       >
         {command}

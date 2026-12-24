@@ -110,18 +110,14 @@ export function DraggableSwimlaneLabel({
   return (
     <div
       ref={ref}
-      className={`timeline-swimlane-label flex flex-col justify-center px-5 py-3 group transition-[opacity] duration-150 ${
-        isDragging ? 'opacity-40' : ''
-      }`}
+      className={`timeline-swimlane-label ${isDragging ? 'opacity-40' : ''}`}
       style={{ 
         width: `${leftColWidth}px`, 
-        height: `${rowHeight || 48}px`, 
-        boxSizing: 'border-box', 
-        minHeight: `${rowHeight || 48}px`,
+        height: rowHeight,
         ...projectVisual.accentStyle,
       } as CSSProperties}
     >
-      <div className="flex items-center justify-between w-full gap-2">
+      <div className="flex h-[34px] w-full items-center gap-2">
         <div
           ref={dragHandleRef}
           className="timeline-swimlane-drag-handle cursor-move flex-shrink-0"
@@ -137,20 +133,14 @@ export function DraggableSwimlaneLabel({
         
         {mode === 'people' ? (
           <>
-            <div className="flex items-center gap-3 flex-1 min-w-0">
-              <div className="timeline-person-avatar w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0">
-                {personKind === 'agentic' ? <AgentIcon className="w-4 h-4" /> : <UserIcon className="w-4 h-4" />}
-              </div>
-              <div className="min-w-0">
-                <div className="text-sm font-semibold text-[var(--omvra-color-text-body)] truncate">{swimlane.name}</div>
-              </div>
-            </div>
-            <span className="text-xs text-[var(--omvra-color-text-secondary)] whitespace-nowrap flex-shrink-0">{taskCount} {taskCount === 1 ? 'task' : 'tasks'}</span>
+            {personKind === 'agentic' ? <AgentIcon className="timeline-person-icon" /> : <UserIcon className="timeline-person-icon" />}
+            <span className="timeline-swimlane-name">{swimlane.name}</span>
+            <span className="timeline-swimlane-count">{taskCount} {taskCount === 1 ? 'task' : 'tasks'}</span>
           </>
         ) : (
           <>
             <ProjectIcon className="size-4 shrink-0" style={projectVisual.iconStyle} />
-            <span className="min-w-0 flex-1 truncate pr-7 text-sm font-normal text-black">{swimlane.name}</span>
+            <span className="timeline-swimlane-name">{swimlane.name}</span>
           </>
         )}
 

@@ -1,3 +1,5 @@
+import { APPEARANCE_OPTIONS, type Appearance } from '../utils/appearance';
+import type { SkillFallback, SkillRoot } from '../utils/skillRoots';
 import type { PersonUpdates } from '../hooks/usePeopleActions';
 import { Input } from './ui/input';
 import type { AutoArchivePolicy } from '../types';
@@ -24,6 +26,7 @@ import { McpActivityLogSection } from './settings/McpDiagnosticsSections';
 import { PeopleManagementSections } from './settings/PeopleSettingsSections';
 import { Switch } from './ui/switch';
 import { Button } from './ui/button';
+import { NativeSelect } from './ui/native-select';
 import { AgentRuntimeSettings } from './settings/AgentRuntimeSettings';
 import { useWorkspaceSelector } from '../store/workspaceStore.tsx';
 
@@ -35,9 +38,11 @@ interface PreferencesPanelProps {
   showCompletedTimelineTasks: boolean;
   cleanupGoalArtifacts: boolean;
   goalAuditArchiveDirectory: string;
-  externalSkillsDirectory: string;
+  skillRoots: SkillRoot[];
+  skillFallback: SkillFallback;
   customScrollbarsEnabled: boolean;
   condensedUI: boolean;
+  appearance: Appearance;
   goalPolicy: GoalPolicyV1;
   executionLoadStatusIds: TaskStatus[];
   pipelineLoadStatusIds: TaskStatus[];
@@ -51,7 +56,9 @@ interface PreferencesPanelProps {
   onShowCompletedTimelineTasksChange: (show: boolean) => void;
   onCleanupGoalArtifactsChange: (enabled: boolean) => void;
   onGoalAuditArchiveDirectoryChange: (directory: string) => void;
-  onExternalSkillsDirectoryChange: (directory: string) => void;
+  onSkillRootsChange: (roots: SkillRoot[]) => void;
+  onSkillFallbackChange: (fallback: SkillFallback) => void;
+  onAppearanceChange: (appearance: Appearance) => void;
   onCustomScrollbarsEnabledChange: (enabled: boolean) => void;
   onCondensedUIChange: (enabled: boolean) => void;
   onGoalPolicyChange: (updates: {
@@ -113,9 +120,11 @@ export function PreferencesPanel({
   showCompletedTimelineTasks,
   cleanupGoalArtifacts,
   goalAuditArchiveDirectory,
-  externalSkillsDirectory,
+  skillRoots,
+  skillFallback,
   customScrollbarsEnabled,
   condensedUI,
+  appearance,
   goalPolicy,
   executionLoadStatusIds,
   pipelineLoadStatusIds,
@@ -129,7 +138,9 @@ export function PreferencesPanel({
   onShowCompletedTimelineTasksChange,
   onCleanupGoalArtifactsChange,
   onGoalAuditArchiveDirectoryChange,
-  onExternalSkillsDirectoryChange,
+  onSkillRootsChange,
+  onSkillFallbackChange,
+  onAppearanceChange,
   onCustomScrollbarsEnabledChange,
   onCondensedUIChange,
   onGoalPolicyChange,
@@ -334,7 +345,18 @@ export function PreferencesPanel({
   return (
     <SettingsPanel isOpen={isOpen} onClose={onClose} initialAnchor={initialAnchor}>
       <GeneralSettingsSection>
-        <div className="flex items-center justify-between gap-4 border-b border-black/5 pb-4">
+        <div className="flex items-center justify-between gap-4 border-b border-ink/5 pb-4">
+          <div>
+            <label htmlFor="appearance" className="block text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">Appearance</label>
+            <p className="mt-1 text-xs leading-4 text-[var(--omvra-color-text-secondary)]">
+              Choose light or dark colors, or follow this computer&apos;s setting.
+            </p>
+          </div>
+          <NativeSelect id="appearance" className="w-fit" value={appearance} onChange={event => onAppearanceChange(event.target.value as Appearance)}>
+            {APPEARANCE_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </NativeSelect>
+        </div>
+        <div className="flex items-center justify-between gap-4 border-b border-ink/5 pb-4">
           <div>
             <div className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">Condensed UI</div>
             <p className="mt-1 text-xs leading-4 text-[var(--omvra-color-text-secondary)]">
@@ -343,7 +365,7 @@ export function PreferencesPanel({
           </div>
           <Switch aria-label="Condensed UI" checked={condensedUI} onCheckedChange={onCondensedUIChange} />
         </div>
-        <div className="flex items-center justify-between gap-4 border-b border-black/5 pb-4">
+        <div className="flex items-center justify-between gap-4 border-b border-ink/5 pb-4">
           <div>
             <div className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">Custom horizontal scrollbars</div>
             <p className="mt-1 text-xs leading-4 text-[var(--omvra-color-text-secondary)]">
@@ -356,7 +378,7 @@ export function PreferencesPanel({
             onCheckedChange={onCustomScrollbarsEnabledChange}
           />
         </div>
-        <div className="flex items-center justify-between gap-4 border-b border-black/5 pb-4">
+        <div className="flex items-center justify-between gap-4 border-b border-ink/5 pb-4">
           <div>
             <div className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">Performance logging</div>
             <p className="mt-1 text-xs leading-4 text-[var(--omvra-color-text-secondary)]">
@@ -386,9 +408,11 @@ export function PreferencesPanel({
       <WorkflowSettingsSection
         cleanupGoalArtifacts={cleanupGoalArtifacts}
         goalAuditArchiveDirectory={goalAuditArchiveDirectory}
-        externalSkillsDirectory={externalSkillsDirectory}
+        skillRoots={skillRoots}
+        skillFallback={skillFallback}
         onGoalAuditArchiveDirectoryChange={onGoalAuditArchiveDirectoryChange}
-        onExternalSkillsDirectoryChange={onExternalSkillsDirectoryChange}
+        onSkillRootsChange={onSkillRootsChange}
+        onSkillFallbackChange={onSkillFallbackChange}
         onCleanupGoalArtifactsChange={onCleanupGoalArtifactsChange}
         goalPolicy={goalPolicy}
         onGoalPolicyChange={onGoalPolicyChange}
@@ -624,7 +648,7 @@ function PreferenceColorField({
           type="color"
           value={pickerValue}
           onChange={(event) => onChange(event.target.value)}
-          className="h-9 w-12 rounded-xl border border-black/10 bg-white p-1"
+          className="h-9 w-12 rounded-xl border border-ink/10 bg-card p-1"
         />
         <Input className="min-w-0 flex-1"
           type="text"

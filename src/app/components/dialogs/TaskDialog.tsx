@@ -28,6 +28,7 @@ import { TaskDependenciesSection } from '../TaskDependenciesSection';
 import { AnchoredPanel, AnchoredPanelSection } from '../AnchoredPanel';
 import { DialogSurface } from './DialogSurface';
 import { EmptyStateCard } from '../EmptyStateCard';
+import { EMPTY_STATES, noSearchMatch } from '../emptyStates';
 import { taskEditIconSelectClassName } from '../taskFormStyles';
 import { TASK_PRIORITY_ICONS } from '../taskPriorityIcons';
 import { NodesIcon } from '../icons/NodesIcon';
@@ -418,10 +419,9 @@ export function TaskDialog({
       if (!nextOpen && !isAssignmentOpen) onClose();
     }}>
       <DialogSurface
-        showClose={false}
+        tint="none"
         aria-describedby={undefined}
-        overlayClassName="omvra-settings-overlay"
-        className="flex h-[min(920px,calc(100vh-2rem))] min-h-0 w-[min(837px,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden rounded-[24px] border-0 bg-white p-2 shadow-[0_2px_8px_rgba(0,0,0,0.10),0_-6px_12px_rgba(0,0,0,0.10),0_14px_28px_rgba(0,0,0,0.10)] sm:max-w-none"
+        className="flex h-[min(920px,calc(100vh-2rem))] min-h-0 w-[min(837px,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden rounded-[24px] border-0 bg-card p-2 shadow-[0_2px_8px_rgba(0,0,0,0.10),0_-6px_12px_rgba(0,0,0,0.10),0_14px_28px_rgba(0,0,0,0.10)] sm:max-w-none"
       >
         <DialogTitle className="sr-only">{task ? 'Edit Task' : 'Create Task'}</DialogTitle>
         <DialogDescription className="sr-only">
@@ -448,7 +448,7 @@ export function TaskDialog({
                 )}
               </div>
               {overwriteWarning.length > 0 && (
-                <p role="alert" className="flex min-w-0 items-start gap-1.5 text-xs leading-4 text-[#b45309]">
+                <p role="alert" className="flex min-w-0 items-start gap-1.5 text-xs leading-4 text-[light-dark(#b45309,var(--omvra-color-feedback-warning))]">
                   <AlertTriangle aria-hidden="true" className="mt-0.5 size-3 shrink-0" />
                   <span>{describeTaskFields(overwriteWarning)} changed while you were editing. Update again to replace the newer version, or cancel to keep it.</span>
                 </p>
@@ -717,7 +717,7 @@ export function TaskDialog({
                     return (
                       <label
                         key={swimlane.id}
-                        className="flex h-10 cursor-pointer items-center gap-2 border-b border-black/[0.06] px-3 last:border-b-0 hover:bg-[#71717a]/5"
+                        className="flex h-10 cursor-pointer items-center gap-2 border-b border-ink/[0.06] px-3 last:border-b-0 hover:bg-[#71717a]/5"
                       >
                         <TaskCheckboxControl
                           checked={isChecked}
@@ -739,17 +739,12 @@ export function TaskDialog({
                           }}
                         />
                         <FolderIcon className="size-4 shrink-0 text-[var(--omvra-color-text-secondary)]" />
-                        <span className="min-w-0 flex-1 truncate text-sm font-medium text-[#3f3f46]">{swimlane.name}</span>
+                        <span className="min-w-0 flex-1 truncate text-sm font-medium text-[light-dark(#3f3f46,var(--omvra-color-text-body))]">{swimlane.name}</span>
                       </label>
                     );
                   })
                 ) : (
-                  <EmptyStateCard
-                    compact
-                    icon={<FolderIcon className="size-4 text-[var(--omvra-color-text-secondary)]" />}
-                    title={`No projects match "${projectSearchQuery}"`}
-                    description="Try a different project name or clear the search to see all available timeline projects."
-                  />
+                  <EmptyStateCard compact {...noSearchMatch('projects', projectSearchQuery)} onAction={() => setProjectSearchQuery('')} />
                 )}
               </FeatheredScrollList>
 
@@ -836,7 +831,7 @@ export function TaskDialog({
               const roadmapStage = column?.roadmapStage ?? defaults.roadmapStage;
               const loadClassification = column?.loadClassification ?? defaults.loadClassification;
               return (
-                <div className="mt-3 rounded-xl border border-black/5 bg-[#f7f7f8] px-3 py-2 text-xs leading-5 text-[var(--omvra-color-text-secondary)]">
+                <div className="mt-3 rounded-xl border border-ink/5 bg-[light-dark(#f7f7f8,var(--omvra-color-surface-subtle))] px-3 py-2 text-xs leading-5 text-[var(--omvra-color-text-secondary)]">
                   <div className="font-medium text-[var(--omvra-color-text-body)]">Derived from “{column?.title ?? status}”</div>
                   <div>Roadmap: {ROADMAP_STAGES.find(item => item.value === roadmapStage)?.label}</div>
                   <div>Workload: {LOAD_CLASSIFICATIONS.find(item => item.value === loadClassification)?.label}</div>
@@ -892,7 +887,7 @@ export function TaskDialog({
               </div>
 
               {attachments.length > 0 ? (
-                <div className="max-h-72 space-y-1 overflow-y-auto rounded-xl border border-[#71717a]/10 bg-white p-2">
+                <div className="max-h-72 space-y-1 overflow-y-auto rounded-xl border border-[#71717a]/10 bg-card p-2">
                   {attachments.map(attachment => {
                     const sizeLabel = formatAttachmentSize(attachment.size);
                     const isMissing = attachmentAvailabilityByPath[attachment.path] === false;
@@ -932,12 +927,7 @@ export function TaskDialog({
                   })}
                 </div>
               ) : (
-                <EmptyStateCard
-                  compact
-                  icon={<AttachmentIcon className="size-4" />}
-                  title="No files attached"
-                  description="Add files here to keep source material, exports, and supporting artifacts attached while editing."
-                />
+                <EmptyStateCard compact {...EMPTY_STATES.taskFilesEditor} />
               )}
             </div>
           </AnchoredPanelSection>

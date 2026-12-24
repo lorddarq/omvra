@@ -170,7 +170,7 @@ process.on('exit', () => {
   })()`);
   const notice = text => js(`document.body.textContent.includes(${JSON.stringify(text)})`);
 
-  await js(`document.querySelector('[aria-label="Switch to Kanban view"]').click()`);
+  await js(`document.querySelector('.app-sidebar [aria-label="Kanban"]').click()`);
   // Only one card is needed; the first open task is task-1.
   await openTask();
   await typeTitle('Saved task 1');
@@ -216,7 +216,7 @@ process.on('exit', () => {
   assert.deepEqual(await js('window.electron.agentRuntime.sessions.workHistory()'), { ok: true, sessions: [], attempts: [] });
   passed.push('The interface can read the agent work history');
 
-  await js(`document.querySelector('[aria-label="Open preferences"]').click()`);
+  await js(`document.querySelector('.app-sidebar [aria-label="Settings"]').click()`);
   await pause(800);
   const storageTab = `[...document.querySelectorAll('button,[role=tab]')].find(item => /^(storage|data)/i.test(item.textContent.trim().replace(/^[a-z0-9-]*(?=[A-Z])/, '')))`;
   if (await js(`Boolean(${storageTab})`)) await js(`${storageTab}.click()`);

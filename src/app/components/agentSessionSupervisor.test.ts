@@ -73,7 +73,7 @@ test('the supervisor owns a live session registry and a reopenable active-sessio
   assert.match(source, /workspacePath \|\| task\.repositoryFolder \|\| project\?\.repositoryFolder/);
   assert.match(execution, /result\.error === 'ACP_SESSION_NOT_FOUND'/);
   assert.match(execution, /onOpenChange=\{nextOpen => \{ setOpen\(nextOpen\); if \(!nextOpen\) setStartRequested\(false\); \}\}/);
-  assert.match(execution, /onVisibilityChange\?\.\(open\)/);
+  assert.match(execution, /onVisibilityChange\?\.\(open && agentSetup === false\)/);
   assert.match(execution, /if \(!open \|\| !startRequested \|\| loading \|\| !sessionLoaded \|\| operationBusy\) return/);
   const milestone = readComponent('MilestoneExecutionAction.tsx');
   assert.match(milestone, /getSessionAttentionState/);

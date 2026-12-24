@@ -9,6 +9,7 @@ import { primaryDeliveryAttention, type DeliveryControl, type DeliveryOutput } f
 import {
   agentRuntimeWorkspaceSourceLabel,
   resolveAgentRuntimeWorkspace,
+  resolveConfiguredAgentWorkspace,
   type AgentRuntimeWorkspaceResolution,
 } from '../utils/agentRuntimeWorkspace';
 import {
@@ -19,6 +20,7 @@ import { TaskSessionComposer } from './TaskSessionComposer';
 import { RuntimePermissionCard, requestValueKey, type RuntimePermissionField, type RuntimePermissionRequest } from './RuntimePermissionCard';
 import { buildPermissionResponse } from './runtimePermissionResponse';
 import { ExecutionNotice } from './ExecutionNotice';
+import { AgentSetupWizard, type AgentSetupTask } from './AgentSetupWizard';
 import { getAttentionState } from '../utils/attention';
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from './ui/sheet';
 import { measurePerformanceOperation } from '../services/performanceLogging.ts';
@@ -151,6 +153,10 @@ export function TaskExecutionAction({ task, repositoryFolder, trigger, openReque
   const activityRef = useRef<HTMLDivElement>(null);
   const [awayFromLatest, setAwayFromLatest] = useState(false);
   const refreshSequence = useRef(0);
+  // Null until it is known if an agent is connected; the panel waits for that so it never flashes behind the wizard.
+  const [agentSetup, setAgentSetup] = useState<AgentSetupTask | false | null>(null);
+  const [setupsFinished, setSetupsFinished] = useState(0);
+  useEffect(() => { if (!open) setAgentSetup(null); }, [open]);
   const taskAlreadyComplete = task.status === 'done';
 
   const activeContribution = task.collaboration?.contributions?.find(contribution => contribution.state === 'working');
@@ -171,8 +177,8 @@ export function TaskExecutionAction({ task, repositoryFolder, trigger, openReque
   };
 
   useEffect(() => {
-    onVisibilityChange?.(open);
-  }, [onVisibilityChange, open]);
+    onVisibilityChange?.(open && agentSetup === false);
+  }, [agentSetup, onVisibilityChange, open]);
 
   useEffect(() => {
     onBindingChange?.(binding?.id);
@@ -188,10 +194,10 @@ export function TaskExecutionAction({ task, repositoryFolder, trigger, openReque
   }, [onOpenRequestHandled, openRequest, startOnOpenRequest]);
 
   useEffect(() => {
-    if (!open || !window.electron?.agentRuntime) return;
+    if (!open) return;
+    if (!window.electron?.agentRuntime) { setAgentSetup(false); return; }
     let cancelled = false;
     setLoading(true);
-    setSessionLoaded(false);
     setError(null);
     setWorkspace(null);
     setResolution(null);
@@ -210,14 +216,25 @@ export function TaskExecutionAction({ task, repositoryFolder, trigger, openReque
         const mcpCapabilities = await window.electron.mcp.getCapabilities();
         if (!cancelled) setMcpReadOnly(mcpCapabilities.ok ? Boolean(mcpCapabilities.data?.readOnly) : null);
         const canonicalWorkspace = await window.electron.agentRuntime.resolveTaskWorkspace(task.id);
+        const projectId = task.projectIds?.[0] || task.swimlaneId;
+        const resolutionResult = await window.electron.agentRuntime.resolve({ projectId });
+        if (startRequested && resolutionResult.value?.state === 'missing') {
+          const configured = resolveConfiguredAgentWorkspace(
+            task.repositoryFolder,
+            canonicalWorkspace.ok ? canonicalWorkspace.value?.repositoryFolder || repositoryFolder : repositoryFolder,
+            state.defaults?.globalWorkspacePath,
+          );
+          const sources: Record<string, string> = { 'task-override': 'the task', 'project-default': 'the task’s project', 'global-default': 'your settings' };
+          if (!cancelled) setAgentSetup({ title: task.title, folder: configured?.workspacePath || '', folderSource: configured ? sources[configured.source] : '' });
+          return;
+        }
+        if (!cancelled) setAgentSetup(false);
         const resolvedWorkspace = resolveAgentRuntimeWorkspace(
           task.repositoryFolder,
           canonicalWorkspace.ok ? canonicalWorkspace.value?.repositoryFolder || repositoryFolder : repositoryFolder,
           state.defaults?.globalWorkspacePath,
         );
         if (!cancelled) setWorkspace(resolvedWorkspace);
-        const projectId = task.projectIds?.[0] || task.swimlaneId;
-        const resolutionResult = await window.electron.agentRuntime.resolve({ projectId });
         if (!resolutionResult.ok || !resolutionResult.value) throw new Error(resolutionResult.error || 'The selected agent connection is unavailable.');
         const resolved = resolutionResult.value as RuntimeResolution;
         if (!cancelled) setResolution(resolved);
@@ -233,14 +250,16 @@ export function TaskExecutionAction({ task, repositoryFolder, trigger, openReque
       } catch (caught) {
         if (!cancelled) reportRuntimeError('preflight', caught, 'Checks before starting failed.');
       } finally {
-        if (!cancelled) setLoading(false);
+        // Any other outcome, a failure included, is explained in the panel.
+        if (!cancelled) { setLoading(false); setAgentSetup(current => current ?? false); }
       }
     })();
     return () => { cancelled = true; };
-  }, [open, repositoryFolder, startableContribution?.id, task.__mcpRevision, task.id, task.projectIds, task.repositoryFolder, task.swimlaneId, taskAlreadyComplete]);
+  }, [open, setupsFinished, repositoryFolder, startableContribution?.id, task.__mcpRevision, task.id, task.projectIds, task.repositoryFolder, task.swimlaneId, taskAlreadyComplete]);
 
   useEffect(() => {
     if (!open) return;
+    setSessionLoaded(false);
     void refreshSession();
     // Lifecycle only: output and activity arrive through the supervisor's bounded projection.
     const unsubscribe = window.electron?.agentRuntime?.sessions?.onEvent?.((payload) => {
@@ -674,23 +693,35 @@ export function TaskExecutionAction({ task, repositoryFolder, trigger, openReque
         <Play />
         {activeAttempt ? 'Open supervision' : 'Start work'}
       </ContextMenuItem>}
-      <Sheet open={open} onOpenChange={nextOpen => { setOpen(nextOpen); if (!nextOpen) setStartRequested(false); }}>
+      <AgentSetupWizard
+        open={open && Boolean(agentSetup)}
+        task={agentSetup || undefined}
+        onClose={() => { setStartRequested(false); setOpen(false); }}
+        onConnected={() => {
+          // The checks run again with the new connection, and the pending start then begins the one session.
+          setPreflight(null);
+          setStartRequested(true);
+          setAgentSetup(false);
+          setSetupsFinished(count => count + 1);
+        }}
+      />
+      <Sheet open={open && agentSetup === false} onOpenChange={nextOpen => { setOpen(nextOpen); if (!nextOpen) setStartRequested(false); }}>
         <SheetContent
-          className="omvra-settings-sheet !bottom-2 !left-auto !right-2 !top-2 !h-auto !w-[min(650px,calc(100vw-16px))] !translate-x-0 !translate-y-0 gap-0 overflow-hidden rounded-[24px] border border-slate-200 bg-white p-0 shadow-[0_12px_32px_rgba(0,0,0,0.07)] sm:max-w-none"
+          className="omvra-settings-sheet !bottom-2 !left-auto !right-2 !top-2 !h-auto !w-[min(650px,calc(100vw-16px))] !translate-x-0 !translate-y-0 gap-0 overflow-hidden rounded-[24px] border border-slate-200 bg-card p-0 shadow-[0_12px_32px_rgba(0,0,0,0.07)] sm:max-w-none"
           overlayClassName="omvra-settings-overlay"
           showClose={false}
         >
           <SheetHeader className="shrink-0 flex-row items-center justify-between gap-3 px-[18px] pb-2 pt-[18px] text-left">
             <SheetTitle className="min-w-0 truncate text-sm font-medium tracking-[-0.14px] text-[var(--omvra-color-text-body)]" title={task.title}>{task.title}</SheetTitle>
             <SheetDescription className="sr-only">{executionDescription}</SheetDescription>
-            <SheetClose aria-label="Minimize supervision" className="flex shrink-0 items-center gap-1 rounded-lg bg-black/5 px-2 py-1.5 text-xs font-semibold text-[var(--omvra-color-text-secondary)] outline-none hover:bg-black/10 focus-visible:ring-2 focus-visible:ring-[var(--omvra-color-focus)]">
+            <SheetClose aria-label="Minimize supervision" className="flex shrink-0 items-center gap-1 rounded-lg bg-ink/5 px-2 py-1.5 text-xs font-semibold text-[var(--omvra-color-text-secondary)] outline-none hover:bg-ink/10 focus-visible:ring-2 focus-visible:ring-[var(--omvra-color-focus)]">
               <Minimize2 className="size-4" strokeWidth={1.25} aria-hidden="true" />Minimize
             </SheetClose>
           </SheetHeader>
           <div ref={activityRef} onScroll={event => { const node = event.currentTarget; setAwayFromLatest(node.scrollHeight - node.scrollTop - node.clientHeight > 40); }} className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 pb-3 pt-3 text-xs text-[var(--omvra-color-text-body)]" aria-label="Agent activity">
             {!agentOutput && binding?.latestSummary && <p className="rounded-xl bg-muted p-3 text-sm">{binding.latestSummary}</p>}
-            {agentOutput && <div className="rounded-xl bg-white p-3 shadow-[0_1px_3px_rgba(0,0,0,0.1),0_0_0.5px_1px_rgba(113,113,113,0.15)]">
-              <span className="inline-flex rounded-full bg-[#f9f9f9] px-2 py-1 text-xs shadow-[0_0_1px_1px_rgba(0,0,0,0.15)]">{responseLabel}</span>
+            {agentOutput && <div className="rounded-xl bg-card p-3 shadow-[0_1px_3px_rgba(0,0,0,0.1),0_0_0.5px_1px_rgba(113,113,113,0.15)]">
+              <span className="inline-flex rounded-full bg-[light-dark(#f9f9f9,var(--omvra-color-surface-subtle))] px-2 py-1 text-xs shadow-[0_0_1px_1px_rgba(0,0,0,0.15)]">{responseLabel}</span>
               <p className="mt-5 whitespace-pre-wrap break-words leading-5">{agentOutput}</p>
             </div>}
             {visibleActivity.length ? visibleActivity.map(item => <div key={item.id} className="flex items-start justify-between gap-4" title={item.detail}>
@@ -756,7 +787,7 @@ export function TaskExecutionAction({ task, repositoryFolder, trigger, openReque
             </div>
           </div>
           <div className="shrink-0 space-y-3 px-[18px] pb-[18px]">
-            {authenticationRequired && <div className="max-h-[35vh] overflow-y-auto rounded-xl bg-white p-3.5 text-[var(--omvra-color-text-body)] shadow-[0_0_1px_1px_rgba(0,0,0,0.1),0_6px_14px_rgba(0,0,0,0.05)]">
+            {authenticationRequired && <div className="max-h-[35vh] overflow-y-auto rounded-xl bg-card p-3.5 text-[var(--omvra-color-text-body)] shadow-[0_0_1px_1px_rgba(0,0,0,0.1),0_6px_14px_rgba(0,0,0,0.05)]">
               <div className="flex items-center gap-1 text-sm font-medium"><ShieldCheck className="size-[18px]" strokeWidth={1.25} />Model provider authentication</div>
               <p className="mt-3 text-xs leading-4">Sign in to {resolution?.profile?.name || 'your model provider'} to connect the agent and continue this task.</p>
               {showSignInHelp && <p className="mt-3 text-xs leading-4">Sign in using your provider’s CLI or app on this computer, then select Check connection. Omvra will use that existing sign-in.</p>}
@@ -774,7 +805,7 @@ export function TaskExecutionAction({ task, repositoryFolder, trigger, openReque
               onRespond={(request, action, optionId) => void respondToRequest(request, action, optionId)}
             /></div>}
             <div>
-              <div className="mx-0.5 -mb-2 flex min-h-[39px] flex-wrap items-center justify-between gap-x-2 rounded-t-xl bg-[#eaebec] px-2.5 pb-3 pt-1 text-xs font-medium text-[var(--omvra-color-text-secondary)]">
+              <div className="mx-0.5 -mb-2 flex min-h-[39px] flex-wrap items-center justify-between gap-x-2 rounded-t-xl bg-[light-dark(#eaebec,var(--omvra-color-surface-muted))] px-2.5 pb-3 pt-1 text-xs font-medium text-[var(--omvra-color-text-secondary)]">
                 <div className="flex min-w-0 flex-wrap items-center gap-3" role="status">
                   <span className="inline-flex items-center gap-1.5" title={sessionSummary?.detail || observation?.error}>
                     <span className={`flex size-4 items-center justify-center rounded-full ${presentation.connection === 'Connected' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-slate-400/10 text-[var(--omvra-color-text-muted)]'}`}><span className="size-2 rounded-full bg-current" /></span>{presentation.connection}

@@ -5,17 +5,20 @@ import type { TaskAttachment } from '../types';
 import { AttachmentIcon } from './icons/AttachmentIcon';
 import { FolderIcon } from './icons/FolderIcon';
 import { EmptyStateCard } from './EmptyStateCard';
+import { EMPTY_STATES } from './emptyStates';
 
 interface TaskAttachmentsSectionProps {
   attachments?: TaskAttachment[];
   canReveal: boolean;
   onRevealAttachment: (filePath: string) => void;
+  onAdd?: () => void;
 }
 
 export function TaskAttachmentsSection({
   attachments = [],
   canReveal,
   onRevealAttachment,
+  onAdd,
 }: TaskAttachmentsSectionProps) {
   const [availabilityByPath, setAvailabilityByPath] = useState<Record<string, boolean | undefined>>({});
   const missingCount = attachments.filter(attachment => availabilityByPath[attachment.path] === false).length;
@@ -66,7 +69,7 @@ export function TaskAttachmentsSection({
               <div
                 key={attachment.id}
                 className={`flex min-h-10 min-w-0 items-center justify-between gap-3 rounded-xl border px-3 py-2 ${
-                  isMissing ? 'border-red-100 bg-red-50' : 'border-black/[0.06] bg-white'
+                  isMissing ? 'border-red-100 bg-red-50' : 'border-ink/[0.06] bg-card'
                 }`}
               >
                 <div className="flex min-w-0 items-center gap-2">
@@ -97,12 +100,7 @@ export function TaskAttachmentsSection({
           })}
         </div>
       ) : (
-        <EmptyStateCard
-          compact
-          icon={<AttachmentIcon className="size-4" />}
-          title="No files attached"
-          description="Add files to keep source material and supporting artifacts attached to this task."
-        />
+        <EmptyStateCard compact {...EMPTY_STATES.taskFiles} onAction={onAdd} />
       )}
     </div>
   );

@@ -4,6 +4,7 @@ import { MagnifierIcon } from './icons/MagnifierIcon';
 import type { StatusColumn, Task } from '../types';
 import { getStatusLabel } from '../utils/roadmap';
 import { EmptyStateCard } from './EmptyStateCard';
+import { EMPTY_STATES, noSearchMatch } from './emptyStates';
 import { taskEditLabelClassName } from './taskFormStyles';
 import { TaskCheckboxControl } from './TaskCheckboxControl';
 import { FeatheredScrollList } from './FeatheredScrollList';
@@ -64,23 +65,11 @@ export function TaskDependenciesSection({
       </div>
 
       {!milestoneSelected ? (
-        <EmptyStateCard
-          compact
-          title="Select a milestone first"
-          description="Dependencies are milestone-scoped, so pick a roadmap milestone before choosing predecessor tasks."
-        />
+        <EmptyStateCard compact {...EMPTY_STATES.dependenciesNeedMilestone} />
       ) : dependencyCandidates.length === 0 ? (
-        <EmptyStateCard
-          compact
-          title="No dependency candidates yet"
-          description="Link more tasks to this milestone and they will become available as dependency options here."
-        />
+        <EmptyStateCard compact {...EMPTY_STATES.dependenciesNeedTasks} />
       ) : filteredDependencyCandidates.length === 0 ? (
-        <EmptyStateCard
-          compact
-          title={`No dependencies match "${searchQuery}"`}
-          description="Try a different task title or status to find the milestone dependency you want."
-        />
+        <EmptyStateCard compact {...noSearchMatch('dependencies', searchQuery)} onAction={() => setSearchQuery('')} />
       ) : (
         <FeatheredScrollList
           className="omvra-surface h-[144px] max-h-[368px]"
@@ -91,7 +80,7 @@ export function TaskDependenciesSection({
               return (
                 <label
                   key={candidate.id}
-                  className={`flex h-9 cursor-pointer items-center gap-2 border-b border-black/5 px-3 py-2 text-sm last:border-b-0 ${
+                  className={`flex h-9 cursor-pointer items-center gap-2 border-b border-ink/5 px-3 py-2 text-sm last:border-b-0 ${
                     createsCycle ? 'cursor-not-allowed opacity-60' : 'hover:bg-[#71717a]/5'
                   }`}
                 >
@@ -105,7 +94,7 @@ export function TaskDependenciesSection({
                     <span className="min-w-0 truncate text-xs font-medium leading-5 text-[var(--omvra-color-text-body)]">
                       {candidate.title}
                     </span>
-                    <span className="shrink-0 rounded-full border border-black/10 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-[var(--omvra-color-text-secondary)]">
+                    <span className="shrink-0 rounded-full border border-ink/10 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-[var(--omvra-color-text-secondary)]">
                       {createsCycle ? 'Cycle' : getStatusLabel(statusColumns, candidate.status)}
                     </span>
                   </span>

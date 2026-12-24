@@ -6,6 +6,10 @@ const MANIFEST_NAME = 'manifest.json';
 const DEFAULT_VERSION = '0.0.0';
 const MAX_INSTRUCTION_SKILLS = 12;
 const MAX_INSTRUCTION_SKILL_BYTES = 16 * 1024;
+const CONFIGURED_SOURCE = 'omvra-configured';
+// Where a project folder keeps the skills written for its own code.
+const CODEBASE_SKILL_FOLDERS = ['.agents/skills', '.claude/skills', '.codex/skills'];
+const IGNORED_FOLDERS = new Set(['.git', 'node_modules']);
 
 function getBundledSkillsRoot({ isPackaged = false, appPath = process.cwd(), resourcesPath = process.resourcesPath } = {}) {
   if (typeof arguments[0]?.skillsRoot === 'string' && arguments[0].skillsRoot.trim()) return path.resolve(arguments[0].skillsRoot);
@@ -25,6 +29,16 @@ function normalizeSkillId(value) {
 
 function hashFile(filePath) {
   return `sha256-${crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex')}`;
+}
+
+// A skill file must stay inside its folder, also after links are followed.
+function resolveSkillPath(skill, root) {
+  const skillPath = path.resolve(root, skill.entrypoint || skill.path);
+  const escapes = (file, folder) => file !== folder && !file.startsWith(`${folder}${path.sep}`);
+  if (escapes(skillPath, root) || escapes(fs.realpathSync(skillPath), fs.realpathSync(root))) {
+    throw new Error(`Skill path escapes root: ${skill.skillId}`);
+  }
+  return skillPath;
 }
 
 function normalizeTrustStatus(value, source) {
@@ -78,10 +92,15 @@ function discoverUserSkills(options = {}, source = 'omvra-user') {
   const skills = [];
   const walk = (directory, depth = 0) => {
     if (depth > 2) return;
-    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    const entries = fs.readdirSync(directory, { withFileTypes: true });
+    const isSkillFile = entry => entry.isFile() && entry.name.toLowerCase() === 'skill.md';
+    // The other files beside a SKILL.md are its notes and references, not skills of their own.
+    const skillFolder = depth > 0 && entries.some(isSkillFile);
+    for (const entry of entries) {
       const entryPath = path.join(directory, entry.name);
-      if (entry.isDirectory()) { walk(entryPath, depth + 1); continue; }
-      if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.md')) continue;
+      if (skillFolder && !isSkillFile(entry)) continue;
+      if (entry.isDirectory()) { if (!IGNORED_FOLDERS.has(entry.name)) walk(entryPath, depth + 1); continue; }
+      if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.md') || entry.name.toLowerCase() === 'readme.md') continue;
       const skillId = normalizeSkillId(entry.name.toLowerCase() === 'skill.md' ? path.basename(directory) : entry.name);
       if (skillId) skills.push(normalizeSkill({ skillId, path: path.relative(root, entryPath), stages: [], personas: [], trustStatus: options.trustStatus }, { root, source }));
     }
@@ -94,28 +113,76 @@ function configuredSkillRoots(options = {}) {
   const roots = Array.isArray(options.skillRoots) ? options.skillRoots : [];
   return roots.map((entry, index) => {
     const config = typeof entry === 'string' ? { root: entry } : (entry || {});
-    return { ...config, root: typeof config.root === 'string' ? path.resolve(config.root) : '', source: config.source || 'omvra-configured', precedence: index };
-  }).filter(entry => entry.root && entry.enabled !== false);
+    const root = typeof config.root === 'string' && config.root.trim() ? path.resolve(config.root.trim()) : '';
+    return { ...config, root, source: CONFIGURED_SOURCE, precedence: index };
+  }).filter(entry => entry.root && (options.includeDisabled || entry.enabled !== false));
 }
 
 function listRootSkills(rootConfig) {
-  if (!fs.existsSync(rootConfig.root)) return { skills: [], error: null };
+  const failed = (code, message) => ({ skills: [], error: { code, message, root: rootConfig.root } });
+  if (!fs.existsSync(rootConfig.root)) return failed('ROOT_NOT_FOUND', 'The skill folder was not found.');
   const manifestPath = path.join(rootConfig.root, MANIFEST_NAME);
   if (fs.existsSync(manifestPath)) {
     try {
       const { manifest, manifestPath: resolvedManifestPath } = readManifest(rootConfig.root);
-      return { skills: manifest.skills.map(skill => normalizeSkill(skill, { root: rootConfig.root, source: rootConfig.source, manifestPath: resolvedManifestPath })), error: null };
+      const skills = manifest.skills.map(skill => normalizeSkill(skill, { root: rootConfig.root, source: rootConfig.source, manifestPath: resolvedManifestPath }));
+      // A manifest cannot vouch for a folder that Settings does not trust.
+      const distrusted = rootConfig.trustStatus && rootConfig.trustStatus !== 'trusted';
+      return { skills: distrusted ? skills.map(skill => ({ ...skill, trustStatus: rootConfig.trustStatus })) : skills, error: null };
     } catch (error) {
-      return { skills: [], error: { code: 'INVALID_MANIFEST', message: error.message, root: rootConfig.root } };
+      return failed('INVALID_MANIFEST', error.message);
     }
   }
-  return {
-    skills: discoverUserSkills({
-      root: rootConfig.root,
-      trustStatus: rootConfig.trustStatus || (rootConfig.source === 'omvra-configured' ? 'trusted' : undefined),
-    }, rootConfig.source),
-    error: null,
-  };
+  try {
+    const trustStatus = rootConfig.trustStatus || (rootConfig.source === CONFIGURED_SOURCE ? 'trusted' : undefined);
+    return { skills: discoverUserSkills({ root: rootConfig.root, trustStatus }, rootConfig.source), error: null };
+  } catch (error) {
+    return failed('ROOT_UNREADABLE', error.message);
+  }
+}
+
+function listCodebaseSkills(options = {}) {
+  const folders = Array.isArray(options.repositoryFolders) ? options.repositoryFolders : [];
+  return folders
+    .filter(folder => typeof folder === 'string' && path.isAbsolute(folder.trim()))
+    .flatMap(folder => CODEBASE_SKILL_FOLDERS.map(name => path.join(folder.trim(), name)))
+    .filter(root => fs.existsSync(root))
+    .map(root => listRootSkills({ root, source: 'codebase', trustStatus: 'trusted' }));
+}
+
+function readActualHash(skill) {
+  return skill.entrypoint ? hashFile(resolveSkillPath(skill, skill.root)) : null;
+}
+
+// Two different skills under one id in the same folder: the folder order cannot say which is meant.
+function hasConflict(skill, candidates) {
+  return Boolean(skill.entrypoint) && candidates.some(other => other !== skill && other.root === skill.root
+    && other.skillId === skill.skillId && other.trustStatus === skill.trustStatus && other.integrityHash !== skill.integrityHash);
+}
+
+// What Settings shows for each folder, in the user's order and with the resolver's own rules.
+function inspectSkillRoots(skillRoots) {
+  const seen = new Set();
+  return configuredSkillRoots({ skillRoots, includeDisabled: true }).map(rootConfig => {
+    const enabled = rootConfig.enabled !== false;
+    const { skills, error } = listRootSkills(rootConfig);
+    const inspected = skills.map(skill => {
+      let state = 'ready';
+      if (!isTrusted(skill)) state = 'untrusted';
+      else {
+        try {
+          if (readActualHash(skill) !== skill.integrityHash) state = 'altered';
+        } catch {
+          state = 'unreadable';
+        }
+        if (state === 'ready' && hasConflict(skill, skills)) state = 'conflict';
+        else if (state === 'ready' && seen.has(skill.skillId)) state = 'overridden';
+      }
+      return { skillId: skill.skillId, version: skill.version === DEFAULT_VERSION ? null : skill.version, state };
+    });
+    if (enabled) skills.filter(isTrusted).forEach(skill => seen.add(skill.skillId));
+    return { root: rootConfig.root, enabled, error, skills: inspected };
+  });
 }
 
 function listAvailableSkills(options = {}) {
@@ -137,16 +204,17 @@ function listAvailableSkills(options = {}) {
 }
 
 function readSkillFile(skill, root) {
-  const skillPath = path.resolve(root, skill.entrypoint || skill.path);
-  if (skillPath !== root && !skillPath.startsWith(`${root}${path.sep}`)) throw new Error(`Skill path escapes root: ${skill.skillId}`);
-  return fs.readFileSync(skillPath, 'utf8');
+  return fs.readFileSync(resolveSkillPath(skill, root), 'utf8');
 }
 
 function getAvailableSkill(skillId, options = {}) {
   const normalizedId = normalizeSkillId(skillId);
   if (!normalizedId) return null;
   const skill = listAvailableSkills(options).find(candidate => candidate.skillId === normalizedId);
-  return skill ? { ...skill, content: readSkillFile(skill, skill.root) } : null;
+  if (!skill) return null;
+  // Content from the user's folders goes to an agent only after the same checks a workflow gets.
+  if (skill.source === CONFIGURED_SOURCE && !resolveRequiredSkills([{ skillId: normalizedId }], options).ok) return null;
+  return { ...skill, content: readSkillFile(skill, skill.root) };
 }
 
 function versionCompatible(required, actual) {
@@ -163,10 +231,14 @@ function normalizeRuntimeSkills(skills = []) {
     const normalizedId = normalizeSkillId(value.skillId || value.id || value.name);
     if (!normalizedId) return null;
     return normalizeSkill({ ...value, skillId: normalizedId, trustStatus: 'trusted' }, {
-      root: typeof value.root === 'string' ? path.resolve(value.root) : '',
+      root: typeof value.root === 'string' && value.root ? path.resolve(value.root) : '',
       source: 'agent-runtime',
     });
   }).filter(Boolean);
+}
+
+function isDeniedByRuntime(skill) {
+  return Boolean(skill) && (skill.permissionStatus === 'denied' || skill.permission === 'denied' || skill.available === false);
 }
 
 function extractInstructionSkillIds(value, knownSkillIds = []) {
@@ -231,7 +303,7 @@ function resolveInstructionSkills(instructions, options = {}) {
 
   for (const skillId of requestedSkillIds) {
     const runtimeSkill = runtimeSkills.find(skill => skill.skillId === skillId);
-    if (runtimeSkill && (runtimeSkill.permissionStatus === 'denied' || runtimeSkill.permission === 'denied' || runtimeSkill.available === false)) {
+    if (isDeniedByRuntime(runtimeSkill)) {
       unavailable.push({
         skillId,
         authority: 'runtime-advertised',
@@ -283,6 +355,9 @@ function resolveInstructionSkills(instructions, options = {}) {
   };
 }
 
+// Order: the folders from Settings, then Omvra's own skills, the assigned agent's, the project's
+// code, and last the skills in Omvra's data folder. The same id is looked up in each; a different
+// skill is never offered instead. With fallbackPolicy 'stop' the enabled folders are the only source.
 function resolveRequiredSkills(requirements = [], options = {}) {
   const requested = Array.isArray(requirements) ? requirements : [];
   let bundled = [];
@@ -292,53 +367,83 @@ function resolveRequiredSkills(requirements = [], options = {}) {
   } catch (error) {
     diagnostics.push({ code: 'INVALID_MANIFEST', message: error.message, blocking: false, source: 'omvra-bundled' });
   }
-  const configured = configuredSkillRoots(options).map(root => ({ root, ...listRootSkills(root) }));
-  diagnostics.push(...configured.flatMap(entry => entry.error ? [{ ...entry.error, code: 'INVALID_MANIFEST', blocking: false }] : []));
+  const roots = configuredSkillRoots(options).map(listRootSkills);
+  const codebase = listCodebaseSkills(options);
+  diagnostics.push(...[...roots, ...codebase].flatMap(entry => entry.error ? [{ ...entry.error, blocking: false }] : []));
+  const configured = roots.flatMap(entry => entry.skills);
   const runtime = normalizeRuntimeSkills(options.agentSkills || options.availableSkills);
-  const user = discoverUserSkills(options);
+  const fallbacks = [...bundled, ...runtime.filter(skill => !isDeniedByRuntime(skill)), ...codebase.flatMap(entry => entry.skills), ...discoverUserSkills(options)];
+  const stopAtRoots = roots.length > 0 && options.fallbackPolicy === 'stop';
   const blockingResults = [];
   const skills = [];
   for (const requirement of requested) {
     const skillId = normalizeSkillId(requirement?.skillId);
-    const candidates = [
-      ...configured.flatMap(entry => entry.skills.filter(skill => skill.skillId === skillId)),
-      ...bundled.filter(skill => skill.skillId === skillId),
-      ...runtime.filter(skill => skill.skillId === skillId),
-      ...user.filter(skill => skill.skillId === skillId),
-    ];
-    const compatible = candidates.filter(candidate => versionCompatible(requirement?.version, candidate.version)
+    const block = (code, details = {}) => blockingResults.push({ code, skillId, ...details, blocking: true });
+    const isCompatible = candidate => versionCompatible(requirement?.version, candidate.version)
+      && (!requirement?.source || candidate.source === requirement.source)
       && (!requirement?.stage || candidate.supportedStages.includes(requirement.stage))
-      && (!requirement?.persona || candidate.supportedPersonas.includes(requirement.persona)));
+      && (!requirement?.persona || candidate.supportedPersonas.includes(requirement.persona));
+    const own = configured.filter(skill => skill.skillId === skillId);
+    const fallback = fallbacks.filter(skill => skill.skillId === skillId);
+    const candidates = stopAtRoots ? own : [...own, ...fallback];
+    const compatible = candidates.filter(isCompatible);
     // Trust decides which copy is used, not whether the skill exists. With no trusted copy the
     // first one is still reported as untrusted; a trusted copy that was altered still blocks.
     const skill = compatible.find(isTrusted) || compatible[0];
     if (!skill) {
-      const exists = candidates[0];
-      blockingResults.push({ code: exists ? 'INCOMPATIBLE_SKILL' : 'MISSING_SKILL', skillId, requirement, blocking: true });
+      if (candidates.length > 0) block('INCOMPATIBLE_SKILL', { requirement, found: candidates.map(({ source, version }) => ({ source, version })) });
+      else if (stopAtRoots && fallback.some(isCompatible)) block('FALLBACK_NOT_ALLOWED', { requirement, availableFrom: fallback.find(isCompatible).source });
+      else if (runtime.some(item => item.skillId === skillId && isDeniedByRuntime(item))) block('SKILL_PERMISSION_DENIED', { requirement });
+      else block('MISSING_SKILL', { requirement });
+      continue;
+    }
+    if (hasConflict(skill, compatible)) {
+      block('CONFLICTING_SKILL', {
+        root: skill.root,
+        entrypoints: compatible.filter(item => item.root === skill.root && item.trustStatus === skill.trustStatus).map(item => item.entrypoint),
+      });
       continue;
     }
     let actualHash;
-    if (skill.entrypoint) {
-      try {
-        actualHash = hashFile(path.resolve(skill.root, skill.entrypoint));
-      } catch (error) {
-        blockingResults.push({ code: 'INVALID_MANIFEST', skillId, message: error.message, blocking: true });
-        continue;
-      }
+    try {
+      actualHash = readActualHash(skill);
+    } catch (error) {
+      block('INVALID_MANIFEST', { message: error.message });
+      continue;
     }
     if (actualHash && skill.integrityHash && skill.integrityHash !== actualHash) {
-      blockingResults.push({ code: 'INTEGRITY_FAILURE', skillId, expected: skill.integrityHash, actual: actualHash, blocking: true });
+      block('INTEGRITY_FAILURE', { expected: skill.integrityHash, actual: actualHash });
       continue;
     }
     if (!isTrusted(skill)) {
-      blockingResults.push({ code: 'UNTRUSTED_SKILL', skillId, trustStatus: skill.trustStatus, blocking: true });
+      block('UNTRUSTED_SKILL', { trustStatus: skill.trustStatus });
       continue;
     }
-    skills.push({ skillId, version: skill.version, source: skill.source, root: skill.root, entrypoint: skill.entrypoint, integrityHash: actualHash || skill.integrityHash || null, trustStatus: skill.trustStatus, fallback: skill.source === 'omvra-bundled' && configured.length > 0
-      ? (compatible[0] === skill ? 'configured-root-miss' : 'configured-root-untrusted')
-      : undefined });
+    const usesRoots = own.includes(skill);
+    const shadowed = own.filter(item => item.root !== skill.root && isCompatible(item) && isTrusted(item));
+    if (usesRoots && shadowed.length > 0) {
+      diagnostics.push({ code: 'DUPLICATE_SKILL', skillId, root: skill.root, shadowedRoots: [...new Set(shadowed.map(item => item.root))], blocking: false });
+    }
+    skills.push({
+      skillId,
+      version: skill.version,
+      source: skill.source,
+      root: skill.root,
+      entrypoint: skill.entrypoint,
+      integrityHash: actualHash || skill.integrityHash || null,
+      trustStatus: skill.trustStatus,
+      // Kept so the agent's own skill can be matched again when the contract is rebuilt.
+      ...(skill.source === 'agent-runtime' ? { supportedStages: skill.supportedStages, supportedPersonas: skill.supportedPersonas } : {}),
+      fallback: usesRoots ? undefined : fallbackReason({ roots, own, isCompatible }),
+    });
   }
   return { ok: blockingResults.length === 0, skills, blockingResults, diagnostics };
+}
+
+function fallbackReason({ roots, own, isCompatible }) {
+  if (roots.length === 0) return 'no-configured-roots';
+  if (own.length === 0) return 'configured-root-miss';
+  return own.some(isCompatible) ? 'configured-root-untrusted' : 'configured-root-incompatible';
 }
 
 function collectSkillRequirements(goal) {
@@ -346,4 +451,4 @@ function collectSkillRequirements(goal) {
   return sources.flatMap(value => Array.isArray(value) ? value : value ? [value] : []).filter(item => item && typeof item === 'object' && item.skillId);
 }
 
-module.exports = { getBundledSkillsRoot, getUserSkillsRoot, listBundledSkills, discoverUserSkills, listAvailableSkills, getAvailableSkill, resolveRequiredSkills, resolveInstructionSkills, extractInstructionSkillIds, collectSkillRequirements, normalizeSkill };
+module.exports = { getBundledSkillsRoot, getUserSkillsRoot, listBundledSkills, discoverUserSkills, listAvailableSkills, getAvailableSkill, resolveRequiredSkills, resolveInstructionSkills, inspectSkillRoots, extractInstructionSkillIds, collectSkillRequirements, normalizeSkill };

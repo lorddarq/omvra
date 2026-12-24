@@ -1,6 +1,7 @@
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:is(.dark *):not(.omvra-light-surface *));
 
-:root {
+:root,
+.omvra-light-surface {
   --font-size: 16px;
   --background: var(--omvra-color-surface-default);
   --foreground: var(--omvra-color-text-primary);
@@ -72,6 +73,7 @@
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
+  --color-ink: var(--omvra-color-ink);
   --color-input: var(--input);
   --color-input-background: var(--input-background);
   --color-switch-background: var(--switch-background);
@@ -98,6 +100,15 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+  }
+
+  /* The gap inside a focus ring is white unless told otherwise. */
+  .dark * {
+    --tw-ring-offset-color: var(--omvra-color-surface-default);
+  }
+
+  .omvra-light-surface * {
+    --tw-ring-offset-color: #ffffff;
   }
 
   body {

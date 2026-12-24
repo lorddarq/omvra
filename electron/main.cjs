@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, nativeTheme, shell } = require('electron');
 const { spawnSync } = require('child_process');
 const { randomUUID } = require('crypto');
 const path = require('path');
@@ -23,6 +23,7 @@ const { registerExternalLinkIpcHandlers } = require('./ipc/external-links.cjs');
 const { registerRuntimeIpcHandlers } = require('./ipc/runtime.cjs');
 const { registerAgentRuntimeIpcHandlers } = require('./ipc/agent-runtime.cjs');
 const { registerPerformanceIpcHandlers } = require('./ipc/performance.cjs');
+const { applyAppearance, getWindowBackground } = require('./services/appearance.cjs');
 const { createAgentRuntimeSessionRunner } = require('./services/agent-runtime-session-runner.cjs');
 const { readDefaults: readAgentRuntimeDefaults, resolveProfile: resolveAgentRuntimeProfile } = require('./domain/agent-runtime-profile-service.cjs');
 const { registerTaskContextIpcHandlers } = require('./ipc/task-context.cjs');
@@ -67,7 +68,8 @@ const {
   resolveTaskExecutionContext,
 } = require('./services/workspace-service.cjs');
 const { recordGoalPolicyChangeImpact } = require('./services/goal-policy.cjs');
-const { createGoalLifecycleService } = require('./services/goal-lifecycle-service.cjs');
+const { createGoalLifecycleService, resolveGoalSkills } = require('./services/goal-lifecycle-service.cjs');
+const { readGoalRecords } = require('./services/goal-state-service.cjs');
 const { runDueSchedules } = require('./services/goal-schedule-service.cjs');
 const { createGoalRuntimeService } = require('./services/goal-runtime-service.cjs');
 const { getBundledSkillsRoot } = require('./services/skill-service.cjs');
@@ -502,9 +504,11 @@ function readCurrentMacCodeSignature() {
 }
 
 function createWindow() {
+  applyAppearance(nativeTheme, store.get(PREFERENCES_KEY));
   const win = new BrowserWindow({
     width: 1200,
     height: 800,
+    backgroundColor: getWindowBackground(nativeTheme),
     icon: path.join(__dirname, 'assets', 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -770,6 +774,7 @@ registerStoreIpcHandlers({
   onStoreMutation: (keys) => keys.forEach(key => pendingRendererStoreMutationKeys.add(key)),
   onStoreMutationSettled: () => pendingRendererStoreMutationKeys.clear(),
   onPreferencesSet: (value) => {
+    applyAppearance(nativeTheme, value);
     if (!value?.goalAuditArchiveDirectory) return;
     archiveMcpAuditEntries(store, store.get('omvra.mcp.audit.v1'));
     createGoalLifecycleService({
@@ -846,6 +851,11 @@ registerSkillIpcHandlers({
       userDataPath: app.getPath('userData'),
     };
   },
+  resolveGoalSkills: (goalId, requirements) => resolveGoalSkills(store, readGoalRecords(store).find(goal => goal.id === goalId), {
+    requirements,
+    skillsRoot: getBundledSkillsRoot({ isPackaged: app.isPackaged, appPath: app.getAppPath(), resourcesPath: process.resourcesPath }),
+    userDataPath: app.getPath('userData'),
+  }),
 });
 registerExternalLinkIpcHandlers({ ipcMain, shell });
 registerAgentRuntimeIpcHandlers({

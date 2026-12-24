@@ -13,7 +13,7 @@ export function TodayButton({ onClick, label = 'Today', tooltip = 'Scroll to tod
       <TooltipTrigger asChild>
         <Button
           type="button"
-          variant="ghost"
+          variant="tertiary"
           onClick={onClick}
         >
           {label}

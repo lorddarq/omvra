@@ -195,7 +195,7 @@ const READ_TOOL_DEFINITIONS = [
   },
   {
     name: 'skills.list',
-    description: 'Lists the read-only skills bundled with the local Omvra app, including stage and persona compatibility.',
+    description: 'Lists the skills Omvra can read: the folders turned on in Settings first, then the skills bundled with the app. Includes source, trust, stage and persona compatibility.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
@@ -204,7 +204,7 @@ const READ_TOOL_DEFINITIONS = [
   },
   {
     name: 'skills.get',
-    description: 'Reads one skill from the local Omvra bundled skills catalog by skillId.',
+    description: 'Reads one skill by skillId, from the folders turned on in Settings first, then the skills bundled with Omvra.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,

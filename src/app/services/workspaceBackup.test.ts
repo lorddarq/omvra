@@ -499,3 +499,15 @@ test('a 1.0 backup restored into the 2.0 database equals the same workspace upgr
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test('workspace backup keeps the appearance, skill folders and required skill ids, never the skill files', () => {
+  const skillRoots = [{ root: '/skills/team', source: 'omvra-configured', enabled: false }, { root: '/skills/mine', source: 'omvra-configured' }];
+  const goals = [{ id: 'goal-1', title: 'Goal', elements: [{ id: 'agent-1', type: 'agent', title: 'Agent', requiredSkills: [{ skillId: 'house-style', version: '^1.0.0' }] }] }];
+  const preferences = { ...createDefaultWorkspacePreferences(fallbackStatusColumns), skillRoots, skillFallback: 'stop' as const, appearance: 'dark' as const };
+  const saved = JSON.parse(JSON.stringify(buildWorkspaceBackupPayload({ tasks: [], milestones: [], projects: [], people: [], statusColumns: fallbackStatusColumns, preferences, electronStore: { 'omvra.goals.v1': goals } })));
+  const restored = repairWorkspaceBackupPayload(saved, { fallbackStatusColumns, fallbackPreferences: createDefaultWorkspacePreferences(fallbackStatusColumns) });
+  assert.equal(restored.ok, true);
+  assert.deepEqual([restored.preferences.skillRoots, restored.preferences.skillFallback, restored.preferences.appearance], [skillRoots, 'stop', 'dark']);
+  assert.deepEqual(restored.electronStoreSnapshot['omvra.goals.v1'], goals);
+  assert.doesNotMatch(JSON.stringify(saved), /SKILL\.md|content/i);
+});

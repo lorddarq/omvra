@@ -14,7 +14,6 @@ interface AppSidebarProps {
   collapsed: boolean;
   onCollapsedChange: (collapsed: boolean) => void;
   onOpenPreferences: () => void;
-  onOpenPeople: () => void;
   onOpenAgents: () => void;
 }
 
@@ -32,7 +31,6 @@ export function AppSidebar({
   collapsed,
   onCollapsedChange,
   onOpenPreferences,
-  onOpenPeople,
   onOpenAgents,
 }: AppSidebarProps) {
   const viewEntry = (view: ViewType, label: string, icon: SidebarEntry['icon']): SidebarEntry => ({
@@ -43,7 +41,7 @@ export function AppSidebar({
     [viewEntry('timeline', 'Timeline', TimelineIcon), viewEntry('calendar', 'Calendar', CalendarIcon), viewEntry('kanban', 'Kanban', KanbanIcon)],
     [viewEntry('roadmap', 'Milestones', MilestoneIcon)],
     [
-      { label: 'People', icon: UsersIcon, onSelect: onOpenPeople },
+      viewEntry('people', 'People', UsersIcon),
       { label: 'Agents', icon: AgentIcon, onSelect: onOpenAgents },
     ],
     [viewEntry('loops', 'Workflows', WorkflowsIcon)],
@@ -52,7 +50,7 @@ export function AppSidebar({
   const ToggleIcon = collapsed ? ChevronRight : ChevronLeft;
 
   return (
-    <nav className="app-sidebar" data-collapsed={collapsed || undefined} aria-label="Main">
+    <nav className="app-sidebar" data-collapsed={collapsed || undefined} data-next-to-list={currentView === 'people' || undefined} aria-label="Main">
       <div className="app-sidebar-top">
         {collapsed ? null : <OmvraMark />}
         <Tooltip>

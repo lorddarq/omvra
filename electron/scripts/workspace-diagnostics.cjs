@@ -1,21 +1,14 @@
 #!/usr/bin/env node
 
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
 const Store = require('electron-store');
 const { openWorkspaceForReading } = require('../services/workspace-open.cjs');
-const { resolveWorkspaceUserDataPath } = require('../services/workspace-paths.cjs');
+const { appDataPath, resolveWorkspaceUserDataPath } = require('../services/workspace-paths.cjs');
 
 const APP_NAME = 'Omvra';
 const isDev = process.env.NODE_ENV !== 'production' && process.env.OMVRA_PACKAGED !== '1';
 const storeName = process.env.OMVRA_STORE_NAME || (isDev ? 'omvra-store-dev' : 'omvra-store');
-
-function appDataPath() {
-  if (process.platform === 'darwin') return path.join(os.homedir(), 'Library', 'Application Support');
-  if (process.platform === 'win32') return process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
-  return process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config');
-}
 
 function readGoals(store) {
   const goals = store.get('omvra.goals.v1');

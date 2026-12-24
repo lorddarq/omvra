@@ -87,6 +87,7 @@ Persistence is **electron-store**, not raw browser `localStorage`, and it goes t
 - `omvra.goals.v1`, `omvra.goalExecutions.v1`, `omvra.goalEvidence.v1`, `omvra.goalReconciliations.v1`, `omvra.goalScheduleOccurrences.v1`, `omvra.goalMutationCommands.v1`, `omvra.goalArtifactAudit.v1`, `omvra.goalProjectBindingAudit.v1`
 - `omvra.agentRuntimeProfiles.v1`, `omvra.acpSessionBindings.v1` (agent runtime profiles and live session bindings)
 - `omvra.mcp.audit.v1` (bounded, redacted MCP audit log)
+- `omvra.mcpConnectedApps.v1` (apps that connected over MCP: name, version, port and times, never a token)
 
 A `__mcpRevision` field on governed records enforces optimistic concurrency for MCP-driven writes — do not bypass it.
 
@@ -125,6 +126,7 @@ A `__mcpRevision` field on governed records enforces optimistic concurrency for 
 
 - `store.cjs` — electron-store get/set/export
 - `attachments.cjs` — file attachment pick/verify/embed
+- `workspace-folder.cjs` — check, link and unlink the folder a workspace is shared through
 - `documents.cjs` — document handling
 - `external-links.cjs` — `open-external` with protocol validation
 - `agent-runtime.cjs` — agent runtime profiles, resolution, preflight, session start/resume/steer/cancel/close/respond, session listing/events
@@ -142,7 +144,7 @@ Business logic behind these registrars lives in `electron/domain/` (pure, heavil
 Two protocols are deliberately kept independent — do not couple them:
 
 1. **Runtime/session protocol** (ACP, Codex app-server, Claude stream-json): local stdio child processes Omvra launches directly and supervises (`electron/services/agent-runtime-protocol-client.cjs`, `agent-runtime-session-runner.cjs`). Carries live turn state, prompts, permission requests, cancellation. A session ending/closing/crashing **never** submits, accepts, or completes task/Goal work — only explicit governed commands do.
-2. **MCP** (`electron/services/mcp-*.cjs`): an HTTP endpoint Omvra exposes so an agent can read/write the workspace under policy (`read_only | task_write | admin` capability profiles). The selected runtime owns its own MCP registry/credentials; Omvra never injects `mcp_servers`/`--mcp-config` beyond exposing its one endpoint, and issues scoped bearer grants per session (`agent-runtime-mcp-grant.cjs`).
+2. **MCP** (`electron/services/mcp-*.cjs`): an HTTP endpoint Omvra exposes so an agent can read/write the workspace under policy (`read_only | task_write | admin` capability profiles). The selected runtime owns its own MCP registry/credentials; Omvra never injects `mcp_servers`/`--mcp-config` beyond exposing its one endpoint, and issues scoped bearer grants per session (`agent-runtime-mcp-grant.cjs`). The service only listens on this computer, and refuses web pages from other sites unless they send a valid token. Access and token are read for every request; only turning it on or off, the host and the port need a restart (`applyMcpSettings` in `useMcpPanelState.ts` does that).
 
 Authoritative contracts:
 - `docs/architecture/acp-runtime-session-lifecycle-contract.md` — runtime profiles, session binding state machine, recovery/crash/cancel rules, MCP ownership boundary

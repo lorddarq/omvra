@@ -38,6 +38,10 @@ function createAgentExecutionPreflightService({
     if (!context.canStart) blockers.push(issue(context.error || 'TASK_CONTEXT_UNAVAILABLE', context.message || 'Task context is unavailable.'));
     else if (!context.ok) warnings.push(issue(context.error || 'TASK_CONTEXT_FALLBACK', context.message || 'Assigned persona context is unavailable; standard operation will be used.'));
 
+    if (context.workspaceResolution?.status === 'link-again') {
+      blockers.push(issue('PROJECT_FOLDER_NOT_LINKED', 'This work uses a folder that was chosen on another computer. Edit the project or task and choose the folder on this one.'));
+    }
+
     const allTasks = listTasks(store);
     const taskById = new Map(allTasks.map(item => [item.id, item]));
     const dependencies = (Array.isArray(task.dependencyIds) ? task.dependencyIds : []).map((dependencyId) => {

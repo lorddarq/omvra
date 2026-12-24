@@ -47,6 +47,7 @@ const {
 } = require('./workspace-service.cjs');
 const { listAvailableSkills, getAvailableSkill } = require('./skill-service.cjs');
 const { createGoalLifecycleService } = require('./goal-lifecycle-service.cjs');
+const { withLocalAttachmentPaths } = require('./workspace-attachments.cjs');
 const { toCanonicalToolName, isKnownWriteToolName } = require('./mcp-registry.cjs');
 const {
   JSON_RPC_ERROR,
@@ -186,7 +187,7 @@ function handleToolCall(store, req, params, { skillsRoot, userSkillsRoot, emitRu
       const { task: _resolvedTask, ...executionContext } = resolved;
       return {
         result: makeToolResult(
-          { ...task, executionContext },
+          { ...withLocalAttachmentPaths(task, store), executionContext },
           { resultText: resolved.executionContract?.text }
         ),
       };

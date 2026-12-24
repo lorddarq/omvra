@@ -332,8 +332,8 @@ export function ConnectMcpScene({ playKey, freezeAt }: SceneProps) {
       <StoryPulse t={t} d={toDesktop} a={1100} b={1650} />
       <div className="omvra-scene-surface omvra-scene-mcp absolute space-y-5" style={{ left: 0, top: 0, width: panelRight, padding: '16px 18px' }}>
         <div className="flex items-center justify-between gap-4"><div className={LABEL_CLASS}>Allow connected agents</div><Switch checked onCheckedChange={noop} /></div>
-        <ReadOnlyCopyField id="ob-mcp-local" label="Local connection" description="Use this when your client supports command-based connections. It avoids ports and tunnels."
-          value="node electron/scripts/mcp-stdio.cjs" copied={t >= 900 && t < 2800} onCopy={noop} />
+        <ReadOnlyCopyField id="ob-mcp-local" label="Connect Claude Code" description="Run this once in Terminal, then start a new session."
+          value="claude mcp add --scope user --transport http omvra http://127.0.0.1:3456/mcp" copied={t >= 900 && t < 2800} onCopy={noop} />
         <CopySettingField id="ob-mcp-url" label="Public URL" description="Use this URL when configuring external agents/tunnels."
           value="http://127.0.0.1:3456/mcp" copied={false} onChange={noop} onCopy={noop} />
       </div>

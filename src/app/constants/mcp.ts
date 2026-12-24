@@ -8,9 +8,14 @@ export function normalizeMcpServerAddress(address?: string): string {
   return trimmed || DEFAULT_MCP_SERVER_ADDRESS;
 }
 
+/** Omvra only accepts connections from this computer. The service checks this again itself. */
+export function isLocalMcpHost(host: string): boolean {
+  return /^(localhost|127(\.\d{1,3}){3})$/i.test(host.trim());
+}
+
 export function normalizeMcpBindHost(host?: string): string {
-  const trimmed = host?.trim();
-  return trimmed || DEFAULT_MCP_BIND_HOST;
+  const trimmed = host?.trim() || '';
+  return isLocalMcpHost(trimmed) ? trimmed : DEFAULT_MCP_BIND_HOST;
 }
 
 export function normalizeMcpPort(port?: number): number {

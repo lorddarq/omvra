@@ -2,7 +2,7 @@ import { type Dispatch, type RefObject, type SetStateAction, useCallback, useEff
 import { normalizeAutoArchivePolicy } from '../../../electron/domain/auto-archive.mjs';
 import type { Person, ProjectMilestone, Task, TaskStatus, TimelineSwimlane } from '../types.ts';
 import { swimlanes as defaultSwimlanes } from '../constants/swimlanes.ts';
-import { buildLocalMcpAddress, DEFAULT_MCP_BIND_HOST, DEFAULT_MCP_PORT } from '../constants/mcp.ts';
+import { buildLocalMcpAddress, DEFAULT_MCP_BIND_HOST, DEFAULT_MCP_PORT, normalizeMcpBindHost } from '../constants/mcp.ts';
 import { shouldBootstrapFromLocalStorage } from '../utils/canonicalHydration.js';
 import { DEFAULT_MARKDOWN_APPEARANCE, sanitizeMarkdownAppearance } from '../utils/markdownAppearance.ts';
 import { getDefaultStatusId } from '../utils/mcpPreferences.ts';
@@ -134,7 +134,7 @@ export function readInitialWorkspaceState(seeds: WorkspaceSeeds): InitialWorkspa
     mcpCapabilityProfile: storedPreferences.mcpCapabilityProfile === 'task_write' || storedPreferences.mcpCapabilityProfile === 'admin'
       ? storedPreferences.mcpCapabilityProfile
       : 'read_only',
-    mcpBindHost: typeof storedPreferences.mcpBindHost === 'string' ? storedPreferences.mcpBindHost : DEFAULT_MCP_BIND_HOST,
+    mcpBindHost: normalizeMcpBindHost(typeof storedPreferences.mcpBindHost === 'string' ? storedPreferences.mcpBindHost : undefined),
     mcpPort: Number.isFinite(Number(storedPreferences.mcpPort)) ? Number(storedPreferences.mcpPort) : DEFAULT_MCP_PORT,
     mcpServerAddress: typeof storedPreferences.mcpServerAddress === 'string'
       ? storedPreferences.mcpServerAddress

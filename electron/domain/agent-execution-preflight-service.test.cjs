@@ -26,7 +26,7 @@ function harness(overrides = {}) {
       profile: { id: input.executionProfileId || 'local', name: 'Local', integrationMode: 'acp-local-stdio', enabled: true },
     }),
     resolveTaskContext: () => ({
-      ok: true, canStart: true, assignee: { id: 'arc', modelPreference: 'ignored' },
+      ok: true, canStart: true, workspaceResolution: state.workspaceResolution, assignee: { id: 'arc', modelPreference: 'ignored' },
       taskContext: { latestCheckpoint: { id: 'checkpoint-1' }, entriesSinceCheckpoint: [{ id: 'decision-1' }], recentHistory: [] },
     }),
     startContributionAttempt: (_store, input) => {
@@ -176,4 +176,11 @@ test('a continued session uses the agent model that applies now', () => {
   assert.equal(service.resolveSessionModel(null, { taskId: 'task-1', executionProfileId: 'local' }), null);
   state.observations.local.models = [{ id: 'gpt-5' }, { id: 'ignored' }];
   assert.equal(service.resolveSessionModel(null, { taskId: 'task-1', executionProfileId: 'local' }), 'ignored');
+});
+
+test('work whose folder was chosen on another computer does not start here', () => {
+  const input = { taskId: 'task-1', contributionId: 'contribution-1', executionProfileId: 'local' };
+  const blocked = harness({ workspaceResolution: { status: 'link-again' } }).service.prepare(null, input);
+  assert.deepEqual(blocked.blockers.map(item => item.code), ['PROJECT_FOLDER_NOT_LINKED']);
+  assert.deepEqual(harness({ workspaceResolution: { status: 'resolved' } }).service.prepare(null, input).blockers, []);
 });

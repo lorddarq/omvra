@@ -44,10 +44,10 @@ const KNOWN_FIELDS: Record<string, Record<string, true>> = {
     blocked: true, priority: true, swimlaneOnly: true, swimlaneId: true, projectIds: true, assigneeId: true,
     collaboration: true, formerContributors: true, project: true, milestoneId: true, dependencyIds: true, parentTaskId: true,
     timeSpentMinutes: true, timeSpentNote: true, timeEntries: true, attachments: true, comments: true,
-    repositoryFolder: true, mcpUpdatedAt: true, mcpLastActor: true, archived: true, archivedAt: true,
+    repositoryFolder: true, needsFolder: true, mcpUpdatedAt: true, mcpLastActor: true, archived: true, archivedAt: true,
   } satisfies Record<keyof Task, true>,
   [SWIMLANES_KEY]: {
-    id: true, name: true, description: true, subtitle: true, color: true, repositoryFolder: true,
+    id: true, name: true, description: true, subtitle: true, color: true, repositoryFolder: true, needsFolder: true,
   } satisfies Record<keyof TimelineSwimlane, true>,
   [PEOPLE_KEY]: {
     id: true, name: true, role: true, kind: true, avatar: true, color: true, agentInstructions: true,

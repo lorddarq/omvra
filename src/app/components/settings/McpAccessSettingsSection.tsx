@@ -1,13 +1,20 @@
-import { Button } from '../ui/button';
-import { RefreshCcw } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { MoreHorizontal, Plug } from 'lucide-react';
+import type { McpServiceResult } from '../../hooks/useMcpPanelState';
 import type { McpHealthCheckResult } from '../../services/mcp/types';
+import { isLocalMcpHost } from '../../constants/mcp';
+import { describeMcpUse, formatLastUsed, getMcpAppState, MCP_ACCESS, removeCommand } from '../../utils/mcpConnections';
+import type { McpPreferencesShape } from '../../utils/mcpPreferences';
+import { McpAccessDialog, McpSetupWizard } from '../McpSetupWizard';
+import { DeleteConfirmDialog } from '../dialogs/DeleteConfirmDialog';
+import { FilesCopyIcon } from '../icons/FilesCopyIcon';
+import { ProviderIcon } from '../icons/ProviderIcons';
+import { Button } from '../ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Switch } from '../ui/switch';
-import { FilesCopyIcon } from '../icons/FilesCopyIcon';
-
-type McpCapabilityProfile = 'read_only' | 'task_write' | 'admin';
 
 interface McpAccessSettingsSectionProps {
   agentAccessEnabled: boolean;
@@ -16,34 +23,54 @@ interface McpAccessSettingsSectionProps {
   port: number;
   accessToken: string;
   accessTokenTtlMinutes: number;
-  capabilityProfile: McpCapabilityProfile;
+  capabilityProfile: McpPreferencesShape['mcpCapabilityProfile'];
   copiedAddress: boolean;
-  copiedStdioCommand: boolean;
+  copiedLocalCommand: boolean;
   listenerStatus: McpListenerStatus | null;
   listenerStatusLabel: string;
   connectionStatusLabel: string;
   tokenExpiryLabel: string;
   restartPending: boolean;
   remoteTokenWarning: string | null;
-  stdioCommand: string;
   healthResult: McpHealthCheckResult | null;
   healthRunning: boolean;
-  onAgentAccessToggle: (enabled: boolean) => void;
+  onApplySettings: (changes: Partial<McpPreferencesShape>) => Promise<McpServiceResult>;
   onAddressChange: (address: string) => void;
-  onBindHostChange: (host: string) => void;
-  onPortChange: (port: number) => void;
   onAccessTokenChange: (token: string) => void;
   onAccessTokenRotate: () => void;
   onAccessTokenTtlMinutesChange: (ttlMinutes: number) => void;
-  onCapabilityProfileChange: (profile: McpCapabilityProfile) => void;
-  onRestartServer: () => void;
+  onRestartServer: () => Promise<void> | void;
   onCopyAddress: () => void;
-  onCopyStdioCommand: () => void;
+  onCopyLocalCommand: (command: string) => void;
   onRunHealthCheck: () => void;
+}
+
+const NO_CONNECTIONS: McpConnections = { apps: [], refusal: null, agentSessionActive: false, localCommand: null };
+
+/** The connected apps, kept current while Settings is open. Null until the first answer. */
+function useMcpConnections() {
+  const [connections, setConnections] = useState<McpConnections | null>(null);
+  useEffect(() => {
+    const mcp = window.electron?.mcp;
+    if (!mcp?.getConnections) { setConnections(NO_CONNECTIONS); return; }
+    let closed = false;
+    const load = () => mcp.getConnections().then(
+      answer => { if (!closed && answer.data) setConnections(answer.data); },
+      () => { if (!closed) setConnections(current => current || NO_CONNECTIONS); },
+    );
+    void load();
+    const stop = mcp.onConnectionsChanged(() => void load());
+    // "Last used" grows old without any event.
+    const timer = setInterval(load, 60_000);
+    return () => { closed = true; stop(); clearInterval(timer); };
+  }, []);
+  return connections;
 }
 
 export const LABEL_CLASS = 'omvra-label';
 export const DESCRIPTION_CLASS = 'text-xs leading-5 text-[var(--omvra-color-text-muted)] text-pretty';
+const CARD_CLASS = 'rounded-2xl bg-[var(--omvra-color-surface-alternate)] p-4';
+
 export function McpAccessSettingsSection({
   agentAccessEnabled,
   address,
@@ -53,81 +80,158 @@ export function McpAccessSettingsSection({
   accessTokenTtlMinutes,
   capabilityProfile,
   copiedAddress,
-  copiedStdioCommand,
+  copiedLocalCommand,
   listenerStatus,
   listenerStatusLabel,
   connectionStatusLabel,
   tokenExpiryLabel,
   restartPending,
   remoteTokenWarning,
-  stdioCommand,
   healthResult,
   healthRunning,
-  onAgentAccessToggle,
+  onApplySettings,
   onAddressChange,
-  onBindHostChange,
-  onPortChange,
   onAccessTokenChange,
   onAccessTokenRotate,
   onAccessTokenTtlMinutesChange,
-  onCapabilityProfileChange,
   onRestartServer,
   onCopyAddress,
-  onCopyStdioCommand,
+  onCopyLocalCommand,
   onRunHealthCheck,
 }: McpAccessSettingsSectionProps) {
+  const connections = useMcpConnections();
+  const apps = connections?.apps || [];
   const tokenActionLabel = accessToken.trim() ? 'Regenerate' : 'Generate';
+  const [wizard, setWizard] = useState<{ startWith?: McpAppKind } | null>(null);
+  const [accessOpen, setAccessOpen] = useState(false);
+  const [removing, setRemoving] = useState<McpConnectedApp | null>(null);
+  /** What to do once the person agrees to interrupt the apps that use Omvra now. */
+  const [interrupting, setInterrupting] = useState<{ use: string; newAddress: boolean; run: () => Promise<void> } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [host, setHost] = useState(bindHost);
+  const [portText, setPortText] = useState(String(port));
+  const [serviceError, setServiceError] = useState('');
+  const [freePort, setFreePort] = useState<number | null>(null);
+  useEffect(() => { setHost(bindHost); setPortText(String(port)); }, [bindHost, port]);
+
+  const apply = async (changes: Partial<McpPreferencesShape>) => {
+    setBusy(true);
+    setServiceError('');
+    setFreePort(null);
+    const result = await onApplySettings(changes);
+    if (!result.success) { setServiceError(result.error || 'The connection service did not start.'); setFreePort(result.freePort || null); }
+    setBusy(false);
+  };
+  /** Asks first when an app or agent session would notice. */
+  const interrupt = async (newAddress: boolean, run: () => Promise<void>) => {
+    const current = (await window.electron?.mcp?.getConnections?.())?.data || connections || NO_CONNECTIONS;
+    const use = listenerStatus?.listening ? describeMcpUse(current) : '';
+    if (use) setInterrupting({ use, newAddress, run });
+    else await run();
+  };
+
+  const nextPort = Number(portText);
+  const hostError = isLocalMcpHost(host) ? '' : 'Use 127.0.0.1 or localhost. Omvra only accepts connections from this computer.';
+  const portError = Number.isInteger(nextPort) && nextPort >= 1 && nextPort <= 65535 ? '' : 'Use a port from 1 to 65535.';
+  const saveAddress = () => {
+    if (busy || hostError || portError || (host.trim() === bindHost && nextPort === port)) return;
+    void interrupt(true, () => apply({ mcpBindHost: host.trim(), mcpPort: nextPort }));
+  };
+  const restart = () => void interrupt(false, async () => {
+    setBusy(true);
+    setServiceError('');
+    await onRestartServer();
+    setBusy(false);
+  });
+  const shownError = serviceError || (agentAccessEnabled && listenerStatus?.status === 'error'
+    ? listenerStatus.errorCode === 'EADDRINUSE' ? `Another app is using port ${listenerStatus.port}.` : listenerStatus.error || 'The connection service did not start.'
+    : '');
 
   return (
-    <div className="space-y-8">
-      <p className="max-w-[440px] text-xs leading-5 text-[var(--omvra-color-text-muted)] text-pretty">
-        Agent access lets connected tools work with this workspace. It is independent from ACP: turning ACP off does not turn off this connection.
-      </p>
-
-      <section className="space-y-5" aria-labelledby="mcp-server-title">
-        <div className="flex items-start justify-between gap-4">
+    <div className="space-y-4">
+      <section className="omvra-surface space-y-2 p-4">
+        <div className="flex items-center justify-between gap-4">
           <div className="min-w-0 space-y-1">
             <div className={LABEL_CLASS}>Allow connected agents</div>
-            <p className={DESCRIPTION_CLASS}>When off, external agent tools cannot access this workspace. ACP remains controlled separately.</p>
+            <p className={DESCRIPTION_CLASS}>When off, external agent tools cannot access this workspace.</p>
           </div>
           <Switch
             checked={agentAccessEnabled}
+            disabled={busy}
             aria-label="Toggle connected agent access"
-            onCheckedChange={onAgentAccessToggle}
-            className="mt-0.5"
+            onCheckedChange={enabled => void apply({ mcpAgentAccessEnabled: enabled })}
           />
         </div>
+        <p className={DESCRIPTION_CLASS}>Turning ACP off does not turn off this connection.</p>
+      </section>
 
-        <div className="space-y-3">
-          <div className="flex items-center justify-between gap-4">
-            <Label id="mcp-server-title" htmlFor="mcp-bind-host">
-              Connection service
-            </Label>
-            <Button variant="link" type="button" onClick={onRestartServer}>
-              <RefreshCcw className="size-4" />
-              Restart
-            </Button>
-          </div>
-          <p className={DESCRIPTION_CLASS}>Change the host or port, then restart the service to apply the connection settings.</p>
-          <div className="grid grid-cols-[minmax(0,1fr)_160px] gap-2 max-sm:grid-cols-1">
-            <Input
-              id="mcp-bind-host"
-              value={bindHost}
-              onChange={(event) => onBindHostChange(event.target.value)}
-              placeholder="127.0.0.1"
-            />
-            <Input
-              id="mcp-port"
-              type="number"
-              min={1}
-              max={65535}
-              value={port}
-              onChange={(event) => onPortChange(Number(event.target.value))}
-              placeholder="3456"
-            />
-          </div>
+      {!connections ? <div className={`${CARD_CLASS} text-xs text-[var(--omvra-color-text-secondary)]`} role="status">Looking for connected apps…</div> : apps.length === 0 ? (
+        <div className="flex flex-col items-center gap-1 rounded-2xl bg-[var(--omvra-color-surface-alternate)] px-4 py-8 text-center">
+          <Plug className="mb-2 size-5 text-[var(--omvra-color-text-secondary)]" strokeWidth={1.25} aria-hidden="true" />
+          <p className="text-sm font-medium text-[var(--omvra-color-text-body)]">No app connected</p>
+          <p className="text-xs text-[var(--omvra-color-text-secondary)]">Connect the agent app you already use.</p>
         </div>
+      ) : (
+        <section className={CARD_CLASS} aria-labelledby="mcp-connected-title">
+          <h3 id="mcp-connected-title" className="text-xs font-medium text-[var(--omvra-color-text-secondary)]">Connected apps</h3>
+          <ul className="mt-2 space-y-1">
+            {apps.map(app => {
+              const state = getMcpAppState(app, listenerStatus, connections.refusal);
+              const detail = `${MCP_ACCESS[capabilityProfile].name} · Last used ${formatLastUsed(app.lastUsedAt)}`;
+              return (
+                <li key={app.id} className="flex items-center gap-3 py-1.5">
+                  <ProviderIcon provider={app.kind} className="size-5 shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[13px] font-medium text-[var(--omvra-color-text-body)]" title={app.name}>{app.name}</p>
+                    <p className="text-xs text-[var(--omvra-color-text-secondary)]">{state.fix || detail}</p>
+                  </div>
+                  <span className={`omvra-pill omvra-tone-${state.tone}`}>{state.label}</span>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" aria-label={`${app.name} actions`}><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onSelect={() => setWizard({ startWith: app.kind })}>Connect again</DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => setAccessOpen(true)}>Change access</DropdownMenuItem>
+                      <DropdownMenuItem variant="destructive" onSelect={() => setRemoving(app)}>Remove from list</DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
+      <Button type="button" variant={apps.length ? 'tertiary' : 'primary'} disabled={!connections || !window.electron?.mcp} onClick={() => setWizard({})}>{apps.length ? 'Connect another app' : 'Connect an app'}</Button>
+
+      <section className={`${CARD_CLASS} space-y-3`} aria-labelledby="mcp-server-title">
+        <div className="space-y-1">
+          <h3 id="mcp-server-title" className={LABEL_CLASS}>Connection service</h3>
+          <p className={DESCRIPTION_CLASS}>A new host or port is used right away. Apps you connected before will need the new address.</p>
+        </div>
+        <form className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2.5" onSubmit={event => { event.preventDefault(); saveAddress(); }}>
+          <div className="space-y-1.5">
+            <Label htmlFor="mcp-bind-host">Bind host</Label>
+            <Input id="mcp-bind-host" value={host} spellCheck={false} aria-invalid={Boolean(hostError)} aria-describedby="mcp-address-error" onChange={event => setHost(event.target.value)} onBlur={saveAddress} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="mcp-port">Port</Label>
+            <Input id="mcp-port" inputMode="numeric" value={portText} aria-invalid={Boolean(portError)} aria-describedby="mcp-address-error" onChange={event => setPortText(event.target.value)} onBlur={saveAddress} />
+          </div>
+          <Button type="button" variant="tertiary" className="mb-0.5" onClick={restart} disabled={busy || !agentAccessEnabled}>Restart</Button>
+          <button type="submit" className="sr-only" tabIndex={-1}>Use this address</button>
+        </form>
+        <p id="mcp-address-error" role="alert" className="text-xs leading-4 text-[var(--omvra-color-feedback-danger)] empty:hidden">{hostError || portError}</p>
+        {shownError && !busy && <div className="omvra-notice omvra-notice--sm omvra-tone-danger flex items-center justify-between gap-3" role="alert">
+          <span>{shownError}</span>
+          {freePort ? <Button type="button" variant="tertiary" onClick={() => void apply({ mcpPort: freePort })}>Use port {freePort}</Button>
+            : <Button type="button" variant="tertiary" onClick={() => void apply({})}>{listenerStatus?.errorCode === 'EADDRINUSE' ? 'Find a free port' : 'Try again'}</Button>}
+        </div>}
+      </section>
+
+      <details>
+        <summary className="cursor-pointer text-sm font-medium text-[var(--omvra-color-text-secondary)]">Advanced settings</summary>
+        <div className="mt-4 space-y-8">
+      <section className="space-y-5" aria-label="Other ways to connect">
         <CopySettingField
           id="mcp-address"
           label="Public URL"
@@ -138,14 +242,14 @@ export function McpAccessSettingsSection({
           onCopy={onCopyAddress}
         />
 
-        <ReadOnlyCopyField
+        {connections?.localCommand && <ReadOnlyCopyField
           id="mcp-stdio-command"
           label="Local connection"
-          description="Use this when your client supports command-based connections. It avoids ports and tunnels."
-          value={stdioCommand}
-          copied={copiedStdioCommand}
-          onCopy={onCopyStdioCommand}
-        />
+          description="Use this when your client supports command-based connections. It needs no address or token, and also works while Omvra is closed."
+          value={connections.localCommand}
+          copied={copiedLocalCommand}
+          onCopy={() => onCopyLocalCommand(connections.localCommand as string)}
+        />}
       </section>
 
       <section className="space-y-5" aria-labelledby="mcp-security-title">
@@ -160,7 +264,7 @@ export function McpAccessSettingsSection({
               {tokenActionLabel}
             </Button>
           </div>
-          <p className={DESCRIPTION_CLASS}>If set, clients must send Authorization: Bearer Token</p>
+          <p className={DESCRIPTION_CLASS}>If set, clients must send Authorization: Bearer Token. A new token stops the old one, so apps need to connect again.</p>
           <div className="relative">
             <Input
               id="mcp-token"
@@ -199,7 +303,7 @@ export function McpAccessSettingsSection({
           <div className="grid grid-cols-[172px_minmax(0,1fr)] items-center gap-3 max-sm:grid-cols-1">
             <Select
               value={capabilityProfile}
-              onValueChange={(value) => onCapabilityProfileChange(value as McpCapabilityProfile)}
+              onValueChange={value => void apply({ mcpCapabilityProfile: value as McpPreferencesShape['mcpCapabilityProfile'] })}
             >
               <SelectTrigger id="mcp-capability-profile">
                 <SelectValue placeholder="Select access" />
@@ -210,9 +314,8 @@ export function McpAccessSettingsSection({
                 <SelectItem value="admin">Admin</SelectItem>
               </SelectContent>
             </Select>
-            <p className={DESCRIPTION_CLASS}>Choose whether connected agents can only read workspace data or also make approved changes.</p>
+            <p className={DESCRIPTION_CLASS}>Choose whether connected agents can only read workspace data or also make approved changes. This applies to every connected app, right away.</p>
           </div>
-          <p className={DESCRIPTION_CLASS}>Restart the connection service after changing.</p>
         </div>
       </section>
 
@@ -251,6 +354,30 @@ export function McpAccessSettingsSection({
           {remoteTokenWarning}
         </p>
       )}
+        </div>
+      </details>
+
+      {wizard && connections && <McpSetupWizard connections={connections} startWith={wizard.startWith} onApply={onApplySettings} onClose={() => setWizard(null)} />}
+      {accessOpen && <McpAccessDialog onApply={onApplySettings} onClose={() => setAccessOpen(false)} />}
+      <DeleteConfirmDialog
+        isOpen={Boolean(removing)}
+        title={`Remove ${removing?.name || 'app'} from the list?`}
+        description={`The app can still connect, and then it shows up again. To stop it, ${removing && removing.kind !== 'other' ? `run ${removeCommand(removing.kind)}` : 'remove Omvra in the app’s own MCP settings'}, or turn off connected agents.`}
+        confirmLabel="Remove"
+        onOpenChange={open => { if (!open) setRemoving(null); }}
+        onCancel={() => setRemoving(null)}
+        onConfirm={() => { if (removing) void window.electron?.mcp?.forgetApp(removing.id); setRemoving(null); }}
+      />
+      <DeleteConfirmDialog
+        isOpen={Boolean(interrupting)}
+        title="Restart the connection service?"
+        description={`${interrupting?.use || ''} ${interrupting?.newAddress ? 'Connections stop working until the apps have the new address.' : 'A request sent during the restart can fail.'}`}
+        confirmLabel="Restart"
+        destructive={false}
+        onOpenChange={open => { if (!open) { setInterrupting(null); setHost(bindHost); setPortText(String(port)); } }}
+        onCancel={() => { setInterrupting(null); setHost(bindHost); setPortText(String(port)); }}
+        onConfirm={() => { const run = interrupting?.run; setInterrupting(null); void run?.(); }}
+      />
     </div>
   );
 }

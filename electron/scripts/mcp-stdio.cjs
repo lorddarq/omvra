@@ -1,16 +1,23 @@
 #!/usr/bin/env node
 
-const Store = require('electron-store');
+const path = require('node:path');
+const Conf = require('conf');
 const { createRequestDispatcher } = require('../services/mcp-http-server.cjs');
 const { getMcpServerConfig } = require('../services/workspace-service.cjs');
 const { openWorkspace } = require('../services/workspace-open.cjs');
-const { resolveWorkspaceUserDataPath } = require('../services/workspace-paths.cjs');
+const { appDataPath, resolveWorkspaceUserDataPath } = require('../services/workspace-paths.cjs');
 const { readMove, readText, workspacePaths } = require('../services/workspace-move.cjs');
 
 const name = process.env.OMVRA_STORE_NAME || (process.env.NODE_ENV === 'development' ? 'omvra-store-dev' : 'omvra-store');
 const isDev = process.env.NODE_ENV === 'development';
-const userDataPath = resolveWorkspaceUserDataPath({ appDataPath: process.env.OMVRA_APP_DATA_PATH || process.env.APPDATA, appName: 'Omvra', isDev });
-const directory = userDataPath || require('node:path').dirname(new Store({ name: `${name}-settings` }).path);
+// electron-store needs Electron, which is missing when the installed app runs this as Node. This is what it wraps.
+class Store extends Conf {
+  constructor({ name: configName, cwd }) { super({ configName, cwd, projectName: 'Omvra' }); }
+}
+const appData = process.env.OMVRA_APP_DATA_PATH || appDataPath();
+const directory = process.env.OMVRA_DATA_FOLDER
+  || resolveWorkspaceUserDataPath({ appDataPath: appData, appName: 'Omvra', isDev })
+  || path.join(appData, 'Omvra');
 const FORWARD_TIMEOUT_MS = 30_000;
 // Replies use standard output, so messages must not.
 const logger = { log: console.error, warn: console.error, error: console.error };

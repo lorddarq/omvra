@@ -50,6 +50,7 @@ const WORKSPACE_FACADE_EXPORTS = [
   'getTaskCollaborationHistory',
   'getTaskContextEntry',
   'getWorkspaceSnapshot',
+  'isLocalMcpHost',
   'isMcpAccessTokenExpired',
   'initializeAgentWorkStorage',
   'isMcpAgentAccessEnabled',
@@ -210,9 +211,11 @@ const IPC_INVOKE_CHANNELS = [
   'goals/reset-execution',
   'goals/update',
   'goals/update-artifacts',
+  'mcp/forget-app',
   'mcp/get-audit-log',
   'mcp/get-audit-summary',
   'mcp/get-capabilities',
+  'mcp/get-connections',
   'mcp/get-listener-status',
   'mcp/restart-server',
   'mcp/workspace/snapshot',
@@ -243,6 +246,10 @@ const IPC_INVOKE_CHANNELS = [
   'updates/get-state',
   'updates/install',
   'updates/set-channel',
+  'workspace-folder/choose',
+  'workspace-folder/link',
+  'workspace-folder/status',
+  'workspace-folder/unlink',
 ].sort();
 
 function read(relativePath) {
@@ -433,6 +440,7 @@ test('modularization extension boundaries remain acyclic with one domain rule ow
     'electron/ipc/goals.cjs',
     'electron/ipc/documents.cjs',
     'electron/ipc/attachments.cjs',
+    'electron/ipc/workspace-folder.cjs',
     'electron/ipc/external-links.cjs',
     'electron/ipc/runtime.cjs',
     'electron/ipc/task-context.cjs',

@@ -1,38 +1,30 @@
 import { useCallback, useRef } from 'react';
-import type { Person, Task } from '../types.ts';
+import { assignTasks, releaseTasks } from '../domain/people.ts';
+import type { Person, StatusColumn, Task } from '../types.ts';
 import { withAgentPreferences, type AgentPreferences } from '../utils/agentPreferences.ts';
 
 export type PersonUpdates = Pick<Person, 'name' | 'role' | 'kind' | 'agentInstructions' | 'agentOperationalInstructions' | 'availableForSubagentDelegation'> & AgentPreferences;
 
 interface UsePeopleActionsOptions {
   people: Person[];
+  statusColumns: StatusColumn[];
   setPeople: React.Dispatch<React.SetStateAction<Person[]>>;
   setTasks: React.Dispatch<React.SetStateAction<Task[]>>;
-}
-
-/** Unassigns a removed person, but keeps who they were for past figures. */
-export function removePersonFromTask(task: Task, personId: string, person?: Person): Task {
-  const led = task.assigneeId === personId;
-  const helped = task.collaboration?.contributions.some(item => item.personId === personId);
-  if (!led && !helped) return task;
-  const former = person && { id: person.id, name: person.name, role: person.role, kind: person.kind === 'agentic' ? 'agentic' as const : 'human' as const, led };
-  return {
-    ...task,
-    ...(led ? { assigneeId: undefined } : {}),
-    ...(former ? { formerContributors: [...(task.formerContributors || []).filter(item => item.id !== personId), former] } : {}),
-  };
 }
 
 export function usePeopleActions({
   setPeople,
   setTasks,
   people,
+  statusColumns,
 }: UsePeopleActionsOptions) {
-  const peopleRef = useRef(people);
-  peopleRef.current = people;
-  const addPerson = useCallback((personData: Omit<Person, 'id'>) => {
+  const latest = useRef({ people, statusColumns });
+  latest.current = { people, statusColumns };
+  /** Returns the id of the new person. */
+  const addPerson = useCallback((personData: Omit<Person, 'id'>): string => {
     const newPerson = withAgentPreferences<Person>({
-      id: Date.now().toString(),
+      // Several can be added in the same millisecond, when agents are imported.
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       name: personData.name,
       role: personData.role,
       kind: personData.kind === 'agentic' ? 'agentic' : 'human',
@@ -42,13 +34,29 @@ export function usePeopleActions({
       availableForSubagentDelegation: personData.kind === 'agentic' && personData.availableForSubagentDelegation === true,
     }, personData);
     setPeople(prevPeople => [...prevPeople, newPerson]);
+    return newPerson.id;
   }, [setPeople]);
 
-  const deletePerson = useCallback((personId: string) => {
-    const removed = peopleRef.current.find(person => person.id === personId);
-    setPeople(prevPeople => prevPeople.filter(p => p.id !== personId));
-    setTasks(prevTasks => prevTasks.map(task => removePersonFromTask(task, personId, removed)));
+  /**
+   * Removes a person and, if asked, hands their unfinished tasks to someone else.
+   * Both lists are set in the same update, so they are saved in one write: it
+   * stores all of it or none of it. Returns false, with nothing changed, when
+   * either person is no longer there.
+   */
+  const deletePerson = useCallback((personId: string, handOverTo?: string): boolean => {
+    const removed = latest.current.people.find(person => person.id === personId);
+    const receiverExists = latest.current.people.some(person => person.id === handOverTo && person.id !== personId);
+    if (!removed || (handOverTo && !receiverExists)) return false;
+    const handover = handOverTo ? { toPersonId: handOverTo, columns: latest.current.statusColumns } : undefined;
+    setPeople(previous => previous.filter(person => person.id !== personId));
+    setTasks(previous => releaseTasks(previous, removed, handover));
+    return true;
   }, [setPeople, setTasks]);
+
+  const assignTasksToPerson = useCallback((taskIds: string[], personId: string) => {
+    if (!latest.current.people.some(person => person.id === personId)) return;
+    setTasks(previous => assignTasks(previous, taskIds, personId, latest.current.people));
+  }, [setTasks]);
 
   const updatePerson = useCallback((
     personId: string,
@@ -75,6 +83,7 @@ export function usePeopleActions({
   return {
     addPerson,
     deletePerson,
+    assignTasksToPerson,
     updatePerson,
     reorderPeople,
   };

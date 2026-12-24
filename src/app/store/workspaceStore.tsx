@@ -120,10 +120,7 @@ export interface WorkspaceStoreValue {
   resetGoalPolicy: () => void;
   setUpdateChannel: (channel: AppPreferences['updateChannel']) => void;
   setMarkdownAppearance: (updates: Partial<MarkdownAppearance>) => void;
-  setMcpAgentAccessEnabled: (enabled: boolean) => void;
   setMcpServerAddress: (address: string) => void;
-  setMcpBindHost: (host: string) => void;
-  setMcpPort: (port: number) => void;
   setMcpAccessToken: (token: string) => void;
   setMcpAccessTokenTtlMinutes: (ttl: number) => void;
   setMcpCapabilityProfile: (profile: AppPreferences['mcpCapabilityProfile']) => void;

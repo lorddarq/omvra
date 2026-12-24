@@ -117,6 +117,15 @@ The folder never contains tokens, sign-ins, raw prompts or transcripts. The file
 | Rely on a lock file so only one computer can open the workspace | A lock arrives as late as the data does, so it cannot stop a split. Shown as a hint ("open on MacBook, 5 minutes ago"), never trusted as protection. |
 | CloudKit or a hosted service | Apple-only, or needs accounts and servers. Both contradict the goal. |
 
+## Linking a folder, as built (plan task 6)
+
+- `electron/services/workspace-folder.cjs` checks, sets up, links and unlinks. The link is a file next to the local database, not a saved setting, so a backup never carries it and clearing or restoring data never drops it.
+- Linking a folder that already holds a workspace needs the person's answer for that exact workspace id. Omvra then writes `before-link-<time>.json`, which Settings can restore, and sets `loadPending`. **Loading the folder's work is plan task 7.** Until then nothing on this computer is replaced, and nothing from here is sent to that folder.
+- Attachments are saved on this computer first, then copied to the folder. A copy is checked against the checksum in its name before it is used. Files that could not be sent are tried again at the next check.
+- Unlinking first copies files that exist only in the folder.
+- `electron/domain/workspace-portable.cjs` decides what a published copy may contain: only the lists in `WORKSPACE_KEYS`, with `repositoryFolder` replaced by `needsFolder`. Loading puts this computer's own folders back. An agent cannot start on work that still needs its folder.
+- Task 7 must also decide what "Clear local data" means while a folder is linked, and check goal records for file paths before publishing them.
+
 ## Rollout and rollback
 
 Each stage ships alone and is useful without the next.

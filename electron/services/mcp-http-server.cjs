@@ -3,6 +3,7 @@ const { randomUUID } = require('crypto');
 const {
   isMcpAgentAccessEnabled,
   getMcpServerConfig,
+  isLocalMcpHost,
   getMcpCapabilityProfile,
   buildMcpCapabilitySnapshot,
   buildMcpInitializeResult,
@@ -37,6 +38,7 @@ const {
 } = require('./mcp-handlers.cjs');
 const { getResourceForUri } = require('./mcp-resource-handlers.cjs');
 const { findScopedMcpGrant, isScopedToolCallAllowed } = require('./agent-runtime-mcp-grant.cjs');
+const { createMcpConnections } = require('./mcp-connections.cjs');
 
 const MAX_BODY_BYTES = 1024 * 1024;
 const ALLOWED_CORS_HEADERS = 'Content-Type, Accept, Authorization, X-MCP-Token, Mcp-Session-Id';
@@ -84,8 +86,7 @@ function createAccessDisabledError(serverConfig, req) {
   );
 }
 
-function createRequestDispatcher(store, { skillsRoot, userSkillsRoot, emitRuntimeChange } = {}) {
-  const clientProvenanceBySession = new Map();
+function createRequestDispatcher(store, { skillsRoot, userSkillsRoot, emitRuntimeChange, connections = createMcpConnections() } = {}) {
 
   function getSessionKey(req) {
     const sessionId = normalizeAuditString(req?.headers?.['mcp-session-id']);
@@ -95,9 +96,7 @@ function createRequestDispatcher(store, { skillsRoot, userSkillsRoot, emitRuntim
   }
 
   function hydrateClientProvenance(req) {
-    const sessionKey = getSessionKey(req);
-    if (!sessionKey) return;
-    const clientInfo = clientProvenanceBySession.get(sessionKey);
+    const clientInfo = connections.clientOf(getSessionKey(req));
     if (clientInfo) req.mcpClientInfo = clientInfo;
   }
 
@@ -109,10 +108,7 @@ function createRequestDispatcher(store, { skillsRoot, userSkillsRoot, emitRuntim
     }
 
     const sessionKey = req?.transport === 'stdio' ? 'stdio' : `http:${sessionId}`;
-    clientProvenanceBySession.set(sessionKey, clientInfo);
-    if (clientProvenanceBySession.size > 100) {
-      clientProvenanceBySession.delete(clientProvenanceBySession.keys().next().value);
-    }
+    connections.rememberSession(sessionKey, clientInfo);
   }
 
   return (request, req) => {
@@ -139,6 +135,10 @@ function createRequestDispatcher(store, { skillsRoot, userSkillsRoot, emitRuntim
     }
 
     const canRespond = hasResponseId(request);
+    const refuse = reason => connections.refused(
+      typeof method === 'string' && method.trim() === 'initialize' ? normalizeObject(params).clientInfo : req?.mcpClientInfo,
+      reason
+    );
     const respond = payload => (canRespond ? makeJsonRpcResponse(id, payload) : null);
     const normalizedMethod = method.trim();
     hydrateClientProvenance(req);
@@ -163,6 +163,7 @@ function createRequestDispatcher(store, { skillsRoot, userSkillsRoot, emitRuntim
           target: getAuditTargetFromArgs(toolPayload?.args),
         });
       }
+      refuse('access_disabled');
       return respond({
         error: createAccessDisabledError(currentServerConfig, req),
       });
@@ -183,6 +184,7 @@ function createRequestDispatcher(store, { skillsRoot, userSkillsRoot, emitRuntim
             target: getAuditTargetFromArgs(toolPayload?.args),
           });
         }
+        refuse('token_expired');
         return respond({
           error: createAuthError(
             currentServerConfig,
@@ -203,6 +205,7 @@ function createRequestDispatcher(store, { skillsRoot, userSkillsRoot, emitRuntim
             target: getAuditTargetFromArgs(toolPayload?.args),
           });
         }
+        refuse('unauthorized');
         return respond({
           error: createAuthError(
             currentServerConfig,
@@ -231,8 +234,12 @@ function createRequestDispatcher(store, { skillsRoot, userSkillsRoot, emitRuntim
         };
         rememberClientProvenance(req, req.mcpClientInfo);
       }
+      // A session Omvra started itself is not an app the person connected.
+      if (!scopedGrant) connections.connected(clientInfo, { port: currentServerConfig.port });
       return respond({ result: buildMcpInitializeResult(store) });
     }
+
+    if (!scopedGrant) connections.used(req?.mcpClientInfo, { port: currentServerConfig.port });
 
     if (normalizedMethod === 'mcp/capabilities') {
       return respond({ result: buildMcpCapabilitySnapshot(store) });
@@ -401,6 +408,33 @@ function createRequestDispatcher(store, { skillsRoot, userSkillsRoot, emitRuntim
   };
 }
 
+function isThisComputer(value) {
+  try {
+    return isLocalMcpHost(new URL(value).hostname);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Any website open in a browser here can also send requests to this address. Without
+ * a valid token, only apps and pages of this computer are answered.
+ */
+function isFromElsewhere(req, store) {
+  const { origin, host } = req.headers;
+  const config = getMcpServerConfig(store);
+  const token = extractBearerToken(req);
+  if (token && (token === config.accessToken || findScopedMcpGrant(token))) return false;
+  if (origin && !isThisComputer(origin)) return true;
+  // A website can point its own name at this computer. A tunnel the person set up has theirs in the settings.
+  if (!host || isThisComputer(`http://${host}`)) return false;
+  try {
+    return new URL(config.publicUrl).host !== host;
+  } catch {
+    return true;
+  }
+}
+
 function applyCorsHeaders(req, res) {
   const requestOrigin = typeof req?.headers?.origin === 'string' ? req.headers.origin.trim() : '';
   const allowOrigin = requestOrigin || '*';
@@ -413,8 +447,8 @@ function applyCorsHeaders(req, res) {
   res.setHeader('Access-Control-Max-Age', '600');
 }
 
-function startMcpHttpServer(store, { logger = console, onStatusChange, skillsRoot, userSkillsRoot, emitRuntimeChange } = {}) {
-  const dispatch = createRequestDispatcher(store, { skillsRoot, userSkillsRoot, emitRuntimeChange });
+function startMcpHttpServer(store, { logger = console, onStatusChange, skillsRoot, userSkillsRoot, emitRuntimeChange, connections } = {}) {
+  const dispatch = createRequestDispatcher(store, { skillsRoot, userSkillsRoot, emitRuntimeChange, connections });
   const serverConfig = getMcpServerConfig(store);
   const emitStatus = (status) => {
     if (typeof onStatusChange !== 'function') return;
@@ -458,6 +492,13 @@ function startMcpHttpServer(store, { logger = console, onStatusChange, skillsRoo
       res.statusCode = 405;
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
       res.end(JSON.stringify({ error: 'Method Not Allowed' }));
+      return;
+    }
+
+    if (isFromElsewhere(req, store)) {
+      res.statusCode = 403;
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.end(JSON.stringify({ error: 'Omvra only accepts connections from this computer.' }));
       return;
     }
 
@@ -549,6 +590,7 @@ function startMcpHttpServer(store, { logger = console, onStatusChange, skillsRoo
       status: 'error',
       listening: false,
       error: error?.message || String(error),
+      errorCode: error?.code || null,
       boundAddress: null,
       boundUrl: null,
       restartRequired: true,
@@ -572,6 +614,7 @@ function startMcpHttpServer(store, { logger = console, onStatusChange, skillsRoo
       status: 'running',
       listening: true,
       error: null,
+      errorCode: null,
       boundAddress: `${serverConfig.host}:${serverConfig.port}`,
       boundUrl: `http://${serverConfig.host}:${serverConfig.port}${serverConfig.path}`,
       lastStartedAt: new Date().toISOString(),

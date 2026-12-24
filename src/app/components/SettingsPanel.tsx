@@ -1,4 +1,5 @@
 import type { SkillFallback, SkillRoot } from '../utils/skillRoots';
+import { WorkspaceFolderSettings } from './settings/WorkspaceFolderSettings';
 import { DataPoliciesSettings } from './settings/DataPoliciesSettings';
 import { SkillFoldersSettings } from './settings/SkillFoldersSettings';
 import { normalizeAutoArchivePolicy } from '../../../electron/domain/auto-archive.mjs';
@@ -13,7 +14,6 @@ import { getDefaultGoalBudgetDimension, type GoalPolicyBudgetMode, type GoalPoli
 import { AnchoredPanel, AnchoredPanelSection } from './AnchoredPanel';
 import { AgentIcon } from './icons/AgentIcon';
 import { FolderIcon } from './icons/FolderIcon';
-import { UsersIcon } from './icons/UsersIcon';
 import { WorkflowsIcon } from './icons/WorkflowsIcon';
 import { EmptyStateCard } from './EmptyStateCard';
 import { Switch } from './ui/switch';
@@ -46,11 +46,6 @@ const SETTINGS_PANEL_NAV_GROUPS = [
         id: 'task-load',
         label: 'Tasks',
         icon: TasksIcon,
-      },
-      {
-        id: 'people',
-        label: 'People',
-        icon: UsersIcon,
       },
     ],
   },
@@ -610,6 +605,7 @@ export function DataSettingsSection({
     <AnchoredPanelSection id="storage" title="Local data & backup" icon={LayersIcon} description="Find local workspace data, storage usage, and backup controls.">
       <div className="min-w-0 space-y-8">
         <DataPoliciesSettings />
+        <WorkspaceFolderSettings />
         <div className="space-y-3">
           <div className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">Archiving</div>
           <p className="text-xs leading-4 text-[var(--omvra-color-text-secondary)]">Restore archived tasks and milestones without deleting their history or relationships.</p>

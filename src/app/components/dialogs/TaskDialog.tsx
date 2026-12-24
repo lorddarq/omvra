@@ -33,6 +33,9 @@ import { taskEditIconSelectClassName } from '../taskFormStyles';
 import { TASK_PRIORITY_ICONS } from '../taskPriorityIcons';
 import { NodesIcon } from '../icons/NodesIcon';
 import { AttachmentIcon } from '../icons/AttachmentIcon';
+import { getAttachmentPlace, isWorkspaceAttachment, pickAttachments } from '../../services/taskAttachments';
+import { showLinkedInstead } from '../TaskAttachmentsSection';
+import { LinkFolderAgain } from '../LinkFolderAgain';
 import { BasicInfoIcon } from '../icons/BasicInfoIcon';
 import { DescriptionIcon } from '../icons/DescriptionIcon';
 import { FolderIcon } from '../icons/FolderIcon';
@@ -42,17 +45,6 @@ import { FeatheredScrollList } from '../FeatheredScrollList';
 import { LOAD_CLASSIFICATIONS, ROADMAP_STAGES, getDefaultColumnSemantics } from '../../utils/statusColumnSemantics';
 import { TaskAssignmentPopover } from '../TaskAssignmentPopover';
 import { TaskContextHistorySection } from '../TaskContextHistorySection';
-
-function getFileNameFromPath(filePath: string): string {
-  const normalized = filePath.replace(/\\/g, '/');
-  return normalized.split('/').filter(Boolean).pop() || filePath;
-}
-
-function toFileUri(filePath: string): string {
-  const normalized = filePath.replace(/\\/g, '/');
-  const prefixed = normalized.match(/^[A-Za-z]:\//) ? `/${normalized}` : normalized;
-  return `file://${encodeURI(prefixed)}`;
-}
 
 function formatAttachmentSize(size?: number): string {
   if (!Number.isFinite(size) || !size) return '';
@@ -316,29 +308,9 @@ export function TaskDialog({
   };
 
   const handleAddAttachments = async () => {
-    const pickedPaths = await window.electron?.attachments?.pick?.();
-    if (!Array.isArray(pickedPaths) || pickedPaths.length === 0) return;
-
-    const existingPaths = new Set(attachments.map(attachment => attachment.path));
-    const nextAttachments = await Promise.all(
-      pickedPaths
-        .filter(filePath => typeof filePath === 'string' && filePath.trim() && !existingPaths.has(filePath))
-        .map(async (filePath): Promise<TaskAttachment> => {
-          const verified = await window.electron?.attachments?.verify?.(filePath).catch(() => null);
-          return {
-            id: `attachment-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
-            name: getFileNameFromPath(filePath),
-            path: filePath,
-            uri: toFileUri(filePath),
-            size: verified?.exists && Number.isFinite(Number(verified.size)) ? Number(verified.size) : undefined,
-            addedAt: new Date().toISOString(),
-          };
-        })
-    );
-
-    if (nextAttachments.length > 0) {
-      setAttachments(previousAttachments => [...previousAttachments, ...nextAttachments]);
-    }
+    const { added, linkedInstead } = await pickAttachments(attachments);
+    if (added.length > 0) setAttachments(previousAttachments => [...previousAttachments, ...added]);
+    showLinkedInstead(linkedInstead);
   };
 
   const handleRemoveAttachment = (attachmentId: string) => {
@@ -786,6 +758,7 @@ export function TaskDialog({
                 onChange={(event) => setRepositoryFolder(event.target.value)}
                 placeholder="Use the timeline project default"
               />
+              <LinkFolderAgain record={task} folder={repositoryFolder} />
               <p className="text-xs leading-4 text-[var(--omvra-color-text-secondary)]">Used before the selected timeline project’s default working folder.</p>
             </div>
           </AnchoredPanelSection>
@@ -909,8 +882,7 @@ export function TaskDialog({
                             )}
                           </div>
                           <div className={`truncate text-[11px] ${isMissing ? 'text-red-600' : 'text-[var(--omvra-color-text-muted)]'}`}>
-                            {attachment.path}
-                            {!isMissing && sizeLabel ? ` - ${sizeLabel}` : ''}
+                            {[!isMissing && sizeLabel, getAttachmentPlace(attachment.path, isMissing), !isWorkspaceAttachment(attachment.path) && attachment.path].filter(Boolean).join(' · ')}
                           </div>
                         </div>
                         <Button

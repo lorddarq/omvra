@@ -94,7 +94,9 @@ function AppContent({ performanceLoggingEnabled }: { performanceLoggingEnabled: 
       <div className="flex h-dvh bg-[var(--omvra-color-surface-canvas)]">
         <AppSidebar {...appShell.sidebarProps} />
         <div className="flex min-w-0 flex-1 flex-col">
-          <main className="mr-1.5 mt-1.5 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-[var(--omvra-color-border-divider)] bg-[var(--omvra-color-surface-default)]">
+          <main className={`mr-1.5 mt-1.5 flex min-h-0 flex-1 flex-col ${appShell.mainViewsProps.currentView === 'people'
+            ? '' // Draws its own card, next to its list.
+            : 'overflow-hidden rounded-xl border border-[var(--omvra-color-border-divider)] bg-[var(--omvra-color-surface-default)]'}`}>
             {performanceLoggingEnabled ? (
               <Profiler
                 id={`major-view:${appShell.mainViewsProps.currentView}`}

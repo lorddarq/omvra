@@ -5,6 +5,7 @@ import { Button } from '../ui/button';
 import { DialogHint, DialogSurface, DialogSurfaceBody, DialogSurfaceFooter, DialogSurfaceHeader } from './DialogSurface';
 import { ColorField, normalizeHexColor } from '../ColorField';
 import { describeProjectDelete } from '../../utils/deleteSummaries';
+import { LinkFolderAgain } from '../LinkFolderAgain';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { DeleteConfirmDialog } from './DeleteConfirmDialog';
@@ -93,6 +94,7 @@ export function SwimlaneDialog({
             <div className="space-y-2">
               <Label htmlFor="project-repository-folder">Repository folder</Label>
               <Input id="project-repository-folder" value={repositoryFolder} onChange={event => setRepositoryFolder(event.target.value)} placeholder="/absolute/path/to/project" />
+              <LinkFolderAgain record={swimlane} folder={repositoryFolder} />
               <DialogHint>Agents work in this folder unless a task names another one.</DialogHint>
             </div>
             <div className="space-y-2">

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPersonPdfExportHtml, createPersonPdfFileName } from './personPdfExport.ts';
+import type { StatusColumn } from '../types.ts';
+import { buildPersonExport, buildPersonPdfExportHtml, createPersonPdfFileName } from './personPdfExport.ts';
 
 test('createPersonPdfFileName sanitizes person names', () => {
   assert.equal(createPersonPdfFileName(' Ted / Export? '), 'ted-export-details.pdf');
@@ -58,4 +59,22 @@ test('buildPersonPdfExportHtml includes agent behaviour, operational instruction
   assert.match(html, /Start by reading the task and checking linked roadmap items\./);
   assert.match(html, /Refine roadmap export/);
   assert.match(html, /In Progress/);
+});
+
+test('buildPersonExport shows the load, the status names and the projects of the person', () => {
+  const html = buildPersonExport({
+    person: { id: 'ana', name: 'Ana', role: 'QA lead', kind: 'human' },
+    tasks: [
+      { id: 'a', title: 'Check the release', status: 'in-progress', size: 'l', complexity: 'medium', assigneeId: 'ana', swimlaneId: 'p1' },
+      { id: 'b', title: 'Plan the beta', status: 'open', size: 'm', complexity: 'medium', assigneeId: 'ana' },
+      { id: 'c', title: 'Not hers', status: 'open', assigneeId: 'john' },
+    ],
+    projects: [{ id: 'p1', name: 'Desktop', color: '#1459b3' }],
+    statusColumns: [{ id: 'open', title: 'Backlog' }, { id: 'in-progress', title: 'Doing' }] as StatusColumn[],
+    loadStatuses: { execution: ['in-progress'], pipeline: ['open'] },
+  }, '2026-06-30T12:00:00.000Z');
+  for (const expected of ['Ana', 'QA lead', 'Human', '50%', '12%', '7.4 / 12', 'Check the release', 'Doing', 'Backlog', 'Desktop']) {
+    assert.ok(html.includes(expected), expected);
+  }
+  assert.doesNotMatch(html, /Not hers/);
 });

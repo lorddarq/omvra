@@ -5,6 +5,7 @@ import type {
   KanbanViewState,
   RoadmapViewState,
   CalendarViewState,
+  PeopleViewState,
   TimelineViewState,
   LoopsViewState,
   ViewType as WorkspaceViewType,
@@ -94,6 +95,7 @@ export interface WorkspaceBackupUiState {
   viewState?: {
     timeline?: Partial<TimelineViewState>;
     calendar?: Partial<CalendarViewState>;
+    people?: Partial<PeopleViewState>;
     kanban?: Partial<KanbanViewState>;
     roadmap?: Partial<RoadmapViewState>;
     loops?: Partial<LoopsViewState>;
@@ -800,6 +802,7 @@ export function repairWorkspaceBackupPayload(
           ? {
               timeline: isRecord(payload.ui.viewState.timeline) ? cloneRecord(payload.ui.viewState.timeline) : undefined,
               calendar: isRecord(payload.ui.viewState.calendar) ? cloneRecord(payload.ui.viewState.calendar) : undefined,
+              people: isRecord(payload.ui.viewState.people) ? cloneRecord(payload.ui.viewState.people) : undefined,
               kanban: isRecord(payload.ui.viewState.kanban) ? cloneRecord(payload.ui.viewState.kanban) : undefined,
               roadmap: isRecord(payload.ui.viewState.roadmap) ? cloneRecord(payload.ui.viewState.roadmap) : undefined,
               loops: isRecord(payload.ui.viewState.loops) ? cloneRecord(payload.ui.viewState.loops) : undefined,

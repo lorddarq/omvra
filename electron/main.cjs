@@ -18,6 +18,7 @@ const { registerStoreIpcHandlers } = require('./ipc/store.cjs');
 const { registerGoalIpcHandlers } = require('./ipc/goals.cjs');
 const { registerDocumentIpcHandlers } = require('./ipc/documents.cjs');
 const { registerAttachmentIpcHandlers } = require('./ipc/attachments.cjs');
+const { registerWorkspaceFolderIpcHandlers } = require('./ipc/workspace-folder.cjs');
 const { registerSkillIpcHandlers } = require('./ipc/skills.cjs');
 const { registerExternalLinkIpcHandlers } = require('./ipc/external-links.cjs');
 const { registerRuntimeIpcHandlers } = require('./ipc/runtime.cjs');
@@ -30,6 +31,7 @@ const { registerTaskContextIpcHandlers } = require('./ipc/task-context.cjs');
 const { captureMeaningfulTaskCheckpoints } = require('./domain/task-context-checkpoint-service.cjs');
 const { leafPathsOf } = require('./domain/store-diff.cjs');
 const { startMcpHttpServer, waitForMcpHttpServerReady } = require('./services/mcp-http-server.cjs');
+const { buildLocalCommand, createMcpConnections, findFreePort } = require('./services/mcp-connections.cjs');
 const { getMcpServerConfig, getMcpCapabilityProfile } = require('./services/workspace-service.cjs');
 const {
   createUpdateController,
@@ -74,6 +76,7 @@ const { runDueSchedules } = require('./services/goal-schedule-service.cjs');
 const { createGoalRuntimeService } = require('./services/goal-runtime-service.cjs');
 const { getBundledSkillsRoot } = require('./services/skill-service.cjs');
 const { isMoveAllowed, openWorkspace } = require('./services/workspace-open.cjs');
+const { createWorkspaceFolderService } = require('./services/workspace-folder.cjs');
 const { resolveWorkspaceUserDataPath } = require('./services/workspace-paths.cjs');
 const { createPerformanceLogService } = require('./services/performance-log.cjs');
 
@@ -229,6 +232,15 @@ const TASKS_KEY = 'omvra.tasks.v1';
 const pendingRendererStoreMutationKeys = new Set();
 const goalRuntime = createGoalRuntimeService({ store });
 let mcpHttpServer = null;
+let mcpServerRun = 0;
+const mcpConnections = createMcpConnections({
+  store,
+  onChange: () => {
+    for (const window of BrowserWindow.getAllWindows()) {
+      if (!window.isDestroyed()) window.webContents.send('mcp/connections-changed');
+    }
+  },
+});
 let updateController = null;
 let goalScheduleTimer = null;
 let agentRuntimeReconciliationTimer = null;
@@ -259,6 +271,8 @@ function shouldStartMcpServer() {
 }
 
 function restartMcpServer() {
+  // A server that is closing reports late. Only the newest one may set the state.
+  const run = ++mcpServerRun;
   if (mcpHttpServer) {
     mcpHttpServer.close();
     mcpHttpServer = null;
@@ -269,6 +283,7 @@ function restartMcpServer() {
       status: 'disabled',
       listening: false,
       error: null,
+      errorCode: null,
       boundAddress: null,
       boundUrl: null,
       restartRequired: false,
@@ -279,7 +294,8 @@ function restartMcpServer() {
   }
   mcpHttpServer = startMcpHttpServer(store, {
     logger: console,
-    onStatusChange: setMcpRuntimeState,
+    connections: mcpConnections,
+    onStatusChange: state => { if (run === mcpServerRun) setMcpRuntimeState(state); },
     skillsRoot: getBundledSkillsRoot({
       isPackaged: app.isPackaged,
       appPath: app.getAppPath(),
@@ -840,7 +856,13 @@ registerUpdateIpcHandlers({
 });
 
 registerDocumentIpcHandlers({ ipcMain, BrowserWindow, dialog, fs, shell });
-registerAttachmentIpcHandlers({ ipcMain, app, dialog, fs, path, shell });
+// The screens for this arrive with plan task 8, so only this switch offers linking
+// until then. A folder that is already linked keeps working without it.
+const workspaceFolder = createWorkspaceFolderService({ store, dataFolder: app.getPath('userData'), enabled: process.env.OMVRA_WORKSPACE_FOLDER === '1' });
+registerWorkspaceFolderIpcHandlers({ ipcMain, dialog, folder: workspaceFolder });
+registerAttachmentIpcHandlers({ ipcMain, dialog, fs, shell, attachments: workspaceFolder });
+// Sends attachments that were added while the folder was away.
+workspaceFolder.status().catch(error => console.warn('[workspace-folder] The linked folder could not be checked:', error?.code || 'STATUS_FAILED'));
 registerSkillIpcHandlers({
   ipcMain,
   getOptions: () => {
@@ -924,12 +946,18 @@ registerRuntimeIpcHandlers({
     codeSignature: readCurrentMacCodeSignature(),
   }),
   restartMcpServer,
+  waitForMcpServer: () => waitForMcpHttpServerReady(mcpHttpServer),
   isMcpServerRunning: () => Boolean(mcpHttpServer),
   getMcpListenerStatus: () => buildMcpListenerStatus(store, mcpRuntimeState),
+  findFreeMcpPort: () => { const { host, port } = getMcpServerConfig(store); return findFreePort(host, port); },
 });
 
 registerMcpIpcHandlers({
   ipcMain,
   store,
   getListenerStatus: () => mcpRuntimeState,
+  connections: mcpConnections,
+  isAgentSessionActive: async () => ((await listAgentRuntimeSessions(store, { limit: 100, activeOnly: true, includeEvents: false }))?.bindings || [])
+    .some(binding => ['queued', 'starting', 'active', 'waiting-input', 'cancelling'].includes(binding.turn?.state)),
+  getLocalCommand: () => buildLocalCommand({ executable: process.execPath, appPath: app.getAppPath(), dataFolder: userDataPath, storeName }),
 });

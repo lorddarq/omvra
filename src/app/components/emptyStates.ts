@@ -131,6 +131,13 @@ export const EMPTY_STATES = {
     title: 'Context history unavailable',
     description: 'Open this workspace in the Omvra desktop app to see task context.',
   },
+  people: {
+    picture: 'people',
+    title: 'No people yet',
+    description: 'Add the people you work with to assign tasks and see who has room. Agents have their own list in Settings.',
+    actionLabel: 'Add a person',
+    creates: true,
+  },
   contributors: {
     picture: 'people-small',
     title: 'No contributors available',
@@ -147,6 +154,11 @@ export function kanbanNoMatch(query: string): EmptyStateMessage {
     description: 'Change the search or filters to bring tasks back.',
     actionLabel: 'Clear filters',
   };
+}
+
+/** Someone who does not lead any task yet. */
+export function noWorkYet(name: string): EmptyStateMessage {
+  return { picture: 'tasks-small', title: 'No work yet', description: `Tasks assigned to ${name} will show up here.` };
 }
 
 /** A search inside a dialog that finds nothing. */

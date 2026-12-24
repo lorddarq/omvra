@@ -29,10 +29,6 @@ interface AgentEditorCardProps extends PersonEditorCardProps {
   onAgentOperationalInstructionsChange: (instructions: string) => void;
 }
 
-export function PersonEditorCard(props: PersonEditorCardProps) {
-  return <BasePersonEditorCard {...props} />;
-}
-
 export function AgentEditorCard(props: AgentEditorCardProps) {
   return <BasePersonEditorCard {...props} showAgentInstructions />;
 }

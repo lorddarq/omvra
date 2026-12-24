@@ -23,17 +23,36 @@ export function generateMcpAccessToken(): string {
   return `mcp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+/** The settings the service needs a restart for. It reads access and token again for every request. */
 export function getMcpSettingsSignature(preferences: McpPreferencesShape): string {
   return JSON.stringify({
     enabled: preferences.mcpAgentAccessEnabled,
-    profile: preferences.mcpCapabilityProfile,
     bindHost: preferences.mcpBindHost,
     port: preferences.mcpPort,
-    address: preferences.mcpServerAddress,
-    token: preferences.mcpAccessToken,
-    tokenIssuedAt: preferences.mcpAccessTokenIssuedAt,
-    tokenTtlMinutes: preferences.mcpAccessTokenTtlMinutes,
   });
+}
+
+/** Changed settings, with the address and the start of the token's life kept in step. */
+export function applyMcpChanges<T extends McpPreferencesShape>(preferences: T, changes: Partial<McpPreferencesShape>): T {
+  const next = { ...preferences, ...changes };
+  if (changes.mcpBindHost !== undefined || changes.mcpPort !== undefined) {
+    next.mcpServerAddress = syncLocalMcpServerAddress(preferences, next.mcpBindHost, next.mcpPort);
+  }
+  if (changes.mcpAccessToken !== undefined && !changes.mcpAccessTokenIssuedAt) {
+    next.mcpAccessTokenIssuedAt = changes.mcpAccessToken ? new Date().toISOString() : undefined;
+  }
+  return next;
+}
+
+/** Whether the main process has saved these settings, so the service would use them. */
+export function isMcpStatusFor(status: McpListenerStatus, preferences: McpPreferencesShape): boolean {
+  return status.enabled === preferences.mcpAgentAccessEnabled
+    && status.host === preferences.mcpBindHost
+    && status.port === preferences.mcpPort
+    && status.capabilityProfile === preferences.mcpCapabilityProfile
+    && (preferences.mcpAccessToken
+      ? status.token.configured && status.token.issuedAt === (preferences.mcpAccessTokenIssuedAt || null) && status.token.ttlMinutes === preferences.mcpAccessTokenTtlMinutes
+      : !status.token.configured);
 }
 
 export function getDefaultStatusId(

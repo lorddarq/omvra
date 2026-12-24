@@ -2,6 +2,7 @@ import { Button } from '../ui/button';
 import { Task, TimelineSwimlane, Person, TaskStatus, StatusColumn, ProjectMilestone, TaskAttachment } from '../../types';
 import { useMemo, useState } from 'react';
 import { FileText } from 'lucide-react';
+import { toast } from 'sonner';
 import {
   Dialog,
   DialogDescription,
@@ -13,7 +14,8 @@ import { getMilestoneForTask, getStatusLabel, getStatusVisual } from '../../util
 import { formatTaskDetailsForClipboard } from '../../utils/taskClipboard';
 import { buildTaskPdfExportHtml, createTaskPdfFileName } from '../../utils/taskPdfExport';
 import { exportPdfDocument } from '../../utils/pdfExport';
-import { TaskAttachmentsSection } from '../TaskAttachmentsSection';
+import { showLinkedInstead, TaskAttachmentsSection } from '../TaskAttachmentsSection';
+import { isWorkspaceAttachment, pickAttachments } from '../../services/taskAttachments';
 import { TaskCommentsSection } from '../TaskCommentsSection';
 import { TaskDescriptionSection } from '../TaskDescriptionSection';
 import { TaskContextHistorySection } from '../TaskContextHistorySection';
@@ -233,7 +235,7 @@ export function TaskDetailsDialog({
       })),
       attachments: (task.attachments || []).map(attachment => ({
         title: attachment.name,
-        detail: attachment.path,
+        detail: isWorkspaceAttachment(attachment.path) ? 'In your workspace' : attachment.path,
       })),
       comments: sortedComments.map(comment => ({
         author: comment.author,
@@ -254,39 +256,17 @@ export function TaskDetailsDialog({
   };
 
   const handleRevealAttachment = async (filePath: string) => {
-    await window.electron?.attachments?.reveal?.(filePath);
+    const result = await window.electron?.attachments?.reveal?.(filePath);
+    if (result && !result.success) toast.error(result.error || 'Omvra couldn’t show this file.');
   };
 
   const handleAddAttachments = async () => {
     if (!task || !onUpdateAttachments) return;
 
-    const pickedPaths = await window.electron?.attachments?.pick?.();
-    if (!Array.isArray(pickedPaths) || pickedPaths.length === 0) return;
-
     const existingAttachments = task.attachments || [];
-    const existingPaths = new Set(existingAttachments.map(attachment => attachment.path));
-    const nextAttachments = await Promise.all(
-      pickedPaths
-        .filter(filePath => typeof filePath === 'string' && filePath.trim() && !existingPaths.has(filePath))
-        .map(async (filePath): Promise<TaskAttachment> => {
-          const verified = await window.electron?.attachments?.verify?.(filePath).catch(() => null);
-          const normalized = filePath.replace(/\\/g, '/');
-          const name = normalized.split('/').filter(Boolean).pop() || filePath;
-          const prefixed = normalized.match(/^[A-Za-z]:\//) ? `/${normalized}` : normalized;
-          return {
-            id: `attachment-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
-            name,
-            path: filePath,
-            uri: `file://${encodeURI(prefixed)}`,
-            size: verified?.exists && Number.isFinite(Number(verified.size)) ? Number(verified.size) : undefined,
-            addedAt: new Date().toISOString(),
-          };
-        })
-    );
-
-    if (nextAttachments.length > 0) {
-      onUpdateAttachments(task.id, [...existingAttachments, ...nextAttachments]);
-    }
+    const { added, linkedInstead } = await pickAttachments(existingAttachments);
+    if (added.length > 0) onUpdateAttachments(task.id, [...existingAttachments, ...added]);
+    showLinkedInstead(linkedInstead);
   };
 
   const handleEditTask = () => {

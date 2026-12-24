@@ -2,9 +2,11 @@ import React, { type RefObject } from 'react';
 import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
 import { Task, TimelineSwimlane, Person, TaskStatus, StatusColumn, ProjectMilestone } from '../../types';
-import type { CalendarViewState, LoopsViewState, RoadmapViewState, ViewType } from '../../hooks/useViewState';
+import type { CalendarViewState, LoopsViewState, PeopleViewState, RoadmapViewState, ViewType } from '../../hooks/useViewState';
 import type { KanbanTaskFilters } from '../../utils/taskFilters';
 import type { TimelineLayoutState } from '../../services/uiState';
+import type { PersonUpdates } from '../../hooks/usePeopleActions';
+import type { LoadStatuses } from '../../domain/people';
 import { buildWorkspaceReadModel } from '../../domain/workspaceReadModel';
 import { useWorkspaceSelector } from '../../store/workspaceStore';
 import { areShallowValuesEqual } from '../../store/workspaceSelectors.ts';
@@ -14,6 +16,7 @@ const TimelineView = React.lazy(() => import('./TimelineView').then(module => ({
 const CalendarView = React.lazy(() => import('./CalendarView').then(module => ({ default: module.CalendarView })));
 const KanbanView = React.lazy(() => import('./KanbanView').then(module => ({ default: module.KanbanView })));
 const RoadmapView = React.lazy(() => import('./RoadmapView').then(module => ({ default: module.RoadmapView })));
+const PeopleView = React.lazy(() => import('./PeopleView').then(module => ({ default: module.PeopleView })));
 const GoalsView = React.lazy(() => import('./GoalsView').then(module => ({ default: module.GoalsView })));
 
 export interface AppViewFrameProps {
@@ -74,6 +77,20 @@ export interface RoadmapViewController {
   onRoadmapScroll: (state: RoadmapViewState) => void;
 }
 
+export interface PeopleViewController {
+  loadStatuses: LoadStatuses;
+  peopleInitialState: PeopleViewState;
+  onPeopleStateChange: (state: PeopleViewState) => void;
+  /** Also opened from other views that ask for a first person. */
+  isAddPersonOpen: boolean;
+  onAddPersonOpenChange: (open: boolean) => void;
+  onAddPerson: (person: Omit<Person, 'id'>) => string;
+  onUpdatePerson: (personId: string, updates: PersonUpdates) => void;
+  onDeletePerson: (personId: string, handOverTo?: string) => boolean;
+  onAssignTasks: (taskIds: string[], personId: string) => void;
+  onPeopleTaskClick: (task: Task) => void;
+}
+
 export interface WorkflowsViewController {
   workflowsInitialState: LoopsViewState;
   onWorkflowsStateChange: (state: LoopsViewState) => void;
@@ -86,6 +103,7 @@ export interface AppMainViewsProps {
   calendar: CalendarViewController;
   kanban: KanbanViewController;
   roadmap: RoadmapViewController;
+  people: PeopleViewController;
   workflows: WorkflowsViewController;
 }
 
@@ -96,6 +114,7 @@ export const AppMainViews = React.memo(function AppMainViews({
   calendar,
   kanban,
   roadmap,
+  people: peopleView,
   workflows,
 }: AppMainViewsProps) {
   const {
@@ -224,6 +243,27 @@ export const AppMainViews = React.memo(function AppMainViews({
               onScroll={roadmap.onRoadmapScroll}
             />
           </div>
+        )}
+
+        {currentView === 'people' && (
+          <PeopleView
+            key={`people-${frame.viewRefreshKey}`}
+            people={people}
+            tasks={tasks}
+            projects={timelineSwimlanes}
+            milestones={milestones}
+            statusColumns={statusColumns}
+            loadStatuses={peopleView.loadStatuses}
+            initialState={peopleView.peopleInitialState}
+            onStateChange={peopleView.onPeopleStateChange}
+            isAddOpen={peopleView.isAddPersonOpen}
+            onAddOpenChange={peopleView.onAddPersonOpenChange}
+            onAddPerson={peopleView.onAddPerson}
+            onUpdatePerson={peopleView.onUpdatePerson}
+            onDeletePerson={peopleView.onDeletePerson}
+            onAssignTasks={peopleView.onAssignTasks}
+            onTaskClick={peopleView.onPeopleTaskClick}
+          />
         )}
 
         {currentView === 'loops' && <GoalsView initialViewState={workflows.workflowsInitialState} onViewStateChange={workflows.onWorkflowsStateChange} people={people} tasks={tasks} milestones={milestones} projects={timelineSwimlanes} workspacePolicy={goalPolicy} goalAuditArchiveDirectory={goalAuditArchiveDirectory} skillSettingsKey={skillSettingsKey} onGoalAuditArchiveDirectoryChange={onGoalAuditArchiveDirectoryChange} />}

@@ -90,7 +90,6 @@ interface UiLayoutStoreValue {
   setResetLocalDataConfirmOpen: Dispatch<SetStateAction<boolean>>;
   openPreferences: () => void;
   closePreferences: () => void;
-  openPeoplePanel: () => void;
   openAgentsPanel: () => void;
   closeTaskDetails: () => void;
   addMilestone: () => void;
@@ -157,11 +156,6 @@ export function UiLayoutStoreProvider({
 
   const closePreferences = useCallback(() => {
     dialogs.setIsPreferencesOpen(false);
-  }, [dialogs]);
-
-  const openPeoplePanel = useCallback(() => {
-    setPreferencesInitialAnchor('people');
-    dialogs.setIsPreferencesOpen(true);
   }, [dialogs]);
 
   const openAgentsPanel = useCallback(() => {
@@ -269,6 +263,7 @@ export function UiLayoutStoreProvider({
     viewState: {
       timeline: { ...DEFAULT_STATES.timeline, ...getViewStateSnapshot('timeline') },
       calendar: { ...DEFAULT_STATES.calendar, ...getViewStateSnapshot('calendar') },
+      people: { ...DEFAULT_STATES.people, ...getViewStateSnapshot('people') },
       kanban: { ...DEFAULT_STATES.kanban, ...getViewStateSnapshot('kanban') },
       roadmap: { ...DEFAULT_STATES.roadmap, ...getViewStateSnapshot('roadmap') },
       loops: { ...DEFAULT_STATES.loops, ...getViewStateSnapshot('loops') },
@@ -286,6 +281,9 @@ export function UiLayoutStoreProvider({
     }
     if (payload?.viewState?.calendar) {
       viewState.saveViewState('calendar', payload.viewState.calendar);
+    }
+    if (payload?.viewState?.people) {
+      viewState.saveViewState('people', payload.viewState.people);
     }
     if (payload?.viewState?.kanban) {
       viewState.saveViewState('kanban', payload.viewState.kanban);
@@ -421,7 +419,6 @@ export function UiLayoutStoreProvider({
     setResetLocalDataConfirmOpen,
     openPreferences,
     closePreferences,
-    openPeoplePanel,
     openAgentsPanel,
     closeTaskDetails,
     addMilestone,
@@ -484,7 +481,6 @@ export function UiLayoutStoreProvider({
     isMilestoneDialogOpen,
     openAgentsPanel,
     openMilestoneDetails,
-    openPeoplePanel,
     openPreferences,
     preferencesInitialAnchor,
     resetLocalDataConfirmOpen,

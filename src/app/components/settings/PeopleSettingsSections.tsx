@@ -8,27 +8,24 @@ import { Download, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { DesktopArrowDownIcon } from '../icons/DesktopArrowDownIcon';
 import type { GoalRecord, Person, PersonKind, StatusColumn, Task, TaskStatus, TimelineSwimlane } from '../../types';
-import { getStatusLabel, getTaskProjectIds } from '../../utils/roadmap';
-import { getLoadPercentageForTasks, getTaskLoadPoints, PERSON_CAPACITY_POINTS } from '../../utils/taskLoad';
+import { DEFAULT_PERSON_ROLE, getLoad, getTasksLedBy } from '../../domain/people';
 import { AnchoredPanelSection } from '../AnchoredPanel';
 import { EmptyStateCard } from '../EmptyStateCard';
-import { AgentCard, PersonCard } from '../PersonCards';
+import { AgentCard } from '../PersonCards';
 import { Button } from '../ui/button';
 import { DeleteConfirmDialog } from '../dialogs/DeleteConfirmDialog';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { OverflowActionMenu } from '../OverflowActionMenu';
-import { exportPdfDocument } from '../../utils/pdfExport';
-import { buildPersonPdfExportHtml, buildPersonTaskExportListItem, createPersonPdfFileName } from '../../utils/personPdfExport';
+import { exportPersonPdf } from '../../utils/personPdfExport';
 import { AgentInstructionFields } from '../AgentInstructionFields';
 import { AgentIcon } from '../icons/AgentIcon';
 import { PenWritingIcon } from '../icons/PenWritingIcon';
-import { UsersIcon } from '../icons/UsersIcon';
 import { TrashIcon } from '../icons/TrashIcon';
 import { buildAgentConfigurationFile, parseAgentConfigurationFile } from '../../utils/agentConfiguration';
 
-interface PeopleManagementSectionsProps {
+interface AgentManagementSectionProps {
   people: Person[];
   tasks: Task[];
   projects: TimelineSwimlane[];
@@ -40,11 +37,9 @@ interface PeopleManagementSectionsProps {
   onDeletePerson: (personId: string) => void;
 }
 
-type AddSection = 'people' | 'agents';
-
 const SETTINGS_POPOVER_PROMPT_CLASS = 'max-h-[min(220px,32vh)] min-h-[125px] resize-none overflow-y-auto rounded-xl border-ink/10 bg-white/10 p-3 text-sm font-normal leading-5 text-[var(--omvra-color-text-heading)] caret-[light-dark(#303038,var(--omvra-color-text-heading))] placeholder:text-[light-dark(#b5b5ba,var(--omvra-color-text-muted))] focus-visible:ring-[var(--omvra-color-focus)]';
 
-export function PeopleManagementSections({
+export function AgentManagementSection({
   people,
   tasks,
   projects,
@@ -54,11 +49,10 @@ export function PeopleManagementSections({
   onAddPerson,
   onUpdatePerson,
   onDeletePerson,
-}: PeopleManagementSectionsProps) {
-  const [addingSection, setAddingSection] = useState<AddSection | null>(null);
+}: AgentManagementSectionProps) {
+  const [isAdding, setIsAdding] = useState(false);
   const [newName, setNewName] = useState('');
   const [newRole, setNewRole] = useState('');
-  const [newKind, setNewKind] = useState<PersonKind>('human');
   const [newAgentInstructions, setNewAgentInstructions] = useState('');
   const [newAgentOperationalInstructions, setNewAgentOperationalInstructions] = useState('');
   const [newAvailableForSubagentDelegation, setNewAvailableForSubagentDelegation] = useState(false);
@@ -86,66 +80,14 @@ export function PeopleManagementSections({
     }).length;
   }
 
-  function getLoadPercentageForPerson(personId: string, statusIds: string[]): number {
-    const selectedStatuses = new Set(statusIds);
-    const personTasks = tasks.filter(task => task.assigneeId === personId && selectedStatuses.has(task.status));
-    return getLoadPercentageForTasks(personTasks);
-  }
-
-  function getProjectLabelsForTask(task: Task): string[] {
-    const labels = new Set<string>();
-    getTaskProjectIds(task).forEach(projectId => {
-      const projectName = projects.find(project => project.id === projectId)?.name;
-      if (projectName) labels.add(projectName);
-    });
-    if (task.project?.trim()) {
-      labels.add(task.project.trim());
-    }
-    return Array.from(labels);
-  }
+  const loadStatuses = { execution: executionLoadStatusIds, pipeline: pipelineLoadStatusIds };
 
   async function handleExportPersonTasks(person: Person) {
     if (!window.electron?.tasks?.exportPdf || exportingPersonId === person.id) return;
 
-    const assignedTasks = tasks.filter(task => task.assigneeId === person.id);
-    const exportProjectLabels = new Set<string>();
-    assignedTasks.forEach(task => {
-      getProjectLabelsForTask(task).forEach(label => exportProjectLabels.add(label));
-    });
-
-    const html = buildPersonPdfExportHtml({
-      person,
-      exportedAt: new Date().toISOString(),
-      projectLabels: Array.from(exportProjectLabels),
-      summaryFields: [
-        { label: 'Type', value: person.kind === 'agentic' ? 'Agent' : 'Human' },
-        { label: 'Role', value: person.role || 'Team Member' },
-        { label: 'Assigned Tasks', value: assignedTasks.length },
-        { label: 'Execution Load', value: `${getLoadPercentageForPerson(person.id, executionLoadStatusIds)}%` },
-        { label: 'Pipeline Load', value: `${getLoadPercentageForPerson(person.id, pipelineLoadStatusIds)}%` },
-        { label: 'Load Points', value: `${assignedTasks.reduce((sum, task) => sum + getTaskLoadPoints(task), 0).toFixed(1)} / ${PERSON_CAPACITY_POINTS}` },
-      ],
-      assignedTasks: assignedTasks
-        .slice()
-        .sort((left, right) => {
-          const leftStatus = getStatusLabel(statusColumns, left.status);
-          const rightStatus = getStatusLabel(statusColumns, right.status);
-          if (leftStatus !== rightStatus) return leftStatus.localeCompare(rightStatus);
-          return left.title.localeCompare(right.title);
-        })
-        .map(task => buildPersonTaskExportListItem(task, {
-          statusLabel: getStatusLabel(statusColumns, task.status),
-          projectLabels: getProjectLabelsForTask(task),
-        })),
-    });
-
     setExportingPersonId(person.id);
     try {
-      await exportPdfDocument({
-        html,
-        defaultFileName: createPersonPdfFileName(person.name),
-        entityLabel: person.kind === 'agentic' ? 'agent' : 'person',
-      });
+      await exportPersonPdf({ person, tasks, projects, statusColumns, loadStatuses });
     } finally {
       setExportingPersonId(null);
     }
@@ -205,31 +147,17 @@ export function PeopleManagementSections({
     }
   }
 
-  function resetAddForm(nextKind: PersonKind = 'human') {
+  function resetAddForm() {
     setNewName('');
     setNewRole('');
-    setNewKind(nextKind);
     setNewAgentInstructions('');
     setNewAgentOperationalInstructions('');
     setNewAvailableForSubagentDelegation(false);
     setNewAgentPreferences({});
   }
 
-  function startAdd(section: AddSection) {
-    setAddingSection(section);
-    resetAddForm(section === 'agents' ? 'agentic' : 'human');
-  }
-
-  function setAddOpen(section: AddSection, open: boolean) {
-    if (open) {
-      startAdd(section);
-      return;
-    }
-    cancelAdd();
-  }
-
-  function cancelAdd() {
-    setAddingSection(null);
+  function setAddOpen(open: boolean) {
+    setIsAdding(open);
     resetAddForm();
   }
 
@@ -237,14 +165,14 @@ export function PeopleManagementSections({
     if (!newName.trim()) return;
     onAddPerson({
       name: newName.trim(),
-      role: newRole.trim() || 'Team Member',
-      kind: newKind,
-      agentInstructions: newKind === 'agentic' ? newAgentInstructions.trim() || undefined : undefined,
-      agentOperationalInstructions: newKind === 'agentic' ? newAgentOperationalInstructions.trim() || undefined : undefined,
-      availableForSubagentDelegation: newKind === 'agentic' && newAvailableForSubagentDelegation,
+      role: newRole.trim() || DEFAULT_PERSON_ROLE,
+      kind: 'agentic',
+      agentInstructions: newAgentInstructions.trim() || undefined,
+      agentOperationalInstructions: newAgentOperationalInstructions.trim() || undefined,
+      availableForSubagentDelegation: newAvailableForSubagentDelegation,
       ...newAgentPreferences,
     });
-    cancelAdd();
+    setAddOpen(false);
   }
 
   function startEditPerson(person: Person) {
@@ -273,7 +201,7 @@ export function PeopleManagementSections({
     if (!editName.trim()) return;
     onUpdatePerson(personId, {
       name: editName.trim(),
-      role: editRole.trim() || 'Team Member',
+      role: editRole.trim() || DEFAULT_PERSON_ROLE,
       kind: editKind,
       agentInstructions: editKind === 'agentic' ? editAgentInstructions.trim() || undefined : undefined,
       agentOperationalInstructions: editKind === 'agentic' ? editAgentOperationalInstructions.trim() || undefined : undefined,
@@ -308,14 +236,12 @@ export function PeopleManagementSections({
     setPendingDeleteImpact(null);
   }
 
-  const humanPeople = people.filter(person => person.kind !== 'agentic');
   const agenticPeople = people.filter(person => person.kind === 'agentic');
 
   function renderPersonItem(person: Person) {
     const totalTasks = getTaskCountForPerson(person.id);
     const isEditing = editingPersonId === person.id;
-    const executionLoadPercentage = getLoadPercentageForPerson(person.id, executionLoadStatusIds);
-    const pipelineLoadPercentage = getLoadPercentageForPerson(person.id, pipelineLoadStatusIds);
+    const load = getLoad(getTasksLedBy(tasks, person.id), loadStatuses);
     const statusCounts = statusColumns
       .map(column => ({ column, count: getTaskCountForPerson(person.id, column.id) }))
       .filter(({ count }) => count > 0);
@@ -369,71 +295,44 @@ export function PeopleManagementSections({
       />
     );
 
-    const cardProps = {
-      person,
-      totalTasks,
-      statusCounts,
-      executionLoadPercentage,
-      pipelineLoadPercentage,
-      actions: displayActions,
-    };
-
-    return person.kind === 'agentic' ? (
-      <AgentCard key={person.id} {...cardProps} />
-    ) : (
-      <PersonCard key={person.id} {...cardProps} />
+    return (
+      <AgentCard
+        key={person.id}
+        person={person}
+        totalTasks={totalTasks}
+        statusCounts={statusCounts}
+        executionLoadPercentage={load.execution}
+        pipelineLoadPercentage={load.pipeline}
+        actions={displayActions}
+      />
     );
   }
 
   return (
     <>
-      <PeopleSettingsSection
-        empty={humanPeople.length === 0}
-        popupOpen={
-          addingSection === 'people'
-          || humanPeople.some(person => person.id === editingPersonId || person.id === activeActionPersonId)
-        }
-        action={(
-          <AddPersonPopover
-            open={addingSection === 'people'}
-            name={newName}
-            role={newRole}
-            onOpenChange={(open) => setAddOpen('people', open)}
-            onNameChange={setNewName}
-            onRoleChange={setNewRole}
-            onCancel={cancelAdd}
-            onSubmit={handleAddPerson}
-          />
-        )}
-      >
-        <div className="space-y-3">
-          {humanPeople.map(renderPersonItem)}
-        </div>
-      </PeopleSettingsSection>
-
       <AgentsSettingsSection
         empty={agenticPeople.length === 0}
         popupOpen={
-          addingSection === 'agents'
+          isAdding
           || agenticPeople.some(person => person.id === editingPersonId || person.id === activeActionPersonId)
         }
         action={(
           <AddAgentPopover
-            open={addingSection === 'agents'}
+            open={isAdding}
             name={newName}
             role={newRole}
             agentInstructions={newAgentInstructions}
             agentOperationalInstructions={newAgentOperationalInstructions}
             availableForSubagentDelegation={newAvailableForSubagentDelegation}
             agentPreferences={newAgentPreferences}
-            onOpenChange={(open) => setAddOpen('agents', open)}
+            onOpenChange={setAddOpen}
             onNameChange={setNewName}
             onRoleChange={setNewRole}
             onAgentInstructionsChange={setNewAgentInstructions}
             onAgentOperationalInstructionsChange={setNewAgentOperationalInstructions}
             onAvailableForSubagentDelegationChange={setNewAvailableForSubagentDelegation}
             onAgentPreferencesChange={setNewAgentPreferences}
-            onCancel={cancelAdd}
+            onCancel={() => setAddOpen(false)}
             onSubmit={handleAddPerson}
           />
         )}
@@ -475,15 +374,13 @@ export function PeopleManagementSections({
 
       <DeleteConfirmDialog
         isOpen={Boolean(pendingDeletePerson)}
-        title={pendingDeletePerson?.kind === 'agentic' ? 'Delete agent?' : 'Delete person?'}
+        title="Delete agent?"
         description={
-          pendingDeletePerson?.kind === 'agentic'
-            ? pendingDeleteImpact?.loading
-              ? 'Checking assigned work and Goal workflows…'
-              : `This removes the agent and unassigns ${pendingDeleteImpact?.taskCount ?? getTaskCountForPerson(pendingDeletePerson.id)} task${(pendingDeleteImpact?.taskCount ?? 0) === 1 ? '' : 's'}. ${pendingDeleteImpact?.goalNodeCount ? `${pendingDeleteImpact.goalNodeCount} Goal node${pendingDeleteImpact.goalNodeCount === 1 ? '' : 's'} across ${pendingDeleteImpact.goalCount} workflow${pendingDeleteImpact.goalCount === 1 ? '' : 's'} will remain as missing-agent references${pendingDeleteImpact.goalTitles.length ? ` (${pendingDeleteImpact.goalTitles.join(', ')}${pendingDeleteImpact.goalCount > pendingDeleteImpact.goalTitles.length ? ', …' : ''})` : ''}.` : 'Existing Goal workflow references will be preserved as missing-agent references.'}`
-            : `This removes the person and unassigns ${pendingDeleteImpact?.taskCount ?? (pendingDeletePerson ? getTaskCountForPerson(pendingDeletePerson.id) : 0)} task${(pendingDeleteImpact?.taskCount ?? 0) === 1 ? '' : 's'}.`
+          pendingDeleteImpact?.loading
+            ? 'Checking assigned work and Goal workflows…'
+            : `This removes the agent and unassigns ${pendingDeleteImpact?.taskCount ?? 0} task${pendingDeleteImpact?.taskCount === 1 ? '' : 's'}. ${pendingDeleteImpact?.goalNodeCount ? `${pendingDeleteImpact.goalNodeCount} Goal node${pendingDeleteImpact.goalNodeCount === 1 ? '' : 's'} across ${pendingDeleteImpact.goalCount} workflow${pendingDeleteImpact.goalCount === 1 ? '' : 's'} will remain as missing-agent references${pendingDeleteImpact.goalTitles.length ? ` (${pendingDeleteImpact.goalTitles.join(', ')}${pendingDeleteImpact.goalCount > pendingDeleteImpact.goalTitles.length ? ', …' : ''})` : ''}.` : 'Existing Goal workflow references will be preserved as missing-agent references.'}`
         }
-        confirmLabel={pendingDeletePerson?.kind === 'agentic' ? 'Delete agent' : 'Delete person'}
+        confirmLabel="Delete agent"
         onOpenChange={(open) => {
           if (!open) cancelDeletePerson();
         }}
@@ -495,66 +392,6 @@ export function PeopleManagementSections({
         }}
       />
     </>
-  );
-}
-
-interface AddPersonPopoverProps {
-  open: boolean;
-  name: string;
-  role: string;
-  onOpenChange: (open: boolean) => void;
-  onNameChange: (name: string) => void;
-  onRoleChange: (role: string) => void;
-  onCancel: () => void;
-  onSubmit: () => void;
-}
-
-function AddPersonPopover({
-  open,
-  name,
-  role,
-  onOpenChange,
-  onNameChange,
-  onRoleChange,
-  onCancel,
-  onSubmit,
-}: AddPersonPopoverProps) {
-  return (
-    <SettingsAddPopupShell open={open} onOpenChange={onOpenChange}>
-      <SettingsAddPopupTrigger>
-        <Button
-          type="button"
-          variant="link"
-          onClick={() => onOpenChange(!open)}
-        >
-          Add Person
-        </Button>
-      </SettingsAddPopupTrigger>
-      <SettingsAddPopupContent open={open}>
-        <div className="grid gap-3 px-4 pb-[18px] pt-4 sm:grid-cols-2">
-          <SettingsPopoverField
-            id="settings-person-name"
-            label="Name"
-            value={name}
-            placeholder="Enter name..."
-            autoFocus
-            onChange={onNameChange}
-          />
-          <SettingsPopoverField
-            id="settings-person-role"
-            label="Role"
-            value={role}
-            placeholder="Enter role..."
-            onChange={onRoleChange}
-          />
-        </div>
-        <SettingsPopoverActions
-          addDisabled={!name.trim()}
-          onCancel={onCancel}
-          onSubmit={onSubmit}
-        />
-      </SettingsAddPopupContent>
-    </SettingsAddPopupShell>
   );
 }
 
@@ -1146,7 +983,7 @@ function PopoverArrow() {
   );
 }
 
-interface PeopleSettingsSectionProps {
+interface AgentsSettingsSectionProps {
   children: ReactNode;
   empty?: boolean;
   action?: ReactNode;
@@ -1154,37 +991,7 @@ interface PeopleSettingsSectionProps {
   popupOpen?: boolean;
 }
 
-export function PeopleSettingsSection({ children, empty = false, action, popupOpen = false }: PeopleSettingsSectionProps) {
-  return (
-    <AnchoredPanelSection
-      id="people"
-      title="People"
-      icon={UsersIcon}
-      description="The information below is used to calculate individual person and agentic load, for better capacity management."
-      className={popupOpen ? 'relative z-[100]' : 'relative z-0'}
-    >
-      <div className="space-y-6">
-        <div className="space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <h4 className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">Available People</h4>
-            {action}
-          </div>
-          <p className="text-xs leading-4 text-[var(--omvra-color-text-secondary)]">Manage humans for task assignment.</p>
-        </div>
-        {empty ? (
-          <EmptyStateCard
-            compact
-            icon={<UsersIcon className="size-4" />}
-            title="No people available"
-            description="Add a teammate to make human assignment and load tracking available here."
-          />
-        ) : children}
-      </div>
-    </AnchoredPanelSection>
-  );
-}
-
-export function AgentsSettingsSection({ children, empty = false, action, secondaryAction, popupOpen = false }: PeopleSettingsSectionProps) {
+export function AgentsSettingsSection({ children, empty = false, action, secondaryAction, popupOpen = false }: AgentsSettingsSectionProps) {
   return (
     <AnchoredPanelSection
       id="agents"

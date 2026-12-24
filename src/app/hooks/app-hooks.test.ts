@@ -30,6 +30,7 @@ test('AppMainViews ignores shell-only updates but renders changed view inputs', 
     calendar: { showCompleted: false },
     kanban: { onKanbanTaskClick: () => undefined },
     roadmap: { onRoadmapTaskClick: () => undefined },
+    people: { isAddPersonOpen: false },
     workflows: { onWorkflowsStateChange: () => undefined },
   } as any;
 
@@ -40,6 +41,7 @@ test('AppMainViews ignores shell-only updates but renders changed view inputs', 
     calendar: { ...shared.calendar },
     kanban: { ...shared.kanban },
     roadmap: { ...shared.roadmap },
+    people: { ...shared.people },
     workflows: { ...shared.workflows },
   };
   assert.equal(areAppMainViewsPropsEqual(shared, rebuiltByShellPoll), true);
@@ -50,6 +52,7 @@ test('AppMainViews ignores shell-only updates but renders changed view inputs', 
   };
   assert.equal(areAppMainViewsPropsEqual(shared, changedViewInput), false);
   assert.equal(areAppMainViewsPropsEqual(shared, { ...rebuiltByShellPoll, calendar: { showCompleted: true } }), false);
+  assert.equal(areAppMainViewsPropsEqual(shared, { ...rebuiltByShellPoll, people: { isAddPersonOpen: true } }), false);
 });
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -444,6 +447,7 @@ test('useViewState exposes hydrated timeline state on first render and preserves
   try {
     const hydratedStates: AllViewStates = {
       loops: { zoom: 1, panX: 0, panY: 0 },
+      people: { selectedPersonId: 'person-1' },
       calendar: { mode: 'month', date: '2026-03-09' },
       timeline: {
         scrollLeft: 320,
@@ -556,6 +560,7 @@ test('usePeopleActions deletes assignees and clears task assignments', async () 
   const harness = await renderHook(
     () => usePeopleActions({
       people,
+      statusColumns: [],
       setPeople,
       setTasks,
     }),
@@ -566,6 +571,12 @@ test('usePeopleActions deletes assignees and clears task assignments', async () 
   assert.deepEqual(people.map(person => person.id), ['person-1']);
   assert.equal(tasks[0].assigneeId, undefined);
   assert.deepEqual(tasks[0].formerContributors, [{ id: 'person-2', name: 'Edgar', role: 'Agent', kind: 'agentic', led: true }]);
+
+  await harness.rerender({});
+  const before = { people, tasks };
+  assert.equal(harness.result().deletePerson('person-1', 'person-2'), false, 'a receiver who is gone stops the whole change');
+  assert.equal(harness.result().deletePerson('person-1', 'person-1'), false, 'nobody can hand work to themselves');
+  assert.deepEqual({ people, tasks }, before);
 
   await harness.unmount();
 });
@@ -582,6 +593,7 @@ test('usePeopleActions persists delegation eligibility only for agentic profiles
   const harness = await renderHook(
     () => usePeopleActions({
       people,
+      statusColumns: [],
       setPeople,
       setTasks: () => undefined,
     }),
@@ -701,6 +713,10 @@ test('useMcpPanelState tracks listener status, audit logs, and restart flow', as
     refreshed.handleRotateMcpAccessToken();
     await harness.rerender({ nextPreferences: preferences });
     assert.equal(preferences.mcpAccessToken.length > 0, true);
+    // The service reads the token for every request, so only another address needs a restart.
+    assert.equal(harness.result().isMcpRestartPending, false);
+    preferences = { ...preferences, mcpPort: 3457 };
+    await harness.rerender({ nextPreferences: preferences });
     assert.equal(harness.result().isMcpRestartPending, true);
 
     await harness.result().handleRestartMcpServer();
@@ -816,7 +832,7 @@ test('useMcpPanelState keeps restart errors visible in an actionable toast', asy
     await harness.result().handleRestartMcpServer();
 
     assert.deepEqual(errorToast.mock.calls[0].arguments, [
-      'Could not restart MCP server',
+      'Could not restart the connection service',
       { description: 'Port 3456 is already in use.', duration: 10_000, closeButton: true },
     ]);
     await harness.unmount();
@@ -1115,5 +1131,61 @@ test.skip('removed agent watch actions', async () => {
     await harness.unmount();
   } finally {
     originalWindow();
+  }
+});
+
+test('applying MCP settings waits until they are saved, and restarts only for a new address', async () => {
+  const originalWindow = globalThis.window;
+  let preferences: McpPreferencesShape = {
+    mcpAgentAccessEnabled: true, mcpCapabilityProfile: 'read_only', mcpBindHost: '127.0.0.1', mcpPort: 3456,
+    mcpServerAddress: 'http://127.0.0.1:3456/mcp', mcpAccessToken: '', mcpAccessTokenTtlMinutes: 60,
+  };
+  let saved = preferences;
+  let bound = '127.0.0.1:3456';
+  let restarts = 0;
+  const status = () => ({
+    enabled: saved.mcpAgentAccessEnabled, status: 'running', listening: true, host: saved.mcpBindHost, port: saved.mcpPort,
+    boundAddress: bound, capabilityProfile: saved.mcpCapabilityProfile, restartRequired: false,
+    token: { configured: Boolean(saved.mcpAccessToken), issuedAt: saved.mcpAccessTokenIssuedAt || null, ttlMinutes: 60, expired: false },
+  });
+  (globalThis as any).window = Object.assign(new EventTarget(), {
+    electron: { mcp: {
+      getListenerStatus: async () => ({ ok: true, data: status() }),
+      restartServer: async () => {
+        restarts += 1;
+        assert.equal(saved.mcpPort, 3457, 'restarted before the new port was saved');
+        bound = `127.0.0.1:${saved.mcpPort}`;
+        return { success: true, listenerStatus: status() };
+      },
+    } },
+    setInterval: global.setInterval.bind(global),
+    clearInterval: global.clearInterval.bind(global),
+  });
+  try {
+    const harness = await renderHook(
+      ({ nextPreferences }: { nextPreferences: McpPreferencesShape }) => useMcpPanelState({
+        preferences: nextPreferences,
+        setPreferences: updater => {
+          preferences = typeof updater === 'function' ? updater(preferences) : updater;
+          setTimeout(() => { saved = preferences; }, 120);
+        },
+        runHealthCheck: async () => {},
+      }),
+      { nextPreferences: preferences }
+    );
+    let result: Awaited<ReturnType<ReturnType<typeof harness.result>['applyMcpSettings']>>;
+    await act(async () => { result = await harness.result().applyMcpSettings({ mcpCapabilityProfile: 'task_write', mcpAccessToken: 'made-up' }); });
+    assert.equal(result!.success, true);
+    assert.equal(restarts, 0);
+    await harness.rerender({ nextPreferences: preferences });
+    await act(async () => { result = await harness.result().applyMcpSettings({ mcpPort: 3457 }); });
+    await harness.rerender({ nextPreferences: preferences });
+    assert.equal(result!.success, true);
+    assert.equal(restarts, 1);
+    assert.equal(preferences.mcpServerAddress, 'http://127.0.0.1:3457/mcp');
+    assert.equal(harness.result().isMcpRestartPending, false);
+    await harness.unmount();
+  } finally {
+    (globalThis as any).window = originalWindow;
   }
 });

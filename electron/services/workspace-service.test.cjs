@@ -27,6 +27,7 @@ const {
   updateTaskDescription,
   attachTaskFile,
   removeTaskAttachment,
+  resolveTaskExecutionContext,
   logTaskTime,
   createMilestone,
   updateMilestone,
@@ -732,6 +733,31 @@ test('attachTaskFile and removeTaskAttachment manage local file references with 
   assert.equal(removed.removedAttachment.path, '/Users/sorin.jurcut/Documents/Project Brief.md');
   assert.deepEqual(removed.task.attachments, []);
   assert.equal(removed.task[MCP_TASK_REV_FIELD], revision + 2);
+});
+
+test('files copied into the workspace survive agent writes', () => {
+  const store = makeStoreFromFixture('workspace-basic');
+  const copied = `attachments/${'a'.repeat(64)}.pdf`;
+  const [first, ...others] = store.get('omvra.tasks.v1');
+  store.set('omvra.tasks.v1', [{ ...first, attachments: [{ id: 'copy', name: 'Brief.pdf', path: copied, uri: copied, addedAt: '2026-01-01' }] }, ...others]);
+  const attached = attachTaskFile(store, { taskId: first.id, path: '/tmp/link.txt', expectedRevision: first[MCP_TASK_REV_FIELD] || 0 });
+  assert.deepEqual(attached.task.attachments.map(item => [item.path, item.uri]), [[copied, copied], ['/tmp/link.txt', 'file:///tmp/link.txt']]);
+  assert.equal(attachTaskFile(store, { taskId: first.id, path: 'attachments/../secret', expectedRevision: attached.task[MCP_TASK_REV_FIELD] }).error, 'INVALID_ATTACHMENT_URI');
+});
+
+test('a folder chosen on another computer stops an agent instead of starting it elsewhere', () => {
+  const store = makeStoreFromFixture('workspace-basic');
+  const [task] = store.get('omvra.tasks.v1');
+  const resolve = (taskPatch, projectPatch) => {
+    store.set('omvra.tasks.v1', [{ ...task, swimlaneId: 'here', ...taskPatch }]);
+    store.set('omvra.swimlanes.v1', [{ id: 'here', name: 'Here', ...projectPatch }]);
+    return resolveTaskExecutionContext(store, task.id).workspaceResolution.status;
+  };
+  assert.equal(resolve({}, { needsFolder: true }), 'link-again');
+  assert.equal(resolve({ needsFolder: true }, { repositoryFolder: '/tmp/project' }), 'link-again');
+  assert.equal(resolve({ repositoryFolder: '/tmp/task' }, { needsFolder: true }), 'resolved');
+  assert.equal(resolve({}, { needsFolder: true, repositoryFolder: '/tmp/project' }), 'resolved');
+  assert.equal(resolve({}, {}), 'missing');
 });
 
 test('deleteTask removes a task with revision protection', () => {

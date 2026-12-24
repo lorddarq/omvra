@@ -12,6 +12,12 @@ export function toLocalISODate(date: Date): string {
 }
 
 /** The Monday that starts the week. */
+/** "21 Jan", in the person's own order. Null without a date. */
+export function formatShortDate(value?: string): string | null {
+  const date = value ? parseISODateLocal(value) : null;
+  return date ? date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : null;
+}
+
 export function startOfWeek(date: Date): Date {
   return addCalendarDays(startOfLocalDay(date), -((date.getDay() + 6) % 7));
 }

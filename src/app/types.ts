@@ -166,6 +166,7 @@ export interface Task {
   attachments?: TaskAttachment[]; // Local file references attached to this task
   comments?: TaskComment[];
   repositoryFolder?: string;
+  needsFolder?: boolean; // Has a folder on another computer. Ignored once one is chosen here
   mcpUpdatedAt?: string;
   mcpLastActor?: string;
   archived?: boolean;
@@ -460,6 +461,7 @@ export interface TimelineSwimlane {
   subtitle?: string;
   color?: string;
   repositoryFolder?: string;
+  needsFolder?: boolean; // Has a folder on another computer. Ignored once one is chosen here
 }
 
 export interface StorageMeter {

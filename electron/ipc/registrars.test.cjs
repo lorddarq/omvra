@@ -201,7 +201,7 @@ test('document and attachment registrars keep invalid inputs fail-safe', async (
   const fs = { promises: { stat: async () => { throw new Error('not found'); } } };
   const shell = { showItemInFolder: () => {} };
   registerDocumentIpcHandlers({ ipcMain, BrowserWindow, dialog, fs, shell });
-  registerAttachmentIpcHandlers({ ipcMain, app: { getPath: () => '/tmp' }, dialog, fs, path: require('node:path'), shell });
+  registerAttachmentIpcHandlers({ ipcMain, dialog, fs, shell, attachments: {} });
 
   assert.equal(sanitizePdfFileName('unsafe/name'), 'unsafe-name.pdf');
   assert.deepEqual(await handlers.get('tasks/export-pdf')({}, {}), { success: false, error: 'PDF content is missing.' });
@@ -223,7 +223,7 @@ test('external-link and runtime registrars preserve denial behavior', async () =
 
   assert.deepEqual(await handlers.get('open-external')(null, 'file:///tmp/private'), { success: false, error: 'Invalid protocol' });
   assert.equal(opened, false);
-  assert.equal(handlers.get('mcp/restart-server')().success, false);
+  assert.equal((await handlers.get('mcp/restart-server')()).success, false);
   assert.deepEqual(handlers.get('app/get-runtime-info')(), { name: 'Omvra' });
 });
 

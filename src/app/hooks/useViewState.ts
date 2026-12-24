@@ -23,10 +23,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { deleteStoredValue, persistJSONWithElectronMirror } from '../utils/storage.ts';
 
-export type ViewType = 'timeline' | 'calendar' | 'kanban' | 'roadmap' | 'loops';
+export type ViewType = 'timeline' | 'calendar' | 'kanban' | 'roadmap' | 'people' | 'loops';
 
 /** Every view that can be opened today. Add a view here when it works, not before. */
-export const VIEW_TYPES: readonly ViewType[] = ['timeline', 'calendar', 'kanban', 'roadmap', 'loops'];
+export const VIEW_TYPES: readonly ViewType[] = ['timeline', 'calendar', 'kanban', 'roadmap', 'people', 'loops'];
 
 /** Names the interface uses for views whose saved name is older. */
 const VIEW_ALIASES: Readonly<Record<string, ViewType>> = { milestones: 'roadmap', workflows: 'loops', goals: 'loops' };
@@ -68,6 +68,11 @@ export interface RoadmapViewState {
   scrollTop: number;
 }
 
+export interface PeopleViewState {
+  /** Empty means the busiest person. */
+  selectedPersonId: string;
+}
+
 export interface LoopsViewState {
   selectedGoalId?: string;
   zoom: number;
@@ -80,6 +85,7 @@ export type AllViewStates = {
   calendar: CalendarViewState;
   kanban: KanbanViewState;
   roadmap: RoadmapViewState;
+  people: PeopleViewState;
   loops: LoopsViewState;
 };
 
@@ -104,6 +110,9 @@ export const DEFAULT_STATES: AllViewStates = {
     scrollLeft: 0,
     scrollTop: 0,
   },
+  people: {
+    selectedPersonId: '',
+  },
   loops: {
     zoom: 1,
     panX: 0,
@@ -121,6 +130,7 @@ export function useViewState(initialView: ViewType = 'timeline', initialStates: 
     calendar: { ...DEFAULT_STATES.calendar, ...initialStates.calendar },
     kanban: { ...DEFAULT_STATES.kanban, ...initialStates.kanban },
     roadmap: { ...DEFAULT_STATES.roadmap, ...initialStates.roadmap },
+    people: { ...DEFAULT_STATES.people, ...initialStates.people },
     loops: { ...DEFAULT_STATES.loops, ...initialStates.loops },
   });
 
@@ -130,6 +140,7 @@ export function useViewState(initialView: ViewType = 'timeline', initialStates: 
       calendar: { ...DEFAULT_STATES.calendar, ...initialStates.calendar },
       kanban: { ...DEFAULT_STATES.kanban, ...initialStates.kanban },
       roadmap: { ...DEFAULT_STATES.roadmap, ...initialStates.roadmap },
+      people: { ...DEFAULT_STATES.people, ...initialStates.people },
       loops: { ...DEFAULT_STATES.loops, ...initialStates.loops },
     };
   }, [initialStates]);
@@ -218,6 +229,7 @@ export function useViewState(initialView: ViewType = 'timeline', initialStates: 
         calendar: { ...DEFAULT_STATES.calendar },
         kanban: { ...DEFAULT_STATES.kanban },
         roadmap: { ...DEFAULT_STATES.roadmap },
+        people: { ...DEFAULT_STATES.people },
         loops: { ...DEFAULT_STATES.loops },
       };
     }

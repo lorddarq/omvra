@@ -17,7 +17,7 @@ function deniedResponse() {
   };
 }
 
-function registerMcpIpcHandlers({ ipcMain, store, getListenerStatus }) {
+function registerMcpIpcHandlers({ ipcMain, store, getListenerStatus, connections, isAgentSessionActive, getLocalCommand }) {
   ipcMain.handle('mcp/get-capabilities', async () => {
     return {
       ok: true,
@@ -31,6 +31,13 @@ function registerMcpIpcHandlers({ ipcMain, store, getListenerStatus }) {
       data: buildMcpListenerStatus(store, typeof getListenerStatus === 'function' ? getListenerStatus() : {}),
     };
   });
+
+  ipcMain.handle('mcp/get-connections', async () => ({
+    ok: true,
+    data: { ...connections.list(), agentSessionActive: await isAgentSessionActive(), localCommand: getLocalCommand() },
+  }));
+
+  ipcMain.handle('mcp/forget-app', async (_event, id) => ({ ok: connections.forget(id) }));
 
   ipcMain.handle('mcp/workspace/snapshot', async () => {
     if (!isMcpAgentAccessEnabled(store)) {

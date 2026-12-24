@@ -157,11 +157,15 @@ function isMcpAgentAccessEnabled(store) {
   return Boolean(preferences.mcpAgentAccessEnabled);
 }
 
+function isLocalMcpHost(host) {
+  return /^(localhost|127(\.\d{1,3}){3}|\[::1\])$/i.test(host);
+}
+
 function getMcpServerConfig(store) {
   const preferences = readObject(store, PREFERENCES_KEY);
-  const host = typeof preferences.mcpBindHost === 'string' && preferences.mcpBindHost.trim()
-    ? preferences.mcpBindHost.trim()
-    : DEFAULT_MCP_HOST;
+  const savedHost = typeof preferences.mcpBindHost === 'string' ? preferences.mcpBindHost.trim() : '';
+  // The service stays on this computer, also when an older setting names another address.
+  const host = isLocalMcpHost(savedHost) && !savedHost.startsWith('[') ? savedHost : DEFAULT_MCP_HOST;
   const parsedPort = Number(preferences.mcpPort);
   const port = Number.isInteger(parsedPort) && parsedPort > 0 && parsedPort <= 65535
     ? parsedPort
@@ -279,6 +283,7 @@ function buildMcpListenerStatus(store, runtimeState = {}) {
     authMode: tokenStatus.configured ? 'token' : 'none',
     token: tokenStatus,
     error: typeof runtimeState.error === 'string' && runtimeState.error.trim() ? runtimeState.error.trim() : null,
+    errorCode: typeof runtimeState.errorCode === 'string' ? runtimeState.errorCode : null,
     lastStartedAt: typeof runtimeState.lastStartedAt === 'string' ? runtimeState.lastStartedAt : null,
     lastStoppedAt: typeof runtimeState.lastStoppedAt === 'string' ? runtimeState.lastStoppedAt : null,
     lastUpdatedAt: typeof runtimeState.lastUpdatedAt === 'string' ? runtimeState.lastUpdatedAt : null,
@@ -1758,7 +1763,7 @@ function resolveTimelineProjectExecutionContext(store, task) {
     return {
       timelineProject: { status: 'unassigned', id: null, name: null, description: null, repositoryFolder: null },
       workspaceResolution: {
-        status: taskRepositoryFolder ? 'resolved' : 'missing',
+        status: taskRepositoryFolder ? 'resolved' : task?.needsFolder ? 'link-again' : 'missing',
         source: taskRepositoryFolder ? 'task-override' : null,
         repositoryFolder: taskRepositoryFolder || null,
         timelineProjectId: null,
@@ -1781,7 +1786,8 @@ function resolveTimelineProjectExecutionContext(store, task) {
       repositoryFolder: projectRepositoryFolder || null,
     },
     workspaceResolution: {
-      status: repositoryFolder ? 'resolved' : 'missing',
+      // The folder was chosen on another computer, so guessing one here could change the wrong files.
+      status: repositoryFolder && !(task?.needsFolder && !taskRepositoryFolder) ? 'resolved' : task?.needsFolder || project?.needsFolder ? 'link-again' : 'missing',
       source: taskRepositoryFolder ? 'task-override' : projectRepositoryFolder ? 'timeline-project' : null,
       repositoryFolder: repositoryFolder || null,
       timelineProjectId,
@@ -2068,6 +2074,7 @@ module.exports = {
   SESSION_EVENTS_KEY,
   isMcpAgentAccessEnabled,
   getMcpServerConfig,
+  isLocalMcpHost,
   isMcpAccessTokenExpired,
   buildMcpListenerStatus,
   getMcpCapabilityProfile,

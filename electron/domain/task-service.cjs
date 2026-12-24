@@ -2,6 +2,7 @@ const { randomUUID } = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const { matchedFields } = require("./task-search.cjs");
+const { isWorkspaceAttachment } = require("./attachment-reference.cjs");
 
 function createTaskService({
   activityLogMaxEntries,
@@ -115,6 +116,7 @@ function createTaskService({
   function normalizeAttachmentPath(value) {
     const raw = normalizeString(value);
     if (!raw) return null;
+    if (isWorkspaceAttachment(raw)) return raw;
     if (/^[a-z][a-z0-9+.-]*:/i.test(raw)) {
       return raw.toLowerCase().startsWith('file:') ? fileUriToPath(raw) : null;
     }
@@ -138,7 +140,7 @@ function createTaskService({
           id: normalizeString(attachment.id).trim() || `attachment-${index}`,
           name: normalizeString(attachment.name).trim() || getFileNameFromPath(path),
           path,
-          uri: normalizeString(attachment.uri).trim() || toFileUri(path),
+          uri: isWorkspaceAttachment(path) ? path : normalizeString(attachment.uri).trim() || toFileUri(path),
           size: size === null ? undefined : size,
           addedAt: normalizeString(attachment.addedAt).trim() || new Date().toISOString(),
         };
@@ -164,7 +166,7 @@ function createTaskService({
         id: normalizeString(source.id).trim() || `attachment-${randomUUID()}`,
         name: normalizeString(source.name).trim() || getFileNameFromPath(path),
         path,
-        uri: normalizeString(source.uri || source.fileUri || source.url).trim() || toFileUri(path),
+        uri: isWorkspaceAttachment(path) ? path : normalizeString(source.uri || source.fileUri || source.url).trim() || toFileUri(path),
         size: size === null ? undefined : size,
         addedAt: normalizeString(source.addedAt).trim() || new Date().toISOString(),
       },

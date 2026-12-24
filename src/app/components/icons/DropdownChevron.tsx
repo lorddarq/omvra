@@ -1,5 +1,5 @@
 import { ChevronDown } from 'lucide-react';
 
-export function DropdownChevron() {
-  return <ChevronDown className="size-3.5 shrink-0 w-3.5 h-3.5" aria-hidden="true" />;
+export function DropdownChevron({ className = 'size-3.5' }: { className?: string }) {
+  return <ChevronDown className={`shrink-0 ${className}`} aria-hidden="true" />;
 }

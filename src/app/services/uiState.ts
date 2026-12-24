@@ -6,6 +6,7 @@ import {
   type KanbanViewState,
   type RoadmapViewState,
   type LoopsViewState,
+  type PeopleViewState,
   type TimelineViewState,
 } from '../hooks/useViewState.ts';
 import {
@@ -20,6 +21,7 @@ export const TIMELINE_VIEW_STATE_KEY = 'omvra_viewstate_timeline';
 export const CALENDAR_VIEW_STATE_KEY = 'omvra_viewstate_calendar';
 export const KANBAN_VIEW_STATE_KEY = 'omvra_viewstate_kanban';
 export const ROADMAP_VIEW_STATE_KEY = 'omvra_viewstate_roadmap';
+export const PEOPLE_VIEW_STATE_KEY = 'omvra_viewstate_people';
 export const LOOPS_VIEW_STATE_KEY = 'omvra_viewstate_loops';
 export const TIMELINE_MONTH_WIDTHS_KEY = 'omvra.monthWidths.v1';
 export const TIMELINE_LEFT_COL_WIDTH_KEY = 'omvra.leftColWidth.v1';
@@ -95,6 +97,10 @@ function sanitizeRoadmapViewState(value: unknown): RoadmapViewState {
   };
 }
 
+function sanitizePeopleViewState(value: unknown): PeopleViewState {
+  return { selectedPersonId: isRecord(value) && typeof value.selectedPersonId === 'string' ? value.selectedPersonId : '' };
+}
+
 function sanitizeLoopsViewState(value: unknown): LoopsViewState {
   if (!isRecord(value)) return { ...DEFAULT_STATES.loops };
   return {
@@ -112,6 +118,7 @@ export function sanitizeViewStates(value: Partial<Record<ViewType, unknown>> | n
     calendar: sanitizeCalendarViewState(value?.calendar),
     kanban: sanitizeKanbanViewState(value?.kanban),
     roadmap: sanitizeRoadmapViewState(value?.roadmap),
+    people: sanitizePeopleViewState(value?.people),
     loops: sanitizeLoopsViewState(value?.loops),
   };
 }
@@ -151,6 +158,7 @@ export async function loadUiStateSnapshot(
     CALENDAR_VIEW_STATE_KEY,
     KANBAN_VIEW_STATE_KEY,
     ROADMAP_VIEW_STATE_KEY,
+    PEOPLE_VIEW_STATE_KEY,
     LOOPS_VIEW_STATE_KEY,
     TIMELINE_LEFT_COL_WIDTH_KEY,
     TIMELINE_MONTH_WIDTHS_KEY,
@@ -174,6 +182,7 @@ export async function loadUiStateSnapshot(
       calendar: stored[CALENDAR_VIEW_STATE_KEY],
       kanban: kanbanState,
       roadmap: { ...roadmapState, scrollLeft: 0, scrollTop: 0 },
+      people: stored[PEOPLE_VIEW_STATE_KEY],
       loops: loopsState,
     }),
     timelineLayout: sanitizeTimelineLayoutState({

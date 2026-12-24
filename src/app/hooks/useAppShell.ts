@@ -1,7 +1,7 @@
 import { notifyDataOperation } from '../utils/dataOperationFeedback.ts';
 import { toast } from 'sonner';
 import { buildArchiveBackup, mergeArchiveBackup } from '../services/archiveBackup.ts';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Task, TaskStatus } from '../types.ts';
 import type { GoalPolicyV1 } from '../utils/goalPolicy.ts';
 import { useWorkspaceStore } from '../store/workspaceStore.tsx';
@@ -36,13 +36,11 @@ import type { AppMainViewsProps } from '../components/views/AppMainViews.tsx';
 import type { AppPanelsProps } from '../components/AppPanels.tsx';
 import type { AppStatusBarProps } from '../components/statuses/AppStatusBar.tsx';
 import type { ComponentProps } from 'react';
-import type { CalendarViewState, LoopsViewState, RoadmapViewState } from './useViewState.ts';
+import type { CalendarViewState, LoopsViewState, PeopleViewState, RoadmapViewState } from './useViewState.ts';
 import { AppSidebar } from '../components/AppSidebar.tsx';
 import { DeleteConfirmDialog } from '../components/dialogs/DeleteConfirmDialog.tsx';
 import { UpdateAvailablePopup } from '../components/UpdateAvailablePopup.tsx';
 import {
-  normalizeMcpBindHost,
-  normalizeMcpPort,
   normalizeMcpServerAddress,
 } from '../constants/mcp.ts';
 import { areSerializedValuesEqual } from '../store/workspaceSelectors.ts';
@@ -110,13 +108,9 @@ export function useAppShell(): AppShellState {
     linkTaskMilestone,
     removeTaskMilestoneLinks,
     applyRoadmapTaskDependencies,
-    setMcpAgentAccessEnabled,
     setMcpServerAddress,
-    setMcpBindHost,
-    setMcpPort,
     setMcpAccessToken,
     setMcpAccessTokenTtlMinutes,
-    setMcpCapabilityProfile,
     hasHydratedCanonicalWorkspace,
     resetWorkspaceData,
     archiveTasks,
@@ -171,7 +165,6 @@ export function useAppShell(): AppShellState {
     setResetLocalDataConfirmOpen,
     openPreferences,
     closePreferences,
-    openPeoplePanel,
     openAgentsPanel,
     closeTaskDetails,
     addMilestone,
@@ -308,6 +301,7 @@ export function useAppShell(): AppShellState {
     mcpAuditSummary,
     refreshMcpListenerStatus,
     refreshMcpAuditLog,
+    applyMcpSettings,
     handleRestartMcpServer,
     handleRotateMcpAccessToken,
     isMcpRestartPending,
@@ -322,6 +316,16 @@ export function useAppShell(): AppShellState {
   }, [preferences.mcpAgentAccessEnabled, refreshMcpAuditLog]);
 
   const saveCalendarState = useCallback((state: CalendarViewState) => saveViewState('calendar', { ...state }), [saveViewState]);
+  const savePeopleState = useCallback((state: PeopleViewState) => saveViewState('people', { ...state }), [saveViewState]);
+  const loadStatuses = useMemo(
+    () => ({ execution: executionLoadStatusIds, pipeline: pipelineLoadStatusIds }),
+    [executionLoadStatusIds, pipelineLoadStatusIds],
+  );
+  const [isAddPersonOpen, setIsAddPersonOpen] = useState(false);
+  const openAddPerson = useCallback(() => {
+    switchView('people');
+    setIsAddPersonOpen(true);
+  }, [switchView]);
   const rememberRoadmapScroll = useCallback((state: RoadmapViewState) => rememberViewState('roadmap', { ...state }), [rememberViewState]);
   const rememberWorkflowsState = useCallback((state: LoopsViewState) => rememberViewState('loops', { ...state }), [rememberViewState]);
   const handleTimelineScroll = useCallback((state: { scrollLeft: number; scrollTop: number }) => {
@@ -345,10 +349,12 @@ export function useAppShell(): AppShellState {
   const {
     addPerson: handleAddPerson,
     deletePerson: handleDeletePerson,
+    assignTasksToPerson: handleAssignTasksToPerson,
     updatePerson: handleUpdatePerson,
     reorderPeople: handleReorderPeople,
   } = usePeopleActions({
     people,
+    statusColumns,
     setPeople,
     setTasks,
   });
@@ -603,7 +609,6 @@ export function useAppShell(): AppShellState {
         }
       },
       onOpenPreferences: openPreferences,
-      onOpenPeople: openPeoplePanel,
       onOpenAgents: openAgentsPanel,
       collapsed: sidebarCollapsed ?? preferences.condensedUI,
       onCollapsedChange: setSidebarCollapsed,
@@ -627,7 +632,7 @@ export function useAppShell(): AppShellState {
         onTimelineUpdateTaskDates: handleUpdateTaskDates,
         onTimelineEditSwimlane: handleEditSwimlane,
         onTimelineAddSwimlane: handleAddSwimlane,
-        onTimelineAddPerson: openPeoplePanel,
+        onTimelineAddPerson: openAddPerson,
         onTimelineReorderSwimlanes: handleReorderSwimlanes,
         onTimelineReorderPeople: handleReorderPeople,
         onTimelineReorderTasks: handleReorderTasks,
@@ -663,6 +668,18 @@ export function useAppShell(): AppShellState {
         roadmapInitialScroll: getViewStateSnapshot('roadmap') as RoadmapViewState,
         onRoadmapScroll: rememberRoadmapScroll,
       },
+      people: {
+        loadStatuses,
+        peopleInitialState: getViewStateSnapshot('people') as PeopleViewState,
+        onPeopleStateChange: savePeopleState,
+        isAddPersonOpen,
+        onAddPersonOpenChange: setIsAddPersonOpen,
+        onAddPerson: handleAddPerson,
+        onUpdatePerson: handleUpdatePerson,
+        onDeletePerson: handleDeletePerson,
+        onAssignTasks: handleAssignTasksToPerson,
+        onPeopleTaskClick: handleTaskClick,
+      },
       workflows: {
         workflowsInitialState: getViewStateSnapshot('loops') as LoopsViewState,
         onWorkflowsStateChange: rememberWorkflowsState,
@@ -670,7 +687,7 @@ export function useAppShell(): AppShellState {
     },
     onboardingActions: {
       onAddTask: handleAddTaskFromOnboarding,
-      onOpenPeople: openPeoplePanel,
+      onOpenPeople: openAddPerson,
       onOpenAgents: openAgentsPanel,
     },
     statusBarProps: {
@@ -793,14 +810,11 @@ export function useAppShell(): AppShellState {
         onGoalPolicyChange: handleGoalPolicyChange,
         onResetGoalPolicy: resetGoalPolicy,
         onUpdateStatusColumn: handleUpdateStatusColumn,
-        onMcpAgentAccessToggle: setMcpAgentAccessEnabled,
+        onApplyMcpSettings: applyMcpSettings,
         onMcpAddressChange: (address) => setMcpServerAddress(normalizeMcpServerAddress(address)),
-        onMcpBindHostChange: (host) => setMcpBindHost(normalizeMcpBindHost(host)),
-        onMcpPortChange: (port) => setMcpPort(normalizeMcpPort(port)),
         onMcpAccessTokenChange: setMcpAccessToken,
         onMcpAccessTokenRotate: handleRotateMcpAccessToken,
         onMcpAccessTokenTtlMinutesChange: setMcpAccessTokenTtlMinutes,
-        onMcpCapabilityProfileChange: setMcpCapabilityProfile,
         onRestartMcpServer: handleRestartMcpServer,
         onRunMcpHealthCheck: mcpHealth.runHealthCheck,
         onRefreshMcpAuditLog: refreshMcpAuditLog,

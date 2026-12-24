@@ -11,6 +11,7 @@ import {
   createDefaultWorkspacePreferences,
   getPortableElectronStoreSnapshotFromExport,
   getPortableStorageSnapshotFromEntries,
+  parseWorkspaceBackupJson,
   repairGoalPolicyBackupPayload,
   repairWorkspaceBackupPayload,
 } from './workspaceBackup.ts';
@@ -510,4 +511,41 @@ test('workspace backup keeps the appearance, skill folders and required skill id
   assert.deepEqual([restored.preferences.skillRoots, restored.preferences.skillFallback, restored.preferences.appearance], [skillRoots, 'stop', 'dark']);
   assert.deepEqual(restored.electronStoreSnapshot['omvra.goals.v1'], goals);
   assert.doesNotMatch(JSON.stringify(saved), /SKILL\.md|content/i);
+});
+
+test('the backup made before linking a folder restores the work that was on this computer', async t => {
+  const { createWorkspaceFolderService } = createRequire(import.meta.url)('../../../electron/services/workspace-folder.cjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'omvra-link-backup-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const open = (name: string, values: Record<string, unknown>) => {
+    fs.mkdirSync(path.join(root, name));
+    return createWorkspaceFolderService({
+      dataFolder: path.join(root, name),
+      store: { get: (key: string) => values[key], getUsage: () => ({ workspaceBytes: 0 }), path: path.join(root, name, 'omvra-store.json') },
+    });
+  };
+  const shared = path.join(root, 'shared');
+  fs.mkdirSync(shared);
+  await open('first', {}).link({ path: shared });
+  const second = open('second', {
+    'omvra.tasks.v1': [{ id: 't', title: 'Only here', status: 'open', projectIds: ['p'], swimlaneId: 'p', assigneeId: 'x' }],
+    'omvra.swimlanes.v1': [{ id: 'p', name: 'Project', repositoryFolder: '/tmp/project' }],
+    'omvra.people.v1': [{ id: 'x', name: 'Alex', role: 'Designer', kind: 'human' }],
+    'omvra.statusColumns.v1': [{ id: 'open', title: 'Open', color: 'bg-blue-500' }],
+  });
+  const { workspaceId } = await second.check(shared);
+  const { backupPath } = await second.link({ path: shared, replaceWorkspaceId: workspaceId });
+  const parsed = parseWorkspaceBackupJson(fs.readFileSync(backupPath, 'utf8'));
+  const restored = repairWorkspaceBackupPayload(parsed.payload!, {
+    fallbackTasks: [],
+    fallbackProjects: [],
+    fallbackMilestones: [],
+    fallbackPeople: [],
+    fallbackStatusColumns,
+    fallbackPreferences: createDefaultWorkspacePreferences(fallbackStatusColumns),
+  });
+  assert.equal(restored.ok, true);
+  assert.deepEqual(restored.tasks.map(task => [task.id, task.title, task.assigneeId]), [['t', 'Only here', 'x']]);
+  assert.equal(restored.projects[0].repositoryFolder, '/tmp/project');
+  assert.equal(restored.people[0].name, 'Alex');
 });

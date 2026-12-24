@@ -95,6 +95,19 @@ declare global {
     ttlMinutes: number;
   }
 
+  type McpAppKind = 'claude' | 'codex' | 'other';
+
+  interface McpConnectedApp { id: string; name: string; kind: McpAppKind; version: string | null; port: number; connectedAt: string; lastUsedAt: string }
+
+  interface McpConnections {
+    apps: McpConnectedApp[];
+    /** The last connection Omvra turned down since it was opened. */
+    refusal: { id: string; name: string; kind: McpAppKind; reason: 'unauthorized' | 'token_expired' | 'access_disabled'; at: string } | null;
+    agentSessionActive: boolean;
+    /** Null where this computer has no lasting command. */
+    localCommand: string | null;
+  }
+
   interface McpListenerStatus {
     enabled: boolean;
     status: 'disabled' | 'starting' | 'running' | 'stopped' | 'error';
@@ -105,6 +118,7 @@ declare global {
     expectedAddress: string;
     boundAddress: string | null;
     boundUrl: string | null;
+    errorCode?: string | null;
     capabilityProfile: 'read_only' | 'task_write' | 'admin';
     authMode: 'none' | 'token';
     token: McpTokenStatus;
@@ -196,6 +210,30 @@ declare global {
     lastCheckedAt: string | null;
   }
 
+  interface WorkspaceFolderStatus {
+    enabled: boolean;
+    /** `not-linked`, `linked`, or the reason the linked folder cannot be used now. */
+    state: string;
+    message: string;
+    path?: string;
+    name?: string;
+    linkedAt?: string;
+    loadPending?: boolean;
+    waitingAttachments?: number;
+  }
+  interface WorkspaceFolderCheck { state: string; usable: boolean; path: string; name: string; message: string; workspaceId?: string }
+  interface WorkspaceFolderResult {
+    ok: boolean;
+    code?: string;
+    message?: string;
+    /** With CONFIRM_REPLACE: send it back to confirm. */
+    workspaceId?: string;
+    /** With ATTACHMENTS_LEFT: files that are only in the folder. */
+    count?: number;
+    backupPath?: string | null;
+    status?: WorkspaceFolderStatus;
+  }
+
   interface Window {
     electron: {
       storeGet: (key: string) => Promise<any>;
@@ -263,9 +301,16 @@ declare global {
       };
       attachments: {
         pick: () => Promise<string[]>;
-        verify: (path: string) => Promise<any>;
-        embed: (path: string) => Promise<any>;
+        verify: (path: string) => Promise<{ exists: boolean; size?: number; mtime?: number; readable?: boolean; error?: string }>;
+        /** Copies a file into the workspace. `linked` means the person chose to keep it where it is. */
+        embed: (path: string) => Promise<{ success: true; path: string; size: number } | { success: false; linked?: boolean; canceled?: boolean; error?: string }>;
         reveal: (path: string) => Promise<{ success: boolean; error?: string }>;
+      };
+      workspaceFolder: {
+        getStatus: () => Promise<WorkspaceFolderStatus>;
+        choose: () => Promise<WorkspaceFolderCheck | null>;
+        link: (payload: { path: string; replaceWorkspaceId?: string }) => Promise<WorkspaceFolderResult>;
+        unlink: (payload?: { leaveAttachments?: boolean }) => Promise<WorkspaceFolderResult>;
       };
       goalAudit: {
         pickDirectory: () => Promise<string | null>;
@@ -355,7 +400,11 @@ declare global {
         getAuditLog: (options?: { limit?: number }) => Promise<McpBridgeResult<McpAuditEntry[]>>;
         getAuditSummary: (options?: Record<string, string | number>) => Promise<McpBridgeResult<McpAuditSummary>>;
         getWorkspaceSnapshot: () => Promise<McpBridgeResult<McpWorkspaceSnapshot>>;
-        restartServer: () => Promise<{ success: boolean; error?: string; listenerStatus?: McpListenerStatus }>;
+        /** Resolves once the service listens or failed. `freePort` is set when the chosen one is taken. */
+        restartServer: () => Promise<{ success: boolean; error?: string; listenerStatus?: McpListenerStatus; freePort?: number | null }>;
+        getConnections: () => Promise<McpBridgeResult<McpConnections>>;
+        forgetApp: (id: string) => Promise<{ ok: boolean }>;
+        onConnectionsChanged: (listener: () => void) => () => void;
       };
     };
   }

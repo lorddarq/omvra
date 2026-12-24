@@ -102,6 +102,13 @@ contextBridge.exposeInMainWorld('electron', {
     reveal: (filePath) => ipcRenderer.invoke('attachments/reveal', filePath),
   },
 
+  workspaceFolder: {
+    getStatus: () => ipcRenderer.invoke('workspace-folder/status'),
+    choose: () => ipcRenderer.invoke('workspace-folder/choose'),
+    link: (payload) => ipcRenderer.invoke('workspace-folder/link', payload),
+    unlink: (payload) => ipcRenderer.invoke('workspace-folder/unlink', payload),
+  },
+
   goalAudit: {
     pickDirectory: () => ipcRenderer.invoke('goal-audit/pick-directory'),
   },
@@ -204,5 +211,12 @@ contextBridge.exposeInMainWorld('electron', {
     getAuditSummary: (options) => ipcRenderer.invoke('mcp/get-audit-summary', options),
     getWorkspaceSnapshot: () => ipcRenderer.invoke('mcp/workspace/snapshot'),
     restartServer: () => ipcRenderer.invoke('mcp/restart-server'),
+    getConnections: () => ipcRenderer.invoke('mcp/get-connections'),
+    forgetApp: (id) => ipcRenderer.invoke('mcp/forget-app', id),
+    onConnectionsChanged: (listener) => {
+      const handler = () => listener();
+      ipcRenderer.on('mcp/connections-changed', handler);
+      return () => ipcRenderer.removeListener('mcp/connections-changed', handler);
+    },
   },
 });

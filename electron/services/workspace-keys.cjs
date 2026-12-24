@@ -51,6 +51,7 @@ const SETTINGS_KEYS = Object.freeze([
   'omvra.agentWorkStorage.v1',
   'omvra.agentWorkPolicy.v1',
   'omvra.agentWorkBackup.v1',
+  'omvra.mcpConnectedApps.v1',
 ]);
 
 const DATABASE_KEYS = Object.freeze([...WORKSPACE_KEYS, ...LOCAL_LOG_KEYS]);

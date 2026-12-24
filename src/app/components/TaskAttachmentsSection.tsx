@@ -1,11 +1,18 @@
 import { Button } from './ui/button';
 import { useEffect, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
+import { toast } from 'sonner';
 import type { TaskAttachment } from '../types';
+import { getAttachmentPlace } from '../services/taskAttachments';
 import { AttachmentIcon } from './icons/AttachmentIcon';
 import { FolderIcon } from './icons/FolderIcon';
 import { EmptyStateCard } from './EmptyStateCard';
 import { EMPTY_STATES } from './emptyStates';
+
+export function showLinkedInstead(names: string[]) {
+  if (names.length === 0) return;
+  toast.warning(`${names.length === 1 ? `“${names[0]}”` : `${names.length} files`} couldn’t be copied into your workspace, so Omvra linked to ${names.length === 1 ? 'it' : 'them'} instead.`);
+}
 
 interface TaskAttachmentsSectionProps {
   attachments?: TaskAttachment[];
@@ -55,7 +62,7 @@ export function TaskAttachmentsSection({
             compact
             icon={<AlertTriangle className="size-4" />}
             title={missingCount === 1 ? '1 attachment is unavailable' : `${missingCount} attachments are unavailable`}
-            description="These files are no longer reachable on disk, so reveal actions are disabled until the file paths are fixed."
+            description="Omvra can’t find these files on this computer or in the linked folder. Move them back, or remove and add them again."
             className="border-red-200 bg-red-50/70"
           />
         </div>
@@ -65,6 +72,7 @@ export function TaskAttachmentsSection({
           {attachments.map(attachment => {
             const sizeLabel = formatAttachmentSize(attachment.size);
             const isMissing = availabilityByPath[attachment.path] === false;
+            const details = [!isMissing && sizeLabel, getAttachmentPlace(attachment.path, isMissing)].filter(Boolean).join(' · ');
             return (
               <div
                 key={attachment.id}
@@ -76,8 +84,8 @@ export function TaskAttachmentsSection({
                   <AttachmentIcon className="size-4 shrink-0 text-[var(--omvra-color-text-secondary)]" />
                   <div className="min-w-0">
                     <div className="truncate text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">{attachment.name}</div>
-                    {sizeLabel && !isMissing && (
-                      <div className="truncate text-[11px] leading-4 text-[var(--omvra-color-text-muted)]">{sizeLabel}</div>
+                    {details && (
+                      <div className="truncate text-[11px] leading-4 text-[var(--omvra-color-text-muted)]">{details}</div>
                     )}
                     {isMissing && (
                       <span className="omvra-pill omvra-tone-danger mt-0.5">
@@ -91,8 +99,9 @@ export function TaskAttachmentsSection({
                   type="button"
                   onClick={() => onRevealAttachment(attachment.path)}
                   disabled={!canReveal || isMissing}
+                  aria-label={`Show ${attachment.name}`}
                 >
-                  <FolderIcon className="size-4" />
+                  <FolderIcon className="size-4" aria-hidden />
                   Show
                 </Button>
               </div>

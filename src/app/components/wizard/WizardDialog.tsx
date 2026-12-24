@@ -1,5 +1,6 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Check, X } from 'lucide-react';
+import { FilesCopyIcon } from '../icons/FilesCopyIcon';
 import { Dialog, DialogTitle } from '../ui/dialog';
 import { Button } from '../ui/button';
 import { cn } from '../ui/utils';
@@ -69,7 +70,7 @@ interface WizardChoiceProps {
   value: string;
   checked: boolean;
   onSelect: () => void;
-  icon: ReactNode;
+  icon?: ReactNode;
   title: string;
   detail: string;
   status?: ReactNode;
@@ -80,13 +81,46 @@ export function WizardChoice({ name, value, checked, onSelect, icon, title, deta
   return (
     <label className="omvra-wizard-choice">
       <input type="radio" className="omvra-radio" name={name} value={value} checked={checked} onChange={onSelect} />
-      <span aria-hidden="true" className="flex size-4 shrink-0 items-center justify-center">{icon}</span>
+      {icon && <span aria-hidden="true" className="flex size-4 shrink-0 items-center justify-center">{icon}</span>}
       <span className="min-w-0 flex-1">
         <span className="block text-[13px] font-medium leading-5 text-[var(--omvra-color-text-body)]">{title}</span>
         <span className="block truncate text-xs text-[var(--omvra-color-text-secondary)]" title={detail}>{detail}</span>
       </span>
       {status}
     </label>
+  );
+}
+
+interface WizardCopyFieldProps {
+  label: string;
+  /** What is copied. */
+  value: string;
+  /** What is shown instead, when the value holds a secret. */
+  shown?: string;
+  hint?: ReactNode;
+  copyLabel?: string;
+}
+
+/** Text to take to another app, such as a command. */
+export function WizardCopyField({ label, value, shown = value, hint, copyLabel = `Copy ${label.toLowerCase()}` }: WizardCopyFieldProps) {
+  const id = useId();
+  const [result, setResult] = useState<'copied' | 'failed' | null>(null);
+  useEffect(() => {
+    if (!result) return;
+    const timer = setTimeout(() => setResult(null), 2000);
+    return () => clearTimeout(timer);
+  }, [result]);
+  const copy = () => navigator.clipboard.writeText(value).then(() => setResult('copied'), () => setResult('failed'));
+
+  return (
+    <div className="space-y-1.5" role="group" aria-labelledby={id}>
+      <p id={id} className="text-[13px] font-medium leading-5 text-[var(--omvra-color-text-body)]">{label}</p>
+      <div className="omvra-wizard-copy">
+        <code>{shown}</code>
+        <Button type="button" variant="ghost" size="icon" onClick={() => void copy()} aria-label={copyLabel}>{result === 'copied' ? <Check className="size-4" /> : <FilesCopyIcon className="size-4" />}</Button>
+      </div>
+      <p className="text-xs leading-4 text-[var(--omvra-color-text-secondary)]" role="status">{result === 'copied' ? 'Copied.' : result === 'failed' ? 'Could not copy. Select the text and copy it yourself.' : hint}</p>
+    </div>
   );
 }
 

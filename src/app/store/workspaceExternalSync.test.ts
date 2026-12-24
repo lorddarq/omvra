@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { toast } from 'sonner';
-import type { Task } from '../types.ts';
-import { TASKS_KEY } from './workspacePersistence.ts';
+import type { Person, Task } from '../types.ts';
+import { PEOPLE_KEY, TASKS_KEY } from './workspacePersistence.ts';
+import { releaseTasks } from '../domain/people.ts';
 import { createWorkspaceExternalSyncTestHost, type WorkspaceExternalSyncTestHost } from './workspaceExternalSyncTestHost.ts';
 import mcpHandlers from '../../../electron/services/mcp-handlers.cjs';
 
@@ -215,6 +216,41 @@ test('a failed save is shown, keeps every edit and recovers on retry', () => wit
   assert.equal(storedTaskOf(bridge, taskId)?.title, 'First edit');
   assert.equal(storedTaskOf(bridge, taskId)?.notes, 'Agent description');
   assert.equal(shownToasts.at(-1)?.kind, 'dismiss');
+}));
+
+test('removing a person and handing over their work is one save, stored whole or not at all', () => withHost(async (bridge, taskId) => {
+  const people: Person[] = [
+    { id: 'leaver', name: 'Leaver', role: 'Lead', kind: 'human' },
+    { id: 'receiver', name: 'Receiver', role: 'Lead', kind: 'human' },
+  ];
+  await bridge.runInAct(async () => {
+    bridge.get().setPeople(people);
+    bridge.get().setTasks(previous => previous.map(task => ({ ...task, status: 'open', assigneeId: 'leaver' })));
+  });
+  await bridge.flushMicrotasks();
+  await bridge.releaseAllSaves();
+  const stored = () => JSON.stringify([bridge.mcpStore.get(PEOPLE_KEY), bridge.mcpStore.get(TASKS_KEY)]);
+  const before = stored();
+  const savesBefore = bridge.saveCalls.length;
+
+  bridge.setFailSaves(true);
+  await bridge.runInAct(async () => {
+    bridge.get().setPeople(previous => previous.filter(person => person.id !== 'leaver'));
+    bridge.get().setTasks(previous => releaseTasks(previous, people[0], { toPersonId: 'receiver', columns: [] }));
+  });
+  await bridge.flushMicrotasks();
+  assert.equal(bridge.saveCalls.length, savesBefore + 1);
+  assert.deepEqual([...new Set(bridge.saveCalls.at(-1)!.map(change => change.key))].sort(), [PEOPLE_KEY, TASKS_KEY].sort());
+  await bridge.releaseAllSaves();
+  assert.equal(stored(), before, 'a failed save leaves the person and every task as they were');
+
+  bridge.setFailSaves(false);
+  await bridge.runInAct(async () => { shownToasts.find(item => item.kind === 'error')!.options.action.onClick({ preventDefault() {} }); });
+  await bridge.flushMicrotasks();
+  await bridge.releaseAllSaves();
+  assert.deepEqual((bridge.mcpStore.get(PEOPLE_KEY) as Person[]).map(person => person.id), ['receiver']);
+  assert.equal((bridge.mcpStore.get(TASKS_KEY) as Task[]).every(task => task.assigneeId === 'receiver'), true);
+  assert.deepEqual(storedTaskOf(bridge, taskId)?.formerContributors?.map(item => item.name), ['Leaver']);
 }));
 
 test('a change made right before closing is written before the window goes', () => withHost(async (bridge, taskId) => {

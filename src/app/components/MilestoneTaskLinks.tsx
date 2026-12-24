@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { GitBranch } from 'lucide-react';
 import type { Person, ProjectMilestone, StatusColumn, Task, TimelineSwimlane } from '../types';
 import { getMilestoneForTask, getStatusVisual, getTaskProjectIds } from '../utils/roadmap';
-import { parseISODateLocal } from '../utils/date';
+import { formatShortDate } from '../utils/date';
 import { TASK_PRIORITY_ICONS } from './taskPriorityIcons';
 import { DependencyStatusPill } from './TaskSummarySection';
 import { MilestoneDependencyEditor } from './MilestoneSections';
@@ -17,10 +17,6 @@ import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 
-const shortDate = (value?: string) => {
-  const date = value ? parseISODateLocal(value) : null;
-  return date ? date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : 'No date';
-};
 const endsAfter = (task: Task, endDate: string) => Boolean(task.endDate && endDate && task.endDate > endDate);
 
 /** One group per project. A task in several projects is listed once, under the first that the milestone has. */
@@ -97,7 +93,7 @@ export function MilestoneLinkedTaskList({
                         className={`tabular-nums group-focus-within:invisible group-hover:invisible ${late ? 'text-[var(--omvra-color-feedback-warning)]' : 'text-[var(--omvra-color-text-secondary)]'}`}
                         title={late ? 'Ends after the milestone' : undefined}
                       >
-                        {shortDate(task.endDate)}{late && <span className="sr-only">, ends after the milestone</span>}
+                        {formatShortDate(task.endDate) ?? 'No date'}{late && <span className="sr-only">, ends after the milestone</span>}
                       </span>
                       <button
                         type="button"
@@ -213,7 +209,7 @@ export function MilestoneLinkTasksPopover({
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[13px] leading-4 text-[var(--omvra-color-text-body)]">{task.title}</span>
                       <span className="block text-xs leading-4 text-[var(--omvra-color-text-secondary)]">
-                        {[getStatusVisual(statusColumns, task.status).label, person?.name, shortDate(task.endDate)].filter(Boolean).join(' · ')}
+                        {[getStatusVisual(statusColumns, task.status).label, person?.name, formatShortDate(task.endDate) ?? 'No date'].filter(Boolean).join(' · ')}
                         {late && <span className="text-[var(--omvra-color-feedback-warning)]"> · Ends after the milestone</span>}
                         {other && other.id !== milestoneId && <> · Moves here from “{other.title}”</>}
                       </span>

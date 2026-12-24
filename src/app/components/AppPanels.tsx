@@ -17,6 +17,8 @@ import type { MarkdownAppearance } from '../utils/markdownAppearance';
 import type { GoalPolicyV1 } from '../utils/goalPolicy';
 import { DeferredSurface } from './DeferredSurface';
 import { McpHealthCheckResult } from '../services/mcp/types';
+import type { McpServiceResult } from '../hooks/useMcpPanelState';
+import type { McpPreferencesShape } from '../utils/mcpPreferences';
 
 const TaskDialog = lazy(() => import('./dialogs/TaskDialog').then(module => ({ default: module.TaskDialog })));
 const TaskDetailsDialog = lazy(() => import('./dialogs/TaskDetailsDialog').then(module => ({ default: module.TaskDetailsDialog })));
@@ -146,14 +148,11 @@ export interface WorkspaceAdminActions {
   }) => void;
   onResetGoalPolicy: () => void;
   onUpdateStatusColumn: (columnId: string, updates: Partial<Omit<StatusColumn, 'id'>>) => void;
-  onMcpAgentAccessToggle: (enabled: boolean) => void;
+  onApplyMcpSettings: (changes: Partial<McpPreferencesShape>) => Promise<McpServiceResult>;
   onMcpAddressChange: (address: string) => void;
-  onMcpBindHostChange: (host: string) => void;
-  onMcpPortChange: (port: number) => void;
   onMcpAccessTokenChange: (token: string) => void;
   onMcpAccessTokenRotate: () => void;
   onMcpAccessTokenTtlMinutesChange: (ttl: number) => void;
-  onMcpCapabilityProfileChange: (profile: 'read_only' | 'task_write' | 'admin') => void;
   onRestartMcpServer: () => void;
   onRunMcpHealthCheck: () => void;
   onRefreshMcpAuditLog: () => void;
@@ -321,14 +320,11 @@ export function AppPanels({
         mcpListenerStatus: preferences.mcpListenerStatus,
         mcpAuditLog: preferences.mcpAuditLog,
         mcpAuditSummary: preferences.mcpAuditSummary,
-        onMcpAgentAccessToggle: adminActions.onMcpAgentAccessToggle,
+        onApplyMcpSettings: adminActions.onApplyMcpSettings,
         onMcpAddressChange: adminActions.onMcpAddressChange,
-        onMcpBindHostChange: adminActions.onMcpBindHostChange,
-        onMcpPortChange: adminActions.onMcpPortChange,
         onMcpAccessTokenChange: adminActions.onMcpAccessTokenChange,
         onMcpAccessTokenRotate: adminActions.onMcpAccessTokenRotate,
         onMcpAccessTokenTtlMinutesChange: adminActions.onMcpAccessTokenTtlMinutesChange,
-        onMcpCapabilityProfileChange: adminActions.onMcpCapabilityProfileChange,
         onRestartMcpServer: adminActions.onRestartMcpServer,
         mcpHealthResult: preferences.mcpHealthResult,
         mcpHealthCheckRunning: preferences.mcpHealthCheckRunning,

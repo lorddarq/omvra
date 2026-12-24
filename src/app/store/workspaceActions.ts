@@ -1,7 +1,6 @@
 import { type Dispatch, type RefObject, type SetStateAction, useCallback, useMemo } from 'react';
 import type { Person, ProjectMilestone, Task, TaskStatus, TimelineSwimlane } from '../types.ts';
 import { swimlanes as defaultSwimlanes } from '../constants/swimlanes.ts';
-import { buildLocalMcpAddress } from '../constants/mcp.ts';
 import { sanitizeMarkdownAppearance, type MarkdownAppearance } from '../utils/markdownAppearance.ts';
 import {
   createDefaultGoalPolicy,
@@ -147,9 +146,6 @@ export function useWorkspaceActions(options: WorkspaceActionOptions) {
       ),
     }));
   }, [setPreferences]);
-  const setMcpAgentAccessEnabled = useCallback((enabled: boolean) => {
-    setPreferences(previous => ({ ...previous, mcpAgentAccessEnabled: enabled }));
-  }, [setPreferences]);
   const setCleanupGoalArtifacts = useCallback((enabled: boolean) => {
     setPreferences(previous => ({ ...previous, cleanupGoalArtifacts: enabled }));
   }, [setPreferences]);
@@ -182,20 +178,6 @@ export function useWorkspaceActions(options: WorkspaceActionOptions) {
   }, [setGoalPolicy]);
   const setMcpServerAddress = useCallback((address: string) => {
     setPreferences(previous => ({ ...previous, mcpServerAddress: address }));
-  }, [setPreferences]);
-  const setMcpBindHost = useCallback((host: string) => {
-    setPreferences(previous => ({
-      ...previous,
-      mcpBindHost: host,
-      mcpServerAddress: buildLocalMcpAddress(host, previous.mcpPort),
-    }));
-  }, [setPreferences]);
-  const setMcpPort = useCallback((port: number) => {
-    setPreferences(previous => ({
-      ...previous,
-      mcpPort: port,
-      mcpServerAddress: buildLocalMcpAddress(previous.mcpBindHost, port),
-    }));
   }, [setPreferences]);
   const setMcpAccessToken = useCallback((token: string) => {
     setPreferences(previous => ({
@@ -251,10 +233,7 @@ export function useWorkspaceActions(options: WorkspaceActionOptions) {
     resetGoalPolicy,
     setUpdateChannel,
     setMarkdownAppearance,
-    setMcpAgentAccessEnabled,
     setMcpServerAddress,
-    setMcpBindHost,
-    setMcpPort,
     setMcpAccessToken,
     setMcpAccessTokenTtlMinutes,
     setMcpCapabilityProfile,
@@ -282,10 +261,7 @@ export function useWorkspaceActions(options: WorkspaceActionOptions) {
     setMarkdownAppearance,
     setMcpAccessToken,
     setMcpAccessTokenTtlMinutes,
-    setMcpAgentAccessEnabled,
-    setMcpBindHost,
     setMcpCapabilityProfile,
-    setMcpPort,
     setMcpServerAddress,
     setUpdateChannel,
     toggleExecutionLoadStatus,

@@ -6,6 +6,8 @@ import type { AutoArchivePolicy } from '../types';
 import { useState } from 'react';
 import { Person, ProjectMilestone, StorageMeter, Task, TaskStatus, StatusColumn, TimelineSwimlane } from '../types';
 import { McpHealthCheckResult } from '../services/mcp/types';
+import type { McpServiceResult } from '../hooks/useMcpPanelState';
+import type { McpPreferencesShape } from '../utils/mcpPreferences';
 import type { MarkdownAppearance } from '../utils/markdownAppearance';
 import type { GoalPolicyV1 } from '../utils/goalPolicy';
 import {
@@ -23,7 +25,7 @@ import { AboutSettingsSection, HelpSettingsSection } from './settings/AboutHelpS
 import { McpAccessSettingsSection } from './settings/McpAccessSettingsSection';
 import { McpCommandSettingsSection } from './settings/McpCommandSettingsSection';
 import { McpActivityLogSection } from './settings/McpDiagnosticsSections';
-import { PeopleManagementSections } from './settings/PeopleSettingsSections';
+import { AgentManagementSection } from './settings/PeopleSettingsSections';
 import { Switch } from './ui/switch';
 import { Button } from './ui/button';
 import { NativeSelect } from './ui/native-select';
@@ -95,14 +97,11 @@ interface PreferencesPanelProps {
   mcpAuditLog: McpAuditEntry[];
   mcpAuditSummary: McpAuditSummary | null;
   onUpdateChannelChange: (channel: 'stable' | 'rc') => void;
-  onMcpAgentAccessToggle: (enabled: boolean) => void;
+  onApplyMcpSettings: (changes: Partial<McpPreferencesShape>) => Promise<McpServiceResult>;
   onMcpAddressChange: (address: string) => void;
-  onMcpBindHostChange: (host: string) => void;
-  onMcpPortChange: (port: number) => void;
   onMcpAccessTokenChange: (token: string) => void;
   onMcpAccessTokenRotate: () => void;
   onMcpAccessTokenTtlMinutesChange: (ttlMinutes: number) => void;
-  onMcpCapabilityProfileChange: (profile: 'read_only' | 'task_write' | 'admin') => void;
   onRestartMcpServer: () => void;
   mcpHealthResult: McpHealthCheckResult | null;
   mcpHealthCheckRunning: boolean;
@@ -172,14 +171,11 @@ export function PreferencesPanel({
   mcpAuditLog,
   mcpAuditSummary,
   onUpdateChannelChange,
-  onMcpAgentAccessToggle,
+  onApplyMcpSettings,
   onMcpAddressChange,
-  onMcpBindHostChange,
-  onMcpPortChange,
   onMcpAccessTokenChange,
   onMcpAccessTokenRotate,
   onMcpAccessTokenTtlMinutesChange,
-  onMcpCapabilityProfileChange,
   onRestartMcpServer,
   mcpHealthResult,
   mcpHealthCheckRunning,
@@ -193,7 +189,7 @@ export function PreferencesPanel({
   const [copied, setCopied] = useState(false);
   const [copiedCommand, setCopiedCommand] = useState(false);
   const [copiedWriteCommand, setCopiedWriteCommand] = useState(false);
-  const [copiedStdioCommand, setCopiedStdioCommand] = useState(false);
+  const [copiedLocalCommand, setCopiedLocalCommand] = useState(false);
   const [copiedTunnelCommand, setCopiedTunnelCommand] = useState(false);
   const [copiedAuditLog, setCopiedAuditLog] = useState(false);
   const hasMcpToken = Boolean(mcpAccessToken.trim());
@@ -241,7 +237,6 @@ export function PreferencesPanel({
     `  -d '{"jsonrpc":"2.0","id":"1","method":"tools/list","params":{}}'`,
   ].join('\n');
 
-  const stdioCommand = 'node electron/scripts/mcp-stdio.cjs';
   const tunnelCommand = `npx localtunnel --port ${mcpPort}`;
   const writeCommand = [
     `curl -sS -X POST http://${mcpBindHost}:${mcpPort}/mcp \\`,
@@ -317,8 +312,8 @@ export function PreferencesPanel({
     await copyText(writeCommand, setCopiedWriteCommand);
   };
 
-  const copyStdioCommand = async () => {
-    await copyText(stdioCommand, setCopiedStdioCommand);
+  const copyLocalCommand = async (command: string) => {
+    await copyText(command, setCopiedLocalCommand);
   };
 
   const copyTunnelCommand = async () => {
@@ -429,7 +424,7 @@ export function PreferencesPanel({
         onUpdateStatusColumn={onUpdateStatusColumn}
       />
 
-      <PeopleManagementSections
+      <AgentManagementSection
         people={people}
         tasks={tasks}
         projects={timelineSwimlanes}
@@ -455,27 +450,23 @@ export function PreferencesPanel({
           accessTokenTtlMinutes={mcpAccessTokenTtlMinutes}
           capabilityProfile={mcpCapabilityProfile}
           copiedAddress={copied}
-          copiedStdioCommand={copiedStdioCommand}
+          copiedLocalCommand={copiedLocalCommand}
           listenerStatus={mcpListenerStatus}
           listenerStatusLabel={listenerStatusLabel}
           connectionStatusLabel={connectionStatusLabel}
           tokenExpiryLabel={tokenExpiryLabel}
           restartPending={mcpRestartPending}
           remoteTokenWarning={remoteTokenWarning}
-          stdioCommand={stdioCommand}
           healthResult={mcpHealthResult}
           healthRunning={mcpHealthCheckRunning}
-          onAgentAccessToggle={onMcpAgentAccessToggle}
+          onApplySettings={onApplyMcpSettings}
           onAddressChange={onMcpAddressChange}
-          onBindHostChange={onMcpBindHostChange}
-          onPortChange={onMcpPortChange}
           onAccessTokenChange={onMcpAccessTokenChange}
           onAccessTokenRotate={onMcpAccessTokenRotate}
           onAccessTokenTtlMinutesChange={onMcpAccessTokenTtlMinutesChange}
-          onCapabilityProfileChange={onMcpCapabilityProfileChange}
           onRestartServer={onRestartMcpServer}
           onCopyAddress={copyMcpAddress}
-          onCopyStdioCommand={copyStdioCommand}
+          onCopyLocalCommand={copyLocalCommand}
           onRunHealthCheck={onRunMcpHealthCheck}
         />
       </McpSettingsSection>

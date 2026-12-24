@@ -40,6 +40,18 @@ async function withWorkspace(port, run) {
 
 const comment = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'tasks.add_comment', arguments: { taskId: 'task-1', comment: 'From the script', expectedRevision: 0 } } };
 
+test('runs as the installed app runs it, without Electron modules', { timeout: 60_000 }, () => withWorkspace(1, async ({ appData, paths }) => {
+  const child = spawn(require('electron'), [script], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', OMVRA_DATA_FOLDER: path.join(appData, 'Omvra'), OMVRA_STORE_NAME: 'made-up' } });
+  let output = '';
+  child.stdout.on('data', chunk => { output += chunk; });
+  child.stdin.end(`${JSON.stringify(comment)}\n`);
+  await new Promise(resolve => child.once('exit', resolve));
+  assert.equal(JSON.parse(output).error, undefined, output);
+  const store = openMovedWorkspace(paths, { Store });
+  assert.equal(store.get('omvra.tasks.v1')[0].__mcpRevision, 1);
+  store.close();
+}));
+
 test('writes to the database itself while Omvra is closed', () => withWorkspace(1, async ({ appData, paths }) => {
   const [reply] = await ask(appData, [comment]);
   assert.equal(reply.error, undefined, JSON.stringify(reply));

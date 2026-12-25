@@ -153,14 +153,14 @@ function sanitizeDimension(
   warnings: string[],
 ): GoalBudgetDimension {
   if (!isRecord(value)) {
-    warnings.push(`${dimension} policy is missing; using the safe default.`);
+    warnings.push(`The limit for ${dimension} was missing, so the safe one is used.`);
     return fallback;
   }
 
   const unknownFields = preserveUnknownFields(value, ['constrained', 'mode', 'value', 'unit']);
   if (value.constrained === false) {
     if (['mode', 'value', 'unit'].some(field => value[field] !== undefined)) {
-      warnings.push(`${dimension} is unbounded; constrained fields were ignored.`);
+      warnings.push(`${dimension}: no limit is set, so the other values were left out.`);
     }
     return { ...unknownFields, constrained: false };
   }
@@ -168,17 +168,17 @@ function sanitizeDimension(
   const expectedUnit = DIMENSION_UNITS[dimension];
   const numericValue = Number(value.value);
   if (!isMode(value.mode) || !Number.isFinite(numericValue) || numericValue <= 0 || !isUnit(value.unit)) {
-    warnings.push(`${dimension} policy is invalid; using the safe default.`);
+    warnings.push(`The limit for ${dimension} was damaged, so the safe one is used.`);
     return fallback;
   }
 
   if (value.unit !== expectedUnit) {
-    warnings.push(`${dimension} policy uses an incompatible unit; using the safe default.`);
+    warnings.push(`The limit for ${dimension} had the wrong unit, so the safe one is used.`);
     return fallback;
   }
 
   if (dimension !== 'financial' && !Number.isInteger(numericValue)) {
-    warnings.push(`${dimension} policy must use a whole-number value; using the safe default.`);
+    warnings.push(`The limit for ${dimension} must be a whole number, so the safe one is used.`);
     return fallback;
   }
 
@@ -214,7 +214,7 @@ export function sanitizeGoalPolicy(value: unknown, fallback = createDefaultGoalP
 } {
   const warnings: string[] = [];
   if (!isRecord(value)) {
-    return { policy: fallback, warnings: value === undefined ? [] : ['Goal policy data is invalid; using safe defaults.'] };
+    return { policy: fallback, warnings: value === undefined ? [] : ['The workflow limits were damaged, so the safe ones are used.'] };
   }
 
   const dimensions = isRecord(value.dimensions) ? value.dimensions : {};
@@ -250,24 +250,24 @@ export function sanitizeGoalPolicy(value: unknown, fallback = createDefaultGoalP
 
   if (value.policyRevision !== undefined && policy.policyRevision === fallback.policyRevision &&
       !(Number.isInteger(Number(value.policyRevision)) && Number(value.policyRevision) >= 0)) {
-    warnings.push('Policy revision is invalid; using the safe revision.');
+    warnings.push('The version of the limits was damaged and was reset.');
   }
   if (value.currency !== undefined && (typeof value.currency !== 'string' || !value.currency.trim())) {
-    warnings.push('Currency is invalid; using the safe currency.');
+    warnings.push('The currency was damaged and was reset.');
   }
   if (value.acceptance !== undefined && (!isRecord(value.acceptance) || !isAcceptanceActor(value.acceptance.actor))) {
-    warnings.push('Acceptance boundary is invalid; using the safe boundary.');
+    warnings.push('Who accepts the result was damaged and was reset.');
   }
   if (value.agentMutationConfirmation !== undefined &&
       value.agentMutationConfirmation !== 'required' && value.agentMutationConfirmation !== 'allowed') {
-    warnings.push('Agent mutation confirmation is invalid; requiring confirmation.');
+    warnings.push('Agents need your OK before they make changes, because that setting was damaged.');
   }
   if (value.rollover !== undefined && value.rollover !== 'dynamic') {
-    warnings.push('Unsupported rollover mode was reset to dynamic allocation.');
+    warnings.push('The setting for unused budget was reset.');
   }
 
   if (value.schemaVersion !== GOAL_POLICY_SCHEMA_VERSION) {
-    warnings.push('Goal policy schema was migrated to v1 safe defaults where needed.');
+    warnings.push('Older limits were updated, with safe ones where needed.');
   }
 
   return { policy, warnings };

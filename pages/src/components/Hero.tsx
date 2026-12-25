@@ -49,7 +49,7 @@ const Hero = () => {
       <div className="landing-container relative z-10 pb-16 pt-10 sm:pb-20 sm:pt-14 lg:pb-24 lg:pt-16">
         <div className="mx-auto max-w-[52rem] text-center">
           <h1 className="text-balance text-[clamp(3rem,7vw,5rem)] font-medium leading-[0.96] tracking-[-0.06em] text-[#5a5868]">
-            Give your AI agents work.
+            Give your AI a clear job.
             <br />
             <span className="relative inline-block pr-2">
               Keep the whole project in view.
@@ -57,8 +57,8 @@ const Hero = () => {
           </h1>
 
           <p className="mx-auto mt-8 max-w-2xl text-pretty text-lg leading-8 text-[#6d6a73] sm:text-xl">
-            Plan tasks, run Claude Code or Codex, and follow progress from one desktop workspace.
-            Keep instructions and review notes with the task, so you can pick up where the agent leaves off.
+            Plan the work, choose an AI agent, and follow along from one desktop workspace.
+            Your task keeps the brief and review together, so it’s easy to see what happened and what comes next.
           </p>
 
           <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">

@@ -13,9 +13,9 @@ const spotlightCards = [
   {
     title: 'A workspace for people\nand agents',
     description:
-      'Assign work to an agent the same way you would assign it to a teammate—or yourself.',
+      'Give an agent a clear role and assign it work the same way you would with a teammate.',
     extra:
-      'The task carries its context, so you spend less time copying instructions between tools.',
+      'The task and the agent’s profile bring the right instructions together, so you can spend less time repeating yourself.',
     illustration: 'what-can-do-02.svg',
     chips: ['Task context', 'Ownership', 'Review notes'],
     minHeight: 'md:min-h-[33.25rem]',

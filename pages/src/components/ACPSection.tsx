@@ -32,7 +32,7 @@ const ACPSection = () => {
                 Stay close to the work.
               </h2>
               <p className="mt-7 max-w-[31rem] text-pretty text-lg leading-8 text-[#6d6a73] sm:text-[1.25rem]">
-                Launch a configured Claude Code or Codex session for a task. Follow activity, respond when it needs permission, and steer or cancel the session from Omvra.
+                Start a Claude Code or Codex session for a task. Follow along, answer permission requests, and send more context or stop the session from Omvra.
               </p>
               <a
                 href="https://github.com/lorddarq/omvra/blob/main/ACP_SETUP.md"

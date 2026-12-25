@@ -1,3 +1,4 @@
+import { hideCompletionMarkers } from './taskNotes.ts';
 import type { Person, StatusColumn, Task, TimelineSwimlane } from '../types.ts';
 import { DEFAULT_PERSON_ROLE, getLoad, getTasksLedBy, type LoadStatuses } from '../domain/people.ts';
 import { getStatusLabel, getTaskProjectIds } from './roadmap.ts';
@@ -41,6 +42,7 @@ export function buildPersonTaskExportListItem(task: Task, options: {
   statusLabel: string;
   projectLabels: string[];
 }): PdfListItem {
+  const notes = hideCompletionMarkers(task.notes ?? '').trim();
   const detailParts = [
     options.projectLabels.length > 0 ? `Projects: ${options.projectLabels.join(', ')}` : null,
     task.priority ? `Priority: ${task.priority}` : null,
@@ -48,7 +50,7 @@ export function buildPersonTaskExportListItem(task: Task, options: {
     task.complexity ? `Complexity: ${task.complexity}` : null,
     task.startDate || task.endDate ? `Dates: ${task.startDate || 'No start'} to ${task.endDate || 'No end'}` : null,
     task.blocked ? 'Blocked: Yes' : null,
-    task.notes?.trim() ? `Notes: ${task.notes.trim().replace(/\s+/g, ' ').slice(0, 180)}${task.notes.trim().length > 180 ? '...' : ''}` : null,
+    notes ? `Notes: ${notes.replace(/\s+/g, ' ').slice(0, 180)}${notes.length > 180 ? '...' : ''}` : null,
   ].filter(Boolean);
 
   return {

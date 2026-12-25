@@ -4,6 +4,7 @@ import type { ComponentPropsWithoutRef, ReactNode } from 'react';
 import remarkGfm from 'remark-gfm';
 import { useWorkspaceSelector } from '../store/workspaceStore.tsx';
 import { getMarkdownAppearanceCssVariables } from '../utils/markdownAppearance.ts';
+import { hideCompletionMarkers } from '../utils/taskNotes.ts';
 import { TaskCheckboxIndicator } from './TaskCheckboxControl';
 
 interface MarkdownContentProps {
@@ -168,7 +169,7 @@ export function MarkdownContent({ content, images = true }: MarkdownContentProps
       style={getMarkdownAppearanceCssVariables(markdownAppearance)}
     >
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={images ? markdownComponents : componentsWithoutImages}>
-        {content}
+        {hideCompletionMarkers(content)}
       </ReactMarkdown>
     </div>
   );

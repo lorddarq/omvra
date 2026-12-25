@@ -1,4 +1,5 @@
 import { toast } from 'sonner';
+import { hideCompletionMarkers } from './taskNotes.ts';
 
 export interface PdfField {
   label: string;
@@ -301,7 +302,7 @@ export function renderNotesSection(value: string): string {
 }
 
 export function renderMarkdownSection(value: string): string {
-  return `<div class="description">${renderMarkdown(value)}</div>`;
+  return `<div class="description">${renderMarkdown(hideCompletionMarkers(value))}</div>`;
 }
 
 export async function exportPdfDocument({

@@ -452,7 +452,7 @@ export function TaskDialog({
             title="Basic Information"
           >
             <div className="space-y-5">
-              <div className="grid grid-cols-1 gap-x-2 gap-y-5 md:grid-cols-[minmax(0,1fr)_144px]">
+              <div className="grid grid-cols-1 gap-x-2 gap-y-5 md:grid-cols-[minmax(0,1fr)_208px]">
                 <div className="space-y-1">
                   <Label htmlFor="title">Task name</Label>
                   <Input
@@ -467,7 +467,7 @@ export function TaskDialog({
                 <div className="space-y-1">
                   <Label htmlFor="status">Status</Label>
                   <Select value={status} onValueChange={(value) => setStatus(value as TaskStatus)}>
-                    <SelectTrigger id="status">
+                    <SelectTrigger id="status" title={statusColumns?.find(column => column.id === status)?.title}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>

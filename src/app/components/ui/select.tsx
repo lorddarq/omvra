@@ -42,7 +42,7 @@ function SelectTrigger({
       data-slot="select-trigger"
       data-size={size}
       className={cn(
-        "omvra-field omvra-field--select relative *:data-[slot=select-value]:flex *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:flex-1 *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        "omvra-field omvra-field--select relative [&_svg]:pointer-events-none [&_svg]:shrink-0",
         size === "sm" && "omvra-field--sm",
         size === "filter" && "omvra-field--filter",
         className,

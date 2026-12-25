@@ -105,6 +105,10 @@
   .omvra-field--textarea[aria-invalid='true'], .omvra-field--textarea:focus-visible[aria-invalid='true'] { box-shadow: 0 0 0 2px var(--omvra-color-border-danger); }
 
   .omvra-field--select { display: flex; align-items: center; gap: 0.5rem; padding-right: 2rem; text-align: left; white-space: nowrap; }
+  /* A flex box cannot shorten its own text, so plain text stays a block. */
+  .omvra-field--select > [data-slot='select-value'] { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .omvra-field--select > [data-slot='select-value']:has(> *) { display: flex; align-items: center; gap: 0.5rem; }
+  .omvra-field--select > [data-slot='select-value'] > :last-child:not(svg) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   select.omvra-field--select {
     display: block;
     appearance: none;

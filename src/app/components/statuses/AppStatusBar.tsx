@@ -63,12 +63,11 @@ function DataFolderStatus() {
   const view = describeFolder(status);
   const choices = status?.sync?.choices ?? 0;
   const announced = useRef('');
-  const calm = view && ['Saving', 'Saved', 'Uploading', 'Safe to switch'].includes(view.short);
   // Saving happens all day. Only a change that matters to the person is read out.
   if (!view) announced.current = '';
   else if (choices > 0) announced.current = `${choices} ${choices === 1 ? 'text needs' : 'texts need'} your choice.`;
-  else if (!calm) announced.current = `Data folder: ${view.title}. ${view.detail}`;
-  else if (view.short !== 'Saving' && announced.current && !announced.current.startsWith('Data folder works')) announced.current = 'Data folder works again.';
+  else if (!view.calm) announced.current = `Data folder: ${view.title}. ${view.detail}`;
+  else if (view.tone === 'positive' && announced.current && !announced.current.startsWith('Data folder works')) announced.current = 'Data folder works again.';
   return (
     <>
       <span role="status" className="sr-only">{announced.current}</span>
@@ -77,7 +76,7 @@ function DataFolderStatus() {
           <FolderStateIcon tone="warning" />{choices} {choices === 1 ? 'text' : 'texts'} to choose
         </button>
       ) : (
-        <div className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-[var(--omvra-color-text-secondary)]" title={`${view.title}. ${view.detail}`}>
+        <div className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-[var(--omvra-color-text-secondary)]" title={[`${view.title}.`, view.detail.replace(/[^.]$/, '$&.'), view.hint].filter(Boolean).join(' ')}>
           <FolderStateIcon tone={view.tone} /><span className="sr-only">Data folder: </span>{view.short}
         </div>
       ))}
@@ -182,8 +181,8 @@ function getSessionDockLabel(sessionDock: ReturnType<typeof useAgentSessionSuper
 }
 
 function getMcpBadgeValue(label: string): string {
-  const state = label.replace(/^MCP\s+/i, '').toUpperCase();
-  return state === 'OFFLINE' ? 'OFF' : state;
+  const state = label.replace(/^MCP\s+/i, '');
+  return state.toLowerCase() === 'offline' ? 'Off' : state.charAt(0).toUpperCase() + state.slice(1);
 }
 
 interface StatusPillProps {

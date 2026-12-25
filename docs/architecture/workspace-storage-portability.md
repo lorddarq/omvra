@@ -64,7 +64,7 @@ Computer B: its own live database  ◀─────────────┘
 1. **Leaving A.** After a short quiet period, and on quit or sleep, Omvra makes a complete, checked copy, compresses it and moves it into the folder under a new name. It never edits a published copy.
 2. **Arriving on B.** Omvra finds the newest copy, waits for it to download, checks it, and loads it. Each copy records which copy it was made from, so B knows whether it is simply catching up.
 3. **If the two versions split anyway,** Omvra compares both with the last copy they shared. Work on different tasks, or different fields of one task, is combined. If both changed the same text, the person chooses, and the other version is kept. A delete never silently beats an edit.
-4. **Honest status.** Settings and the status bar say "Saved to folder", "Uploaded, safe to switch" or "Waiting for iCloud". "Uploaded" appears only if the system confirms it. Apple exposes an [upload state](https://developer.apple.com/documentation/foundation/urlresourcekey/ubiquitousitemisuploadedkey) for iCloud files; Electron needs a small native helper to read it, which the research task must prove.
+4. **Honest status.** Settings and the status bar say "Saved to folder", "Uploaded, safe to switch" or "Waiting for iCloud". The status bar has shorter words: "Saved to iCloud folder", "Uploading to iCloud" or "Synced with iCloud". "Uploaded" and "Synced" appear only if the system confirms it. Apple exposes an [upload state](https://developer.apple.com/documentation/foundation/urlresourcekey/ubiquitousitemisuploadedkey) for iCloud files; Electron needs a small native helper to read it, which the research task must prove.
 5. **Clean-up.** Keep the newest copies, the last copy shared by all known computers, and one a day for a week. This also gives the person a simple restore history.
 6. **Unknown fields survive.** Every version preserves fields it does not understand. A folder with a newer format opens read-only.
 7. **Local-only stays the default.** Without a linked folder, Omvra works as it does today, only faster.
@@ -300,7 +300,7 @@ SQLite does not by itself reduce React re-rendering. Sending changed records, no
 | S-2 | Which sync services we promise | iCloud Drive on macOS only. Any other folder says "Saved to folder" | Sorin |
 | S-3 | How long the quiet period before publishing a copy is | **Decided: 3 seconds**, with at least 30 seconds between copies while work goes on, and at once when leaving the window, on quit and on sleep. Sending after every pause without that limit could upload about 1 GB an hour with a busy agent (estimate from a 1.2 MB copy) | Sorin, 2026-12-25 |
 | S-4 | Largest attachment copied into the workspace | Ask above 25 MB, as built. No hard limit | Sorin |
-| S-5 | Native helper for upload status | **Decided: yes.** It worked from Electron and is in the release build settings. If it is missing or fails, Omvra says only "Saved to folder". Signing in a real release build is still to be checked | Arc, 2026-12-25 |
+| S-5 | Native helper for upload status | **Decided: yes.** It worked from Electron and is in the release build settings. If it is missing or fails, Omvra says only "Saved to folder". Version 1.1.0 was released without it, because the release workflow never built it; `build:electron` now does. Signing in a real release build is still to be checked | Arc, 2026-12-25 |
 
 ## Measurements: saving only what changed (JSON file, before SQLite)
 

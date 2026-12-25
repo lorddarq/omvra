@@ -6,8 +6,10 @@ export interface FolderView {
   title: string;
   detail: string;
   action: FolderAction;
-  /** The word for the status bar. */
+  /** The words for the status bar, where nothing around them says what they are about. */
   short: string;
+  /** Everyday saving, not worth reading out. */
+  calm?: boolean;
   hint?: string;
 }
 
@@ -47,43 +49,44 @@ export function describeFolder(status: WorkspaceFolderStatus | null, now = new D
   const loaded = sync?.lastLoaded;
   const lastSaved = savedAt ? `Last saved to the folder ${savedAt}. ` : '';
   const cloud = isICloud(status.path) ? 'iCloud' : 'the folder';
+  const place = isICloud(status.path) ? 'iCloud folder' : 'shared folder';
   const damaged = sync?.damagedCopies ? `${sync.damagedCopies === 1 ? 'One copy' : `${sync.damagedCopies} copies`} in the folder can’t be read and ${sync.damagedCopies === 1 ? 'was' : 'were'} skipped. ` : '';
 
   switch (state) {
     case 'saving':
-      return { tone: 'busy', title: 'Saving to folder', detail: 'Your latest changes are saved on this computer and go to the folder next.', action: 'open', short: 'Saving' };
+      return { tone: 'busy', title: 'Saving to folder', detail: 'Your latest changes are saved on this computer and go to the folder next.', action: 'open', short: `Saving to ${place}`, calm: true };
     case 'uploaded':
-      if (sync?.safeToSwitch) return { tone: 'positive', title: 'Uploaded, safe to switch', detail: `${damaged}iCloud has all your work up to ${savedAt}.`, action: 'open', short: 'Safe to switch' };
+      if (sync?.safeToSwitch) return { tone: 'positive', title: 'Uploaded, safe to switch', detail: `${damaged}iCloud has all your work up to ${savedAt}.`, action: 'open', short: 'Synced with iCloud', calm: true };
       break;
     case 'waiting':
-      return { tone: 'busy', title: `Waiting for ${cloud}`, detail: sync?.loadPending ? 'Your work from the other computer is still arriving. Wait for it before you make changes.' : 'Newer work is downloading. Wait for it before you make changes.', action: 'open', short: 'Waiting' };
+      return { tone: 'busy', title: `Waiting for ${cloud}`, detail: sync?.loadPending ? 'Your work from the other computer is still arriving. Wait for it before you make changes.' : 'Newer work is downloading. Wait for it before you make changes.', action: 'open', short: `Waiting for ${cloud}` };
     case 'ready': {
       const until = sync?.hold === 'agent' ? 'the agent on this computer has finished' : sync?.hold === 'unsaved' ? 'your unsaved changes are saved' : 'you finish what you are typing';
-      return { tone: 'warning', title: 'Newer work is ready', detail: `It loads as soon as ${until}.`, action: 'open', short: 'Newer work' };
+      return { tone: 'warning', title: 'Newer work is ready', detail: `It loads as soon as ${until}.`, action: 'open', short: 'Newer work is ready' };
     }
     case 'newer':
-      return { tone: 'warning', title: 'Update Omvra to use this folder', detail: 'A newer version of Omvra saved this folder. You can read everything, but your changes stay on this computer until you update.', action: 'update', short: 'Update needed' };
+      return { tone: 'warning', title: 'Update Omvra to use this folder', detail: 'A newer version of Omvra saved this folder. You can read everything, but your changes stay on this computer until you update.', action: 'update', short: 'Update Omvra to sync' };
     case 'full':
     case 'not-enough-space':
-      return { tone: 'danger', title: 'No space left in the folder', detail: `${lastSaved}${SAFE_HERE}`, action: 'retry', short: 'Full' };
+      return { tone: 'danger', title: 'No space left in the folder', detail: `${lastSaved}${SAFE_HERE}`, action: 'retry', short: 'Folder is full' };
     case 'read-only':
-      return { tone: 'danger', title: 'Omvra cannot save to this folder', detail: `You can open this folder but not change it. ${SAFE_HERE}`, action: 'retry', short: 'Can’t save' };
+      return { tone: 'danger', title: 'Omvra cannot save to this folder', detail: `You can open this folder but not change it. ${SAFE_HERE}`, action: 'retry', short: 'Can’t save to folder' };
     case 'not-found':
-      return { tone: 'danger', title: 'Folder not found', detail: `It may have been moved, renamed or deleted. ${SAFE_HERE}`, action: 'find', short: 'Not found' };
+      return { tone: 'danger', title: 'Folder not found', detail: `It may have been moved, renamed or deleted. ${SAFE_HERE}`, action: 'find', short: 'Folder not found' };
     case 'different-workspace':
       return { tone: 'danger', title: 'This folder holds another workspace', detail: `Unlink it, then link the right one. ${SAFE_HERE}`, action: 'find', short: 'Wrong folder' };
     case 'downloading':
-      return { tone: 'busy', title: `Waiting for ${cloud}`, detail: `The folder does not answer yet. ${SAFE_HERE}`, action: 'retry', short: 'Waiting' };
+      return { tone: 'busy', title: `Waiting for ${cloud}`, detail: `The folder does not answer yet. ${SAFE_HERE}`, action: 'retry', short: `Waiting for ${cloud}` };
     case 'saved':
     default:
-      if (state !== 'saved') return { tone: 'danger', title: 'Omvra cannot use this folder now', detail: `${lastSaved}${SAFE_HERE}`, action: 'retry', short: 'Problem' };
+      if (state !== 'saved') return { tone: 'danger', title: 'Omvra cannot use this folder now', detail: `${lastSaved}${SAFE_HERE}`, action: 'retry', short: 'Folder problem' };
   }
 
-  if (sync?.upload === 'uploading') return { tone: 'busy', title: 'Waiting for iCloud', detail: `Your work ${savedAt ? `from ${savedAt} ` : ''}is not uploaded yet. Keep this computer awake and online until it is.`, action: 'open', short: 'Uploading' };
+  if (sync?.upload === 'uploading') return { tone: 'busy', title: 'Waiting for iCloud', detail: `Your work ${savedAt ? `from ${savedAt} ` : ''}is not uploaded yet. Keep this computer awake and online until it is.`, action: 'open', short: 'Uploading to iCloud', calm: true };
   const mine = !loaded || (sync?.lastSavedAt && sync.lastSavedAt >= loaded.createdAt);
   const newest = mine ? capital(savedAt) : `Up to date with ${loaded.computer || 'your other computer'}, ${dayAndTime(loaded.createdAt, now)}`;
   return {
-    tone: 'positive', title: 'Saved to folder', detail: `${damaged}${newest || 'Everything is in the folder.'}`, action: 'open', short: 'Saved',
+    tone: 'positive', title: 'Saved to folder', detail: `${damaged}${newest || 'Everything is in the folder.'}`, action: 'open', short: `Saved to ${place}`, calm: true,
     hint: 'Omvra cannot see whether this folder has finished uploading. Check that service’s own app before you switch computers.',
   };
 }

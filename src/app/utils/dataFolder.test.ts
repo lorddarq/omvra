@@ -30,11 +30,20 @@ test('"safe to switch" needs the system\'s confirmation in every combination', (
   for (const state of ['saving', 'saved', 'uploaded', 'waiting', 'ready', 'newer', 'full', 'read-only', 'failed']) {
     for (const upload of ['unknown', 'not-synced', 'uploading', 'uploaded']) {
       const view = describeFolder(linked({ state, upload, safeToSwitch: false }), now)!;
-      assert.doesNotMatch(`${view.title} ${view.short}`, /safe to switch/i, `${state} ${upload}`);
+      assert.doesNotMatch(`${view.title} ${view.short}`, /safe to switch|synced/i, `${state} ${upload}`);
     }
   }
   assert.equal(title(linked({ state: 'uploaded', upload: 'uploaded', safeToSwitch: true })), 'Uploaded, safe to switch');
   assert.equal(title(linked({ state: 'uploaded', upload: 'uploaded', safeToSwitch: true }, { state: 'not-found' })), 'Folder not found');
+});
+
+test('the status bar says what was saved and where, and "synced" only when iCloud confirms it', () => {
+  const short = (sync: Record<string, unknown>, more = {}) => describeFolder(linked(sync, more), now)!.short;
+  assert.equal(short({ state: 'uploaded', upload: 'uploaded', safeToSwitch: true }), 'Synced with iCloud');
+  assert.equal(short({ upload: 'uploading' }), 'Uploading to iCloud');
+  assert.equal(short({ upload: 'unknown' }), 'Saved to iCloud folder');
+  assert.equal(short({}, { path: '/Volumes/Work/Omvra' }), 'Saved to shared folder');
+  assert.equal(short({ state: 'saving' }), 'Saving to iCloud folder');
 });
 
 test('paths and counts read like words', () => {

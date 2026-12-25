@@ -2,6 +2,20 @@
 
 All notable changes for Omvra release candidates should be documented in this file.
 
+## 2.2.0 - 2026-12-25
+
+Find the notification you need, and see what changed since 1.0.
+
+### Notifications
+
+- **Search:** find a notification by typing in the box above the list.
+- **Filters:** show one project, or only today, this week, this month or older. Omvra tells you when something that needs you is hidden by a filter.
+- **Pop-up messages** no longer cover the Accept button.
+
+### What’s new
+
+- **A short tour of the major changes since Omvra 1.0.** New users see it after the welcome tour. Everyone else sees it once after this update. Open it again in Settings › Help.
+
 ## 2.1.1 - 2026-12-25
 
 Fixes updating on Windows.

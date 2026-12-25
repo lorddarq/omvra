@@ -46,6 +46,8 @@ Managed runtime sessions and direct MCP consumers use the same resolution and co
 6. present the authoritative task instructions and bounded task-context history;
 7. execute and report any degraded profile or skill fallback in task resolution notes and the final handoff.
 
+The contract carries at most the first 12,000 characters of the task description. A longer one is never shortened silently: the contract says where it was cut and tells the agent to read the rest with `tasks.get`, whose text result adds the missing part, and the start check warns the person (`TASK_DESCRIPTION_CUT`).
+
 The contract guarantees delivery and ordering, not provider-internal semantic obedience. Persona and skill content remain user-authored workspace guidance below system, developer, security, permission, sandbox, tool, and task-acceptance constraints. A missing task is a hard stop. An unassigned task or absent/incomplete persona uses standard allowed agentic behaviour. Runtime-confirmed missing or permission-denied skills do not alone block task completion: the agent uses an allowed substitute where possible and reports the skill, fallback, and likely impact. It must never install a skill or broaden access unless the user separately requests that action.
 
 ### Skill authority and location

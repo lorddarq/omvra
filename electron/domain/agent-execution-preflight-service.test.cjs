@@ -184,3 +184,18 @@ test('work whose folder was chosen on another computer does not start here', () 
   assert.deepEqual(blocked.blockers.map(item => item.code), ['PROJECT_FOLDER_NOT_LINKED']);
   assert.deepEqual(harness({ workspaceResolution: { status: 'resolved' } }).service.prepare(null, input).blockers, []);
 });
+
+test('a description that is too long to send in full warns the person and does not block the start', () => {
+  const { service, state } = harness();
+  const input = { taskId: 'task-1', contributionId: 'contribution-1' };
+  const cut = result => result.warnings.find(item => item.code === 'TASK_DESCRIPTION_CUT');
+  const short = service.prepare(null, input);
+  assert.equal(cut(short), undefined);
+  assert.equal(Object.hasOwn(short.contractSnapshot, 'taskDescriptionLength'), false);
+
+  state.tasks[1].notes = 'x'.repeat(12_525);
+  const long = service.prepare(null, input);
+  assert.equal(long.canStart, true);
+  assert.match(cut(long).message, /12,525 characters, and only the first 12,000/);
+  assert.deepEqual([long.contractSnapshot.taskDescription.length, long.contractSnapshot.taskDescriptionLength], [12_000, 12_525]);
+});

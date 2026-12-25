@@ -2,6 +2,7 @@ const { providerLabel } = require('./agent-model-choice.cjs');
 
 const MAX_CONTEXT_ENTRIES = 12;
 const MAX_PACK_TEXT_BYTES = 64 * 1024;
+const MAX_TASK_DESCRIPTION_LENGTH = 12_000;
 
 function failure(error, message, details = {}) {
   return { ok: false, error, message, ...details };
@@ -9,6 +10,12 @@ function failure(error, message, details = {}) {
 
 function boundedText(value, maxLength) {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
+}
+
+/** The part of a task description that is sent with the task, and the part that doesn't fit. */
+function splitTaskDescription(value) {
+  const text = typeof value === 'string' ? value.trim() : '';
+  return { sent: text.slice(0, MAX_TASK_DESCRIPTION_LENGTH), rest: text.slice(MAX_TASK_DESCRIPTION_LENGTH), length: text.length };
 }
 
 function normalizeExecutionProfile(value) {
@@ -117,13 +124,16 @@ function createAgentRuntimeContextPack({ getEntry, maxEntries = MAX_CONTEXT_ENTR
         sourceRefs: Array.isArray(entry.sourceRefs) ? entry.sourceRefs.slice(0, 50).map(ref => ({ type: ref.type, id: ref.id })) : [],
       };
     });
+    const description = splitTaskDescription(snapshot.taskDescription);
+    // The start check already shortens the description, so it passes on the full length.
+    const descriptionLength = Math.max(description.length, Number(snapshot.taskDescriptionLength) || 0);
     const pack = {
       schemaVersion: 1,
       executionProfile: normalizeExecutionProfile(snapshot.executionProfile),
       taskId,
       taskRevision: Number.isInteger(Number(snapshot.taskRevision)) ? Number(snapshot.taskRevision) : null,
       taskTitle: boundedText(snapshot.taskTitle, 500),
-      taskDescription: boundedText(snapshot.taskDescription, 12_000),
+      taskDescription: description.sent,
       taskStatus: boundedText(snapshot.taskStatus, 80) || null,
       taskMetadata: normalizeTaskMetadata(snapshot.taskMetadata),
       contributionId: boundedText(snapshot.contributionId, 160) || null,
@@ -172,6 +182,9 @@ function createAgentRuntimeContextPack({ getEntry, maxEntries = MAX_CONTEXT_ENTR
       'Task instructions:',
       `Title: ${pack.taskTitle || '(untitled task)'}`,
       `Description: ${pack.taskDescription || '(no description provided)'}`,
+      ...(descriptionLength > description.sent.length ? [
+        `[Description cut here: this is the first ${description.sent.length} of ${descriptionLength} characters. Before you plan or change anything, call tasks.get for this Task and read the rest, which follows this contract in its result. Acceptance criteria may be in the missing part. When you update the description, start from the full text so that nothing is lost. If you cannot read the rest, tell the person instead of guessing.]`,
+      ] : []),
       `Current status: ${pack.taskStatus || 'unknown'}`,
       ...(pack.contributionScope ? [`Assigned scope: ${pack.contributionScope}`] : []),
       ...(latestComment ? ['Latest comment from the person on this Task (if they ask for changes, those come first):', latestComment] : []),
@@ -196,4 +209,4 @@ function createAgentRuntimeContextPack({ getEntry, maxEntries = MAX_CONTEXT_ENTR
   return { build };
 }
 
-module.exports = { MAX_CONTEXT_ENTRIES, MAX_PACK_TEXT_BYTES, createAgentRuntimeContextPack };
+module.exports = { MAX_CONTEXT_ENTRIES, MAX_PACK_TEXT_BYTES, MAX_TASK_DESCRIPTION_LENGTH, createAgentRuntimeContextPack, splitTaskDescription };

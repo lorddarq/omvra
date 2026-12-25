@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createAgentRuntimeContextPack } = require('./agent-runtime-context-pack.cjs');
+const { MAX_TASK_DESCRIPTION_LENGTH, createAgentRuntimeContextPack } = require('./agent-runtime-context-pack.cjs');
 
 test('builds a bounded provider-neutral pack without source bodies or transcripts', () => {
   const service = createAgentRuntimeContextPack({
@@ -32,4 +32,17 @@ test('passes on what the person said last, so changes asked for in a review reac
   assert.doesNotMatch(result.text, /Old wish|Finished/);
   assert.doesNotMatch(JSON.stringify(result.pack), /Shorten the title/);
   assert.doesNotMatch(build([]).text, /Latest comment/);
+});
+
+test('a description that is too long is cut with a note for the agent, never silently', () => {
+  const service = createAgentRuntimeContextPack({ getEntry: () => ({ ok: false }) });
+  const long = `${'x'.repeat(MAX_TASK_DESCRIPTION_LENGTH)}LAST CRITERION`;
+  const direct = service.build({}, { taskId: 'task-1', taskDescription: long });
+  assert.doesNotMatch(direct.text, /LAST CRITERION/);
+  assert.match(direct.text, /first 12000 of 12014 characters\. Before you plan or change anything, call tasks\.get/);
+  // The start check sends a description it has already shortened, with the full length.
+  const started = service.build({}, { taskId: 'task-1', taskDescription: long.slice(0, MAX_TASK_DESCRIPTION_LENGTH), taskDescriptionLength: long.length });
+  assert.equal(started.text, direct.text);
+  const fits = service.build({}, { taskId: 'task-1', taskDescription: ` ${long.slice(0, MAX_TASK_DESCRIPTION_LENGTH)} ` });
+  assert.doesNotMatch(fits.text, /Description cut here/);
 });

@@ -91,3 +91,17 @@ test('agent.resolve_task_context requires taskId', () => {
   assert.ok(error);
   assert.match(error.message, /"taskId" is required/);
 });
+
+test('reading a task returns all of a long description as text, not only as structured data', () => {
+  const store = makeStoreFromFixture('workspace-custom-status');
+  const read = () => handleToolCall(store, {}, { name: 'tasks_get', arguments: { taskId: 'task-custom-1' } }).result;
+  assert.equal(read().content.length, 1);
+
+  const notes = `${'x'.repeat(12_000)}LAST CRITERION`;
+  const key = 'omvra.tasks.v1';
+  store.set(key, store.get(key).map(task => task.id === 'task-custom-1' ? { ...task, notes } : task));
+  const { content, structuredContent } = read();
+  assert.equal(structuredContent.notes, notes);
+  assert.match(content[0].text, /Description cut here/);
+  assert.equal(content[1].text, 'Rest of the task description, from character 12001:\nLAST CRITERION');
+});

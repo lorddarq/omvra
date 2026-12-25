@@ -1,3 +1,4 @@
+const { splitTaskDescription } = require('../domain/agent-runtime-context-pack.cjs');
 const { searchTasks } = require('../domain/task-search.cjs');
 const {
   getMcpCapabilityProfile,
@@ -185,10 +186,15 @@ function handleToolCall(store, req, params, { skillsRoot, userSkillsRoot, emitRu
       if (!task) return { result: makeToolResult(null) };
       const resolved = resolveTaskExecutionContext(store, taskId, { skillsRoot, userDataPath: userSkillsRoot });
       const { task: _resolvedTask, ...executionContext } = resolved;
+      // The contract holds the start of a long description. Apps that read only the text need the rest too.
+      const { rest, sent } = splitTaskDescription(task.notes);
       return {
         result: makeToolResult(
           { ...withLocalAttachmentPaths(task, store), executionContext },
-          { resultText: resolved.executionContract?.text }
+          {
+            resultText: resolved.executionContract?.text,
+            content: rest && resolved.executionContract?.text ? [{ type: 'text', text: `Rest of the task description, from character ${sent.length + 1}:\n${rest}` }] : [],
+          }
         ),
       };
     }

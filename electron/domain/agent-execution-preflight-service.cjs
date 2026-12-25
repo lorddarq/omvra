@@ -1,5 +1,6 @@
 const crypto = require('node:crypto');
 const { chooseModel } = require('./agent-model-choice.cjs');
+const { splitTaskDescription } = require('./agent-runtime-context-pack.cjs');
 
 const TERMINAL_ATTEMPT_STATES = new Set(['submitted', 'completed', 'stopped', 'failed']);
 const MAX_REQUIRED_CAPABILITIES = 20;
@@ -116,12 +117,19 @@ function createAgentExecutionPreflightService({
     blockers.push(...model.blockers);
     warnings.push(...model.warnings);
 
+    const description = splitTaskDescription(task.notes);
+    if (description.rest) {
+      const count = value => value.toLocaleString('en-US');
+      warnings.push(issue('TASK_DESCRIPTION_CUT', `It has ${count(description.length)} characters, and only the first ${count(description.sent.length)} are sent with the task. The agent is told to read the rest before it starts. To be sure nothing is missed, shorten the description.`));
+    }
+
     const snapshot = {
       schemaVersion: 1,
       taskId,
       taskRevision,
       taskTitle: normalizeString(task.title).slice(0, 500),
-      taskDescription: normalizeString(task.notes).slice(0, 12_000),
+      taskDescription: description.sent,
+      ...(description.rest ? { taskDescriptionLength: description.length } : {}),
       taskStatus: normalizeString(task.status) || null,
       contributionId: contribution?.id || null,
       contributorPersonId: contribution?.personId || null,

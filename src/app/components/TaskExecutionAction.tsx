@@ -335,6 +335,7 @@ export function TaskExecutionAction({ task, agentName, taskPlace, repositoryFold
   ])];
   const warnings = preflight?.warnings || [];
   const modelFallbacks = warnings.filter(warning => MODEL_FALLBACK_CODES.includes(warning.code || ''));
+  const descriptionCut = warnings.find(warning => warning.code === 'TASK_DESCRIPTION_CUT');
   const modelLabel = preflight?.model?.effective || 'The app’s usual model';
   const hasCapability = (id: string) => binding?.capabilities?.some(capability => capability.id === id && capability.support === 'supported') ?? false;
   const taskExecutionState = binding?.taskExecution?.state;
@@ -729,6 +730,7 @@ export function TaskExecutionAction({ task, agentName, taskPlace, repositoryFold
           </ExecutionNotice>}
           {mcpReadOnly && <ExecutionNotice tone="warning" title="The agent can read this task but not update it" actionLabel="Change access" onAction={onOpenMcpSettings && (() => { setOpen(false); setStartRequested(false); onOpenMcpSettings(); })}>To let it change the description and status, choose “Read and update tasks” in Settings → Connected apps. It applies right away.</ExecutionNotice>}
           {!binding && !loading && blockers.length === 0 && modelFallbacks.length > 0 && <ExecutionNotice tone="warning" title="The agent’s model is not available here" nextStep="Choose Start task to go ahead, or change the agent or its connection.">{modelFallbacks.map(warning => warning.message).join(' ')}</ExecutionNotice>}
+          {descriptionCut && !loading && blockers.length === 0 && <ExecutionNotice tone="warning" title="The description is too long to send in full">{descriptionCut.message}</ExecutionNotice>}
           {modelDifference && <ExecutionNotice tone="warning" title="A different model is running">The agent app started {modelDifference.actual} instead of {modelDifference.expected}.</ExecutionNotice>}
         </div>
         <SessionTerminal

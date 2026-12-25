@@ -41,6 +41,18 @@
 .release-notes:is(.months, .plans) { display: grid; gap: 24px 40px; margin: 0; padding: 0; list-style: none; }
 .release-notes:is(.months, .plans) li { margin: 0; }
 .release-notes.plans { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.release-notes.shipped li { position: relative; padding-left: 26px; }
+.release-notes.shipped li::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 5px;
+  width: 6px;
+  height: 11px;
+  border: solid #2f7d4f;
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
 .subpage main > .page-more { max-width: none; padding-top: 32px; border-top: 1px solid #e8e8ed; }
 @media (min-width: 760px) {
   .release-name { position: sticky; top: 32px; }

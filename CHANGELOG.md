@@ -2,6 +2,15 @@
 
 All notable changes for Omvra release candidates should be documented in this file.
 
+## 2.2.1 - 2026-12-25
+
+See who does what when you assign a task.
+
+### Tasks
+
+- **Roles in the assignee list:** when you assign a task, each agent and person shows their role under their name.
+- **Cleaner descriptions:** the hidden markers around an agent’s summary no longer show in task descriptions or PDF exports.
+
 ## 2.2.0 - 2026-12-25
 
 Find the notification you need, and see what changed since 1.0.

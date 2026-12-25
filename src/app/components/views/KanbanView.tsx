@@ -18,6 +18,7 @@ import {
   clearAllKanbanTaskFilters,
   clearKanbanTaskFilter,
   filterKanbanTasks,
+  getNewTaskDefaults,
   hasActiveKanbanTaskFilters,
   persistKanbanTaskFilters,
   sanitizeKanbanTaskFilters,
@@ -43,7 +44,7 @@ interface KanbanViewProps {
   initialScrollTop?: number;
   onTaskClick: (task: Task) => void;
   onEditTask?: (task: Task) => void;
-  onAddTask: (status: TaskStatus) => void;
+  onAddTask: (status: TaskStatus, projectId?: string, assigneeId?: string) => void;
   onMoveTask: (taskId: string, newStatus: TaskStatus) => void;
   onReorderTasks: (tasks: Task[]) => void;
   onReorderColumns: (fromIndex: number, toIndex: number) => void;
@@ -126,6 +127,11 @@ export function KanbanView({
         : nextFilters;
     });
   }, [initialFilters, people, projects]);
+
+  const handleAddTask = (status: TaskStatus) => {
+    const { projectId, assigneeId } = getNewTaskDefaults(activeFilters);
+    onAddTask(status, projectId, assigneeId);
+  };
 
   const projectFilterValue = activeFilters.projectId || ALL_FILTER_VALUE;
   const priorityFilterValue = activeFilters.priority || ALL_FILTER_VALUE;
@@ -235,7 +241,7 @@ export function KanbanView({
           onClearFilters={() => { setSearchQuery(''); clearAllFilters(); }}
           onTaskClick={onTaskClick}
           onEditTask={onEditTask}
-          onAddTask={onAddTask}
+          onAddTask={handleAddTask}
           onMoveTask={onMoveTask}
           onReorderTasks={onReorderTasks}
           onReorderColumns={onReorderColumns}

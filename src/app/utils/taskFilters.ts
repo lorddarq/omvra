@@ -94,6 +94,14 @@ export function hasActiveKanbanTaskFilters(filters: KanbanTaskFilters): boolean 
   return Boolean(filters.projectId || filters.priority || filters.assigneeId || filters.archiveVisibility);
 }
 
+/** The project and assignee a new task needs to show up on the filtered board. */
+export function getNewTaskDefaults(filters: KanbanTaskFilters): { projectId?: string; assigneeId?: string } {
+  return {
+    projectId: filters.projectId,
+    assigneeId: isUnassignedAssigneeFilter(filters.assigneeId) ? undefined : filters.assigneeId,
+  };
+}
+
 export function taskMatchesKanbanFilters(task: Task, filters: KanbanTaskFilters): boolean {
   if (filters.projectId && !getTaskProjectIds(task).includes(filters.projectId)) {
     return false;

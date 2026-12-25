@@ -60,7 +60,7 @@ export interface KanbanViewController {
   kanbanInitialScrollTop: number;
   onKanbanTaskClick: (task: Task) => void;
   onKanbanEditTask: (task: Task) => void;
-  onKanbanAddTask: (status: TaskStatus) => void;
+  onKanbanAddTask: (status: TaskStatus, projectId?: string, assigneeId?: string) => void;
   onKanbanMoveTask: (taskId: string, newStatus: TaskStatus) => void;
   onKanbanReorderTasks: (tasks: Task[]) => void;
   onKanbanReorderColumns: (fromIndex: number, toIndex: number) => void;

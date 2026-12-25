@@ -7,6 +7,7 @@ import {
   clearAllKanbanTaskFilters,
   clearKanbanTaskFilter,
   filterKanbanTasks,
+  getNewTaskDefaults,
   hasActiveKanbanTaskFilters,
   sanitizeKanbanTaskFilters,
   taskMatchesKanbanFilters,
@@ -163,4 +164,17 @@ test('clear helpers support individual clear and clear all', () => {
   assert.deepEqual(clearAllKanbanTaskFilters(), EMPTY_KANBAN_TASK_FILTERS);
   assert.equal(hasActiveKanbanTaskFilters(filters), true);
   assert.equal(hasActiveKanbanTaskFilters(clearAllKanbanTaskFilters()), false);
+});
+
+test('a task added on a filtered board gets the project and assignee that keep it visible', () => {
+  for (const filters of [
+    {},
+    { projectId: 'project-1' },
+    { assigneeId: 'person-2' },
+    { projectId: 'project-2', assigneeId: UNASSIGNED_ASSIGNEE_FILTER_VALUE },
+  ]) {
+    const { projectId, assigneeId } = getNewTaskDefaults(filters);
+    const added: Task = { id: 'new', title: 'New', status: 'open', projectIds: projectId ? [projectId] : [], assigneeId };
+    assert.equal(taskMatchesKanbanFilters(added, filters), true);
+  }
 });

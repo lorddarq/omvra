@@ -105,7 +105,7 @@ interface UiLayoutStoreValue {
   handleEditTaskFromKanban: (task: Task) => void;
   handleEditTaskFromDetails: (task: Task) => void;
   handleAddTaskFromTimeline: (date: Date, swimlaneId?: string, endDate?: Date, mode?: 'projects' | 'people') => void;
-  handleAddTaskFromSwimlane: (status: TaskStatus, projectId?: string) => void;
+  handleAddTaskFromSwimlane: (status: TaskStatus, projectId?: string, assigneeId?: string) => void;
   handleAddTaskFromOnboarding: () => void;
   handleCloseTaskDialog: () => void;
   handleEditSwimlane: (swimlane: TimelineSwimlane) => void;

@@ -27,11 +27,34 @@ test('an agent on another provider falls back to the default and says so', () =>
   assert.deepEqual(codes(providerOnly), ['ACP_AGENT_PROVIDER_MISMATCH']);
 });
 
-test('Claude publishes no model list, so only a stated Claude preference is passed on', () => {
+test('without a list from Claude Code, only a stated Claude preference is passed on', () => {
   const stated = chooseModel({ assignee: edgar, profile: claude, observation: { models: [] } });
   assert.deepEqual([stated.selected, codes(stated)], ['claude-opus-5-6', []]);
   const unstated = chooseModel({ assignee: { ...edgar, providerPreference: undefined }, profile: claude, observation: { models: [] } });
   assert.deepEqual([unstated.selected, unstated.effective, codes(unstated)], [null, 'sonnet', ['ACP_PERSONA_MODEL_UNAVAILABLE']]);
+});
+
+test('a Claude model name that looks wrong is passed on with a warning', () => {
+  const agent = chooseModel({ assignee: { ...edgar, modelPreference: 'Opus5.6-high' }, profile: claude, observation: { models: [] } });
+  assert.deepEqual([agent.selected, codes(agent), agent.blockers], ['Opus5.6-high', ['ACP_MODEL_NAME_UNRECOGNIZED'], []]);
+  assert.match(agent.warnings[0].message, /Did you mean claude-opus-5-6\?/);
+  const connection = chooseModel({ profile: { ...claude, modelPreference: 'Sonnet 5.6' }, observation: { models: [] } });
+  assert.deepEqual([connection.source, codes(connection)], ['connection', ['ACP_MODEL_NAME_UNRECOGNIZED']]);
+  const other = chooseModel({ profile: { ...codex, modelPreference: 'house-model' }, observation: { models: [] } });
+  assert.deepEqual(codes(other), []);
+});
+
+test('a model Claude Code does not list is sent with a warning, never swapped or blocked', () => {
+  const observation = { models: [{ id: 'opus[1m]', label: 'Opus 5.5', resolved: 'claude-opus-5-5[1m]' }, { id: 'haiku', resolved: 'claude-haiku-4-5-20251001' }] };
+  const unlisted = chooseModel({ assignee: edgar, profile: claude, observation });
+  assert.deepEqual([unlisted.selected, codes(unlisted), unlisted.blockers], ['claude-opus-5-6', ['ACP_MODEL_NAME_UNRECOGNIZED'], []]);
+  assert.match(unlisted.warnings[0].message, /doesn’t list the model “claude-opus-5-6”\. It offers opus\[1m\]\./);
+  const requested = chooseModel({ requestedModel: 'house-model', profile: claude, observation });
+  assert.deepEqual([requested.selected, codes(requested), requested.blockers], ['house-model', ['ACP_MODEL_NAME_UNRECOGNIZED'], []]);
+  for (const modelPreference of ['claude-opus-5-5', 'opus', 'claude-haiku-4-5']) {
+    const listed = chooseModel({ assignee: { ...edgar, modelPreference, providerPreference: undefined }, profile: claude, observation });
+    assert.deepEqual([listed.selected, codes(listed)], [modelPreference, []]);
+  }
 });
 
 test('another ACP agent may use any provider model it lists', () => {

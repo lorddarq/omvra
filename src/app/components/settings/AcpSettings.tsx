@@ -10,6 +10,7 @@ import { Input } from '../ui/input';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { DeleteConfirmDialog } from '../dialogs/DeleteConfirmDialog';
 import { AgentSetupWizard } from '../AgentSetupWizard';
+import { ModelInput } from '../ModelInput';
 import { ProviderIcon, agentProviderOf } from '../icons/ProviderIcons';
 import { SettingsCard, SettingsEmpty, SettingsField, SettingsPage, SettingsSwitch } from './SettingsLayout';
 
@@ -387,13 +388,13 @@ function RuntimeProfilePage({ profile, observation, busy, onSave, onCancel }: {
           )}
           {draft.permissionMode === 'bypassPermissions' && <p className="omvra-notice omvra-notice--sm omvra-tone-danger">Claude won’t ask you about anything, even risky actions. Use this only on a computer or folder you can afford to lose.</p>}
           {mode !== 'external-handoff' && (
-            <SettingsField label="Preferred model (optional)" htmlFor="profile-model" hint={`${observation?.modelSelection === 'unsupported' ? 'This app doesn’t let Omvra choose a model.' : models?.length ? 'Choose one of the models this app offers.' : 'Check the connection to see which models this app offers.'} If the model isn’t available, the agent won’t start. Omvra never switches models without telling you.`}>
-              {models?.length ? (
+            <SettingsField label="Preferred model (optional)" htmlFor="profile-model" hint={`${observation?.modelSelection === 'unsupported' ? 'This app doesn’t let Omvra choose a model.' : mode === 'claude-stream-json-stdio' ? (models?.length ? 'Choose a suggestion, or type another Claude model.' : 'Check the connection to see which models this app offers, or type a Claude model.') : models?.length ? 'Choose one of the models this app offers.' : 'Check the connection to see which models this app offers.'} If the model isn’t available, the agent won’t start. Omvra never switches models without telling you.`}>
+              {models?.length && mode !== 'claude-stream-json-stdio' ? (
                 <NativeSelect id="profile-model" value={draft.modelPreference || ''} onChange={event => change({ modelPreference: event.target.value || undefined })}>
                   <option value="">Use the app’s usual model</option>
                   {models.map(model => <option key={model.id} value={model.id}>{model.id}{model.isDefault ? ' (default)' : ''}</option>)}
                 </NativeSelect>
-              ) : <Input id="profile-model" value={draft.modelPreference || ''} placeholder="Use the app’s usual model" disabled={draft.id !== '' && mode !== 'claude-stream-json-stdio' && observation?.modelSelection !== 'supported'} onChange={event => change({ modelPreference: event.target.value })} />}
+              ) : <ModelInput id="profile-model" value={draft.modelPreference || ''} provider={mode === 'claude-stream-json-stdio' ? 'claude' : mode === 'codex-app-server-stdio' ? 'codex' : 'acp'} listed={mode === profile.integrationMode ? models : undefined} placeholder="Use the app’s usual model" disabled={draft.id !== '' && mode !== 'claude-stream-json-stdio' && observation?.modelSelection !== 'supported'} onChange={modelPreference => change({ modelPreference })} />}
             </SettingsField>
           )}
           <SettingsField label="Extra start options (one per line)" htmlFor="profile-args"><Textarea id="profile-args" className="min-h-20" value={fixedArgs} placeholder="Only if the app needs them" spellCheck={false} onChange={event => setFixedArgs(event.target.value)} /></SettingsField>

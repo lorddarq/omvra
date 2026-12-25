@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { AgentProvider } from '../types';
 import { AGENT_PROVIDER_LABELS, sanitizePreferredSkills, skillKey, type AgentPreferences } from '../utils/agentPreferences';
 import { AddSkillsDialog } from './dialogs/AddSkillsDialog';
+import { ModelInput } from './ModelInput';
 import { SkillTag } from './SkillTag';
 import { Button } from './ui/button';
-import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { NativeSelect } from './ui/native-select';
 
@@ -52,9 +52,10 @@ export function AgentPreferenceFields({ idPrefix, agentName, value, operationalI
   }, [operationalInstructions, checks]);
 
   const provider = value.providerPreference;
-  const models = [...new Set((runtimeState?.profiles || [])
+  const models = [...new Map((runtimeState?.profiles || [])
     .filter(profile => !provider || profile.integrationMode === PROVIDER_MODES[provider])
-    .flatMap(profile => runtimeState?.observations?.[profile.id]?.models?.map(model => model.id) || []))];
+    .flatMap(profile => runtimeState?.observations?.[profile.id]?.models || [])
+    .map(model => [model.id, model])).values()];
   // Until someone edits the list, it shows what the instructions already ask for.
   const fromInstructions = value.preferredSkills === undefined;
   const skills = value.preferredSkills ?? skillInfo.named;
@@ -78,15 +79,15 @@ export function AgentPreferenceFields({ idPrefix, agentName, value, operationalI
           </div>
           <div className="space-y-1">
             <Label htmlFor={`${idPrefix}-model`}>Model</Label>
-            <Input
+            <ModelInput
               id={`${idPrefix}-model`}
-              list={`${idPrefix}-models`}
               value={value.modelPreference || ''}
+              provider={provider}
+              listed={models}
               placeholder="The app’s usual model"
-              aria-describedby={`${idPrefix}-model-hint`}
-              onChange={event => onChange({ ...value, modelPreference: event.target.value || undefined })}
+              describedBy={`${idPrefix}-model-hint`}
+              onChange={model => onChange({ ...value, modelPreference: model || undefined })}
             />
-            <datalist id={`${idPrefix}-models`}>{models.map(model => <option key={model} value={model} />)}</datalist>
           </div>
         </div>
         <p id={`${idPrefix}-model-hint`} className="omvra-hint">

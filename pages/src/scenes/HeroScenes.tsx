@@ -78,10 +78,20 @@ export const session: SceneSpec = { Scene: SessionScene, wide: [600, 400], narro
 
 /* ───────────── Kanban: the task crosses the board ───────────── */
 
+/** Room in a column for the moving card. An unseen copy sets the height, so the cards below always keep their distance. */
+function CardRoom({ open }: { open: number }) {
+  return (
+    <div className="invisible grid shrink-0" style={{ gridTemplateRows: `${open}fr`, marginBottom: (open - 1) * 8 }}>
+      <div className="min-h-0 overflow-hidden"><TaskCard {...taskWith(3)} orchestratorName={AGENT} /></div>
+    </div>
+  );
+}
+
 function BoardScene({ playKey, freezeAt, narrow }: SceneProps) {
   const t = useStoryClock(playKey, 2600, freezeAt);
   const move = prog(t, 700, 1500);
   const column = narrow ? 220 : 300;
+  const height = narrow ? 414 : 400;
   const gap = 12;
   // On a phone the board is cut to the two columns the task moves between.
   const x = (index: number) => (index - (narrow ? 1 : 0)) * (column + gap) - (narrow ? 56 * move : 0);
@@ -89,19 +99,21 @@ function BoardScene({ playKey, freezeAt, narrow }: SceneProps) {
   const arrived = move > 0.5;
   return (
     <div className="omvra-site-stage" style={{ overflow: narrow ? 'hidden' : undefined, borderRadius: 14 }}>
-      {!narrow && <Column status="open" count={2} style={{ left: x(0), top: 0, width: column, height: 380 }}>
+      {!narrow && <Column status="open" count={2} style={{ left: x(0), top: 0, width: column, height }}>
         <TaskCard title="Update documentation" notes={'Document the new export options.\n\n- [ ] Refresh examples\n- [ ] Publish guide'} project="Billing app" priority="moderate" />
         <TaskCard title="Test both billing cycles" project="Billing app" priority="normal" />
       </Column>}
-      <Column status="in-progress" count={arrived ? 1 : 2} style={{ left: from, top: 0, width: column, height: 380 }}>
-        <div style={{ transform: `translateY(${(1 - move) * 250}px)` }}><TaskCard title="Build billing API" notes="Monthly and annual renewals." project="Billing app" priority="urgent" orchestratorName="Rupert" /></div>
+      <Column status="in-progress" count={arrived ? 1 : 2} style={{ left: from, top: 0, width: column, height }}>
+        <CardRoom open={1 - move} />
+        <div className="shrink-0"><TaskCard title="Build billing API" notes="Monthly and annual renewals." project="Billing app" priority="urgent" orchestratorName="Rupert" /></div>
       </Column>
-      <Column status="under-review" count={arrived ? 2 : 1} style={{ left: to, top: 0, width: column, height: 380 }}>
-        <div style={{ transform: `translateY(${move * 250}px)` }}><TaskCard title="Review release notes" notes="Check the links." project="Billing app" priority="normal" /></div>
+      <Column status="under-review" count={arrived ? 2 : 1} style={{ left: to, top: 0, width: column, height }}>
+        <CardRoom open={move} />
+        <div className="shrink-0"><TaskCard title="Review release notes" notes="Check the links." project="Billing app" priority="normal" /></div>
       </Column>
-      <div className="omvra-scene-focus absolute z-10 rounded-xl" style={{ left: from + 10 + (to - from) * move, top: 84, width: column - 20, transform: `rotate(${Math.sin(move * Math.PI) * 1.5}deg)` }}><TaskCard {...taskWith(3)} orchestratorName={AGENT} /></div>
+      <div className="omvra-scene-focus absolute z-10 rounded-xl" style={{ left: from + 9 + (to - from) * move, top: 83, width: column - 18, transform: `rotate(${Math.sin(move * Math.PI) * 1.5}deg)` }}><TaskCard {...taskWith(3)} orchestratorName={AGENT} /></div>
       <StoryCursor t={t} keys={[[200, from + 90, 300], [600, from + 120, 120, true], [1500, to + 120, 120, true], [1800, to + 120, 120]]} />
     </div>
   );
 }
-export const board: SceneSpec = { Scene: BoardScene, wide: [924, 380], narrow: [340, 380], maxScale: 1.15 };
+export const board: SceneSpec = { Scene: BoardScene, wide: [924, 400], narrow: [340, 414], maxScale: 1.15 };

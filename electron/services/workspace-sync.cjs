@@ -5,7 +5,7 @@ const { randomBytes } = require('node:crypto');
 const { isDeepStrictEqual } = require('node:util');
 const { Worker } = require('node:worker_threads');
 const { COPY_FORMAT, copiesToRemove, lastShared, lineage, newestOf, parseCopyName, trimHistory } = require('../domain/workspace-copies.cjs');
-const { CHOICES_KEY, mergeWorkspaces } = require('../domain/workspace-merge.cjs');
+const { CHOICES_KEY, digestOf, mergeWorkspaces } = require('../domain/workspace-merge.cjs');
 const { isPlainObject } = require('../domain/store-diff.cjs');
 const { fromPortable, toPortable } = require('../domain/workspace-portable.cjs');
 const { PREFERENCES_KEY, SETTINGS_KEY, fromWorkspaceSettings, toWorkspaceSettings } = require('../domain/workspace-settings.cjs');
@@ -19,6 +19,7 @@ const DOCUMENT_KEYS = new Set(['omvra.goalPolicy.v1', SCHEDULE_OWNER_KEY, SETTIN
 const REVISIONED_KEYS = new Set(['omvra.tasks.v1', 'omvra.milestones.v1']);
 const COPIES = 'copies';
 const OWN_TEMP_FILE = /^\.omvra-[0-9a-f-]{36}\.tmp$/;
+const COMBINED_FILE = /^combined_[0-9a-f]{24}\.json$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const KEPT_LOCALLY = 5;
 const HISTORY_LIMIT = 200;
@@ -318,8 +319,10 @@ function createWorkspaceSyncService({
       for (const [id, entry] of Object.entries(isPlainObject(content.history) ? content.history : {})) {
         if (COPY_ID.test(id) && Array.isArray(entry?.parents) && entry.parents.every(parent => COPY_ID.test(parent)) && typeof entry.createdAt === 'string') state.graph[id] ||= { parents: entry.parents, computerId: String(entry.computerId), createdAt: entry.createdAt };
       }
-      const [start] = lastShared(state.graph, state.parents.map(parent => parent.id), [head.id]);
-      const baseContent = start ? await readStart(start, byId.get(start), link) : null;
+      const parentIds = state.parents.map(parent => parent.id);
+      const kept = newestOf(state.graph, [...parentIds, head.id]);
+      if (kept.length > 1) await keepTogether(kept, content, byId, link);
+      const base = await readTogether(lastShared(state.graph, parentIds, [head.id]), byId, link);
       const hold = store.getLastSaveError?.() ? 'unsaved' : await isAgentRunning() ? 'agent' : await isEditing() ? 'editing' : null;
       if (hold) { view.hold = hold; return; }
 
@@ -330,9 +333,8 @@ function createWorkspaceSyncService({
       let next = content.values;
       if (!replaces) {
         const local = { ...state.extra, ...toPortable(readLocal(), WORKSPACE_KEYS, { home }) };
-        next = mergeWorkspaces({ base: baseContent && hasKnownShape(baseContent.values) ? baseContent.values : {}, local, remote: content.values, names: { local: readComputer().name, remote: from.name } }).values;
+        next = mergeWorkspaces({ base: base.values, exactBase: base.exact, local, remote: content.values, names: { local: readComputer().name, remote: from.name } }).values;
       }
-      const kept = newestOf(state.graph, [...state.parents.map(parent => parent.id), head.id]);
       const nextState = {
         ...state,
         extra: unknownValues(next),
@@ -356,6 +358,47 @@ function createWorkspaceSyncService({
     const name = (await fs.promises.readdir(localCopies)).find(item => parseCopyName(item)?.id === id)
       || (listed && await fetchCopy(link, listed) === 'ready' ? listed.name : null);
     return name ? (await readFiles([path.join(localCopies, name)], link))[0] : null;
+  }
+
+  const combinedFile = ids => path.join(localCopies, `combined_${digestOf([...ids].sort()).slice(0, 24)}.json`);
+
+  /**
+   * The work in several copies together, without later edits. Both computers may
+   * combine at the same moment, and then start from more than one copy: with only
+   * one of them, changes both sides already have would look new again. `exact` is
+   * false when a copy that is needed is gone.
+   */
+  async function readTogether(ids, byId, link) {
+    if (ids.length > 1) {
+      const saved = await fs.promises.readFile(combinedFile(ids), 'utf8').then(JSON.parse).catch(() => null);
+      if (saved?.workspaceId === link.workspaceId && isPlainObject(saved.values) && hasKnownShape(saved.values)) return { values: saved.values, exact: saved.exact === true };
+    }
+    let together = { values: {}, exact: false };
+    const used = [];
+    for (const id of ids) {
+      const content = await readStart(id, byId.get(id), link);
+      if (!content || !hasKnownShape(content.values)) continue;
+      const next = { values: content.values, exact: true, digest: content.digest, name: content.computer?.name };
+      together = used.length ? await combine(together, next, used, id, byId, link) : next;
+      used.push(id);
+    }
+    return { ...together, exact: together.exact && used.length === ids.length };
+  }
+
+  async function combine(one, two, ids, id, byId, link) {
+    if (one.digest && one.digest === two.digest) return one;
+    const base = await readTogether(lastShared(state.graph, ids, [id]), byId, link);
+    const { values } = mergeWorkspaces({ base: base.values, exactBase: base.exact, local: one.values, remote: two.values, names: { local: one.name, remote: two.name } });
+    return { values, exact: one.exact && two.exact && base.exact, name: one.name };
+  }
+
+  /** Kept from the moment of combining, because the copies it was made from are cleaned up. */
+  async function keepTogether(ids, content, byId, link) {
+    const file = combinedFile(ids);
+    if (await fileInfo(file).catch(() => null)) return;
+    const parents = state.parents.map(parent => parent.id);
+    const { values, exact } = await combine(await readTogether(parents, byId, link), { values: content.values, exact: true, digest: content.digest, name: content.computer?.name }, parents, content.id, byId, link);
+    await writeJson(file, { workspaceId: link.workspaceId, exact, values });
   }
 
   /** This computer's work already contains its own copies, also one that arrived late. */
@@ -437,6 +480,11 @@ function createWorkspaceSyncService({
     }
     const local = (await fs.promises.readdir(localCopies).catch(() => [])).map(parseCopyName).filter(Boolean).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     for (const copy of local.slice(KEPT_LOCALLY)) if (!loaded.includes(copy.id)) await remove(path.join(localCopies, copy.name));
+    const combined = await Promise.all((await fs.promises.readdir(localCopies).catch(() => [])).filter(name => COMBINED_FILE.test(name)).map(async name => {
+      const file = path.join(localCopies, name);
+      return { file, savedAt: (await fileInfo(file).catch(() => null))?.mtimeMs || 0 };
+    }));
+    for (const { file } of combined.sort((a, b) => b.savedAt - a.savedAt).slice(KEPT_LOCALLY)) if (file !== combinedFile(loaded)) await remove(file);
   }
 
   async function askUpload(link) {

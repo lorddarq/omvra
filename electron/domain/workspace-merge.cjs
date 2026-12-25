@@ -78,9 +78,10 @@ function mergeOrder(base, local, remote) {
 
 /**
  * Combines two versions of a workspace that started from `base`. With no known
- * start, both sides are kept whole: nothing counts as deleted.
+ * start, both sides are kept whole: nothing counts as deleted. When `base` may
+ * lack work both sides share (`exactBase` false), totals are not added up.
  */
-function mergeWorkspaces({ base = {}, local, remote, names = {} }) {
+function mergeWorkspaces({ base = {}, exactBase = true, local, remote, names = {} }) {
   const choices = [];
 
   function mergeText(a, b, context) {
@@ -97,7 +98,19 @@ function mergeWorkspaces({ base = {}, local, remote, names = {} }) {
     return context.newer === 'local' ? a : b;
   }
 
+  /** Time added on both computers is added up, also when it is the same amount. */
+  function mergeTotal(start, a, b, context) {
+    if (a === start) return b;
+    if (b === start) return a;
+    if (!context.hasStart) return Math.max(a, b);
+    const before = Number.isFinite(start) ? start : 0;
+    // Lowering it is a correction, not time to subtract twice.
+    if (a < before && b < before) return context.newer === 'local' ? a : b;
+    return Math.max(0, a + b - before);
+  }
+
   function mergeValue(start, a, b, context) {
+    if (TOTALS.has(context.path.at(-1)) && Number.isFinite(a) && Number.isFinite(b)) return mergeTotal(start, a, b, context);
     if (same(a, b)) return a;
     if (same(start, a)) return b;
     if (same(start, b)) return a;
@@ -106,7 +119,6 @@ function mergeWorkspaces({ base = {}, local, remote, names = {} }) {
     if (isPlainObject(a) && isPlainObject(b)) return mergeFields(isPlainObject(start) ? start : {}, a, b, context);
     // Clearing or removing something never beats changing it.
     if (missing(a) !== missing(b)) return missing(a) ? b : a;
-    if (TOTALS.has(field) && Number.isFinite(a) && Number.isFinite(b)) return Math.max(0, a + b - (Number.isFinite(start) ? start : Math.min(a, b)));
     if (typeof a === 'string' && typeof b === 'string' && (TEXT_FIELDS.has(field) || a.length > LONG_TEXT || b.length > LONG_TEXT)) return mergeText(a, b, context);
     return context.newer === 'local' ? a : b;
   }
@@ -127,7 +139,7 @@ function mergeWorkspaces({ base = {}, local, remote, names = {} }) {
   function mergeRecord(start, a, b, context) {
     if (same(a, b)) return a;
     const newer = newerSide(a, b);
-    const merged = mergeFields(start || {}, a, b, { ...context, newer, time: Math.max(timeOf(a), timeOf(b)) });
+    const merged = mergeFields(start || {}, a, b, { ...context, newer, hasStart: exactBase && Boolean(start), time: Math.max(timeOf(a), timeOf(b)) });
     const content = withoutBookkeeping(merged);
     const matches = { local: same(content, withoutBookkeeping(a)), remote: same(content, withoutBookkeeping(b)) };
     if (matches.local !== matches.remote) {

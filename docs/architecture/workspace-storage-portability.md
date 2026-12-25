@@ -231,11 +231,13 @@ One process owns the workspace at a time, through `owner.lock`. Everything in th
 | Different fields of one record | Both |
 | Deleted on one, changed on the other | The change. Its project or column comes back too |
 | Tags, links and other plain lists | Every addition and every removal |
-| Logged minutes | Both amounts added |
+| Logged minutes | Both amounts added, also when they are equal. A total lowered on both computers is a correction: the later one is used |
 | Same date, status or other setting | The version edited last, by the record's own time |
 | Same text | The later one is used, and the person is asked. Both stay in `omvra.workspaceChoices.v1` for 90 days after the answer. For a task, the text not chosen is also added as a comment |
 
 A combined record gets a revision above both. Both computers reach the same result, so two that combine at the same moment do not split again.
+
+After that there are two last shared copies, and each holds changes the other lacks. Omvra combines them first and compares with the result. Using only one of them would make work both sides already have look new, and undo later changes. Each computer keeps that result on its own disk when it combines (`combined_….json` beside its copies, the last five), because the older copies are cleaned up. If it is missing and cannot be made again, the higher total of logged minutes is used instead of adding them up.
 
 **States.** `saved` means the copy is in the folder. `uploaded` needs macOS to confirm the last copy *and* its attachments, through the helper built from `native/sync-status.swift`. Without the helper, on other systems and in folders outside iCloud, Omvra never says it. After a copy, Omvra asks every 2 seconds for up to a minute, then at each regular check.
 

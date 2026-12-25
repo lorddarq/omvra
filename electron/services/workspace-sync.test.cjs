@@ -677,6 +677,74 @@ test('combining gives the same result on both computers', () => {
   assert.deepEqual(left.values[TASKS].map(item => item.id).sort(), ['1', '2', '3', '4']);
 });
 
+/** Both computers combine each other's copy before either sees the combined copy of the other. */
+async function combineAtTheSameMoment(world, first, second, changeFirst, changeSecond) {
+  const hide = copy => {
+    const hidden = path.join(world.root, copy.name);
+    fs.renameSync(world.file(copy), hidden);
+    return () => fs.renameSync(hidden, world.file(copy));
+  };
+  changeFirst();
+  await first.sync.publishNow();
+  const showFirst = hide(world.copies().at(-1));
+  changeSecond();
+  await second.sync.publishNow();
+  showFirst();
+  const before = new Set(world.copies().map(copy => copy.id));
+  await first.sync.sync();
+  const showCombined = world.copies().filter(copy => !before.has(copy.id)).map(hide);
+  assert.equal(showCombined.length, 1);
+  await second.sync.sync();
+  showCombined.forEach(show => show());
+}
+
+for (const annaFirst of [true, false]) {
+  test(`after both computers combined at the same moment, a later change stands (${annaFirst ? 'Anna' : 'Ben'} first)`, async t => {
+    const { world, a, b } = await twoComputers(t, { a: { tasks: [{ id: 't1', title: 'One', notes: 'old', status: 'open', swimlaneId: 'p', timeSpentMinutes: 0, __mcpRevision: 1 }] } });
+    const changeA = () => { a.add({ id: 'fromA', title: 'A' }); a.edit('t1', { timeSpentMinutes: 10 }); };
+    const changeB = () => { b.add({ id: 'gone', title: 'Deleted later' }); b.edit('t1', { status: 'done', notes: 'Written on B', timeSpentMinutes: 7 }); };
+    await (annaFirst ? combineAtTheSameMoment(world, a, b, changeA, changeB) : combineAtTheSameMoment(world, b, a, changeB, changeA));
+    assert.deepEqual([a.task('t1').timeSpentMinutes, b.task('t1').timeSpentMinutes], [17, 17]);
+    // Clean-up may remove every copy from before that moment.
+    const latest = new Set(world.copies().slice(-2).map(copy => copy.name));
+    for (const folder of [path.join(world.shared, 'copies'), path.join(a.folder.carrier.localFolder, 'copies'), path.join(b.folder.carrier.localFolder, 'copies')]) {
+      for (const name of fs.readdirSync(folder)) if (parseCopyName(name) && !latest.has(name)) fs.rmSync(path.join(folder, name));
+    }
+
+    a.store.setMany({ [TASKS]: a.tasks().filter(task => task.id !== 'gone') });
+    a.edit('t1', { status: 'open', notes: 'Rewritten on A', timeSpentMinutes: 22 });
+    await a.sync.publishNow();
+    for (let turn = 0; turn < 3; turn += 1) { await b.sync.sync(); await a.sync.sync(); }
+    for (const side of [a, b]) {
+      const { status, notes, timeSpentMinutes } = side.task('t1');
+      assert.deepEqual({ status, notes, timeSpentMinutes }, { status: 'open', notes: 'Rewritten on A', timeSpentMinutes: 22 });
+      assert.equal(side.task('gone'), undefined, 'a deleted task stays deleted');
+      assert.ok(side.task('fromA'));
+      assert.equal(side.sync.describe().choices, 0);
+    }
+  });
+}
+
+test('time logged on both computers is added up, also the same amount', () => {
+  const total = (start, one, two, options) => {
+    const values = minutes => ({ [TASKS]: [{ id: '1', title: 'a', timeSpentMinutes: minutes }] });
+    const side = (minutes, tag) => ({ [TASKS]: [{ ...values(minutes)[TASKS][0], tags: [tag] }] });
+    const results = [[one, 'x', two, 'y'], [two, 'y', one, 'x']].map(([mine, tag, theirs, otherTag]) => mergeWorkspaces({
+      base: start === null ? {} : values(start), local: side(mine, tag), remote: side(theirs, otherTag), ...options,
+    }).values[TASKS][0].timeSpentMinutes);
+    assert.equal(results[0], results[1], 'both computers reach the same total');
+    return results[0];
+  };
+  assert.equal(total(0, 30, 30), 60);
+  assert.equal(total(10, 40, 40), 70);
+  assert.equal(total(undefined, 30, 30), 60, 'the first time logged on a task');
+  assert.equal(total(undefined, 30, 20), 50);
+  assert.equal(total(60, 30, 30), 30, 'the same correction on both');
+  assert.equal(total(60, 60, 20), 20, 'a correction on one');
+  assert.equal(total(null, 30, 30), 30, 'nothing known about the start');
+  assert.equal(total(10, 40, 40, { exactBase: false }), 40, 'the start may lack work both already have');
+});
+
 test('clean-up keeps new work, the shared start and one copy a day', () => {
   const copies = [];
   const graph = {};

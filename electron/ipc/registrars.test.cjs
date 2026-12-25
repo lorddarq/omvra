@@ -44,9 +44,9 @@ test('store registrar preserves channels and reports preference writes after per
   assert.deepEqual([...handlers.keys()].sort(), ['store/apply-changes', 'store/delete', 'store/export', 'store/get', 'store/get-many', 'store/set', 'store/set-many', 'store/usage']);
 });
 
-test('an export leaves out which folder copy this computer loaded', () => {
+test('an export leaves out records that are only true here or made from the preferences', () => {
   const { handlers, ipcMain } = createIpcHarness();
-  const values = { omvra: { tasks: { v1: [{ id: 'a' }] }, loadedCopy: { v1: { loads: 3 } } } };
+  const values = { omvra: { tasks: { v1: [{ id: 'a' }] }, loadedCopy: { v1: { loads: 3 } }, workspaceSettings: { v1: { skillFallback: 'stop' } } } };
   registerStoreIpcHandlers({ ipcMain, store: { get: () => undefined, set() {}, delete() {}, store: values }, preferencesKey: 'preferences' });
   assert.deepEqual(handlers.get('store/export')(), { omvra: { tasks: { v1: [{ id: 'a' }] } } });
   assert.ok(values.omvra.loadedCopy, 'the store itself is unchanged');

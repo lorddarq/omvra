@@ -1,6 +1,6 @@
 # Workspace storage: portability, switching computers and performance
 
-**Status:** The local database is built and tested on made-up data (see [The local database](#the-local-database-as-built)). It is off until Sorin approves moving a real workspace. Folders and switching computers are built too. **The [contract](#the-contract) is ready for Sorin to accept, with one correction left to build (C-2).**
+**Status:** The local database is built and tested on made-up data (see [The local database](#the-local-database-as-built)). It is off until Sorin approves moving a real workspace. Folders and switching computers are built too. **The [contract](#the-contract) is ready for Sorin to accept, and both corrections are built.**
 **Date:** 2026-12-24, contract added 2026-12-25
 **Product plan:** [UI 2.0 redesign gaps](../plans/UI-2.0-REDESIGN-GAP-PRD.md)
 **Builds on:** [Storage architecture review](storage-architecture-review.md), [Agent-work SQLite storage](agent-work-sqlite-storage.md)
@@ -108,12 +108,12 @@ The folder never contains tokens, sign-ins, raw prompts or transcripts. The file
 
 ## The contract
 
-Settled on 2026-12-25 against the code and [Remy's](../research/synced-folder-behaviour.md) [results](../research/what-syncs-between-computers.md). The design above stands. Two things had to change. C-1 is built; C-2 is not.
+Settled on 2026-12-25 against the code and [Remy's](../research/synced-folder-behaviour.md) [results](../research/what-syncs-between-computers.md). The design above stands. Two things had to change, and both are built.
 
 **C-1. Loading a copy is one write (built 2026-12-25).** The loaded work and the note of which copy it came from used to be saved separately. If Omvra stopped between them, the copy was combined again: in a test, 55 logged minutes became 85, and the wrong total reached the other computer. The note, `omvra.loadedCopy.v1`, is now saved in the same write as the work. `folder-copies.json` stays the everyday record, and the note is used when it is ahead of that file. It is never published, exported or restored. This also protects the first load after linking: work saved before the next start is no longer replaced.
 *Alternatives:* writing the note first could lose the loaded work instead. Dropping added-up minutes would lose real time entries.
 
-**C-2. Five preferences join the synced work.** `autoArchivePolicy`, `executionLoadStatusIds`, `pipelineLoadStatusIds`, `skillFallback` and `markdownAppearance` move to a new record, `omvra.workspaceSettings.v1`. The other preferences stay local. `omvra.preferences.v1` itself is never published, because it holds the MCP token.
+**C-2. Five preferences join the synced work (built 2026-12-25).** `autoArchivePolicy`, `executionLoadStatusIds`, `pipelineLoadStatusIds`, `skillFallback` and `markdownAppearance` travel in a new record, `omvra.workspaceSettings.v1`. The preferences themselves stay where they are and remain what the app reads; `electron/domain/workspace-settings.cjs` keeps the record in step with them. The record holds only those five fields, so a preference added later stays local until someone lists it there. A field nobody changed is left out, so a default never beats a choice. If both computers changed the same field, the later change wins. The other preferences stay local. `omvra.preferences.v1` itself is never published, because it holds the MCP token.
 
 ### Every key
 
@@ -124,7 +124,7 @@ Settled on 2026-12-25 against the code and [Remy's](../research/synced-folder-be
 | `goals`, `goalPolicy`, `goalPolicyImpacts`, `goalSchedules`, `goalScheduleOccurrences`, `goalExecutions`, `goalExecutionEvents`, `goalEvidence`, `goalReconciliations`, `goalMutationCommands`, `goalArtifactAudit`, `goalProjectBindingAudit`, `goalHandoffs` | Synced | A Goal and its proof must stay together |
 | `goalScheduleOwner` | Synced | All computers must agree which one runs schedules |
 | `workspaceChoices` | Synced | A question answered once is answered everywhere |
-| `workspaceSettings` (new, C-2) | Synced | Rules about shared work |
+| `workspaceSettings` (C-2) | Synced | Rules about shared work |
 | `loadedCopy` | Local | Which folder copy this computer loaded last. Only true for the data beside it |
 | `mcp.audit`, `goalRuntimeEvents`, `externalAgentHandoffs` | Local | Logs of what happened on this computer |
 | `preferences` | Local | Holds the MCP token, access level, paths and screen choices |
@@ -189,7 +189,7 @@ One process owns the workspace at a time, through `owner.lock`. Everything in th
 ### Order of work
 
 1. C-1: done, tested by stopping between the work and the note.
-2. C-2, then say in Settings what syncs.
+2. C-2, and Settings says what syncs: done.
 3. Remy's open two-Mac tests and a release build with the signed helper, in plan task 9.
 
 **Rollback:** unlinking leaves both the local work and the folder intact. C-2 needs no new format: older versions pass the new record on unchanged.

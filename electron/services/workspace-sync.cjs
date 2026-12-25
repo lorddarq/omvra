@@ -8,13 +8,14 @@ const { COPY_FORMAT, copiesToRemove, lastShared, lineage, newestOf, parseCopyNam
 const { CHOICES_KEY, mergeWorkspaces } = require('../domain/workspace-merge.cjs');
 const { isPlainObject } = require('../domain/store-diff.cjs');
 const { fromPortable, toPortable } = require('../domain/workspace-portable.cjs');
+const { PREFERENCES_KEY, SETTINGS_KEY, fromWorkspaceSettings, toWorkspaceSettings } = require('../domain/workspace-settings.cjs');
 const { copyChecked, fileInfo } = require('./workspace-attachments.cjs');
 const { LOADED_COPY_KEY, WORKSPACE_KEYS } = require('./workspace-keys.cjs');
 
 const SCHEDULE_OWNER_KEY = 'omvra.goalScheduleOwner.v1';
 const SCHEDULE_RUNTIME_KEY = 'omvra.goalScheduleRuntime.v1';
 /** Everything else in the workspace is a list. */
-const DOCUMENT_KEYS = new Set(['omvra.goalPolicy.v1', SCHEDULE_OWNER_KEY]);
+const DOCUMENT_KEYS = new Set(['omvra.goalPolicy.v1', SCHEDULE_OWNER_KEY, SETTINGS_KEY]);
 const REVISIONED_KEYS = new Set(['omvra.tasks.v1', 'omvra.milestones.v1']);
 const COPIES = 'copies';
 const OWN_TEMP_FILE = /^\.omvra-[0-9a-f-]{36}\.tmp$/;
@@ -141,7 +142,49 @@ function createWorkspaceSyncService({
     // Joining again starts over: the folder's work replaces what is here.
     else if (saved?.workspaceId !== link.workspaceId || link.loadPending) saved = null;
     state = { ...emptyState(link.workspaceId), ...saved, loads };
-    if (saved === loaded && saved) await finishLoading(link);
+    if (saved === loaded && saved) {
+      // Preferences are in another file, so the app may have stopped before they were saved too.
+      save(withPreferences({}, store.get(SETTINGS_KEY)));
+      await finishLoading(link);
+    }
+    await adoptSettings();
+  }
+
+  /** Saves without taking it for the person's own change. */
+  function save(entries) {
+    if (Object.keys(entries).length === 0) return;
+    applying = true;
+    try { store.setMany(entries); } finally { applying = false; }
+  }
+
+  function withPreferences(entries, settings) {
+    if (!isPlainObject(settings)) return entries;
+    const preferences = store.get(PREFERENCES_KEY);
+    const next = fromWorkspaceSettings(settings, preferences);
+    return next === preferences ? entries : { ...entries, [PREFERENCES_KEY]: next };
+  }
+
+  /** An older Omvra passed these on without using them. The folder's choices win, as when joining. */
+  async function adoptSettings() {
+    const { [SETTINGS_KEY]: theirs, ...extra } = state.extra;
+    if (theirs === undefined) return;
+    if (isPlainObject(theirs) && !store.get(SETTINGS_KEY)) {
+      const settings = { ...toWorkspaceSettings(store.get(PREFERENCES_KEY)), ...theirs };
+      save(withPreferences({ [SETTINGS_KEY]: settings }, settings));
+    }
+    state.extra = extra;
+    await saveState();
+  }
+
+  /** Brings the shared record up to date with the preferences. Says whether it changed. */
+  function refreshSettings() {
+    // Until the last load is known to be complete, the preferences may be behind the record.
+    if (!state) return false;
+    const previous = store.get(SETTINGS_KEY);
+    const next = toWorkspaceSettings(store.get(PREFERENCES_KEY), previous, now().toISOString());
+    if (next === previous) return false;
+    save({ [SETTINGS_KEY]: next });
+    return true;
   }
 
   async function finishLoading(link) {
@@ -235,7 +278,7 @@ function createWorkspaceSyncService({
     try {
       // Only when the folder replaces everything. Stopping after this just replaces it again.
       removed.forEach(key => store.delete(key));
-      store.setMany(entries);
+      store.setMany(withPreferences(entries, next[SETTINGS_KEY]));
     } finally {
       applying = false;
     }
@@ -281,6 +324,7 @@ function createWorkspaceSyncService({
       if (hold) { view.hold = hold; return; }
 
       // Nothing waits from here to the save, so no edit can slip in between.
+      refreshSettings();
       const from = { id: content.computer?.id || head.computerId, name: typeof content.computer?.name === 'string' ? content.computer.name.slice(0, 80) : '' };
       const replaces = Boolean(link.loadPending && state.parents.length === 0);
       let next = content.values;
@@ -431,6 +475,7 @@ function createWorkspaceSyncService({
       if (!link) { state = null; return; }
       if (folderState !== 'linked' && folderState !== 'newer') { view.waitingFor = 0; view.hold = null; return; }
       await loadState(link);
+      if (refreshSettings()) changeCount += 1;
       const loadedBefore = state.lastLoaded?.at;
       if (receives) await receive(link);
       // A newer version's folder is only read. Writing the old format there could lose its fields.
@@ -474,7 +519,9 @@ function createWorkspaceSyncService({
   }
 
   const stopListening = store.onDidChangeKeys(change => {
-    if (!applying && WORKSPACE_KEYS.some(key => change.changedKeys.has(key))) noteChange();
+    if (applying) return;
+    const settingsChanged = change.changedKeys.has(PREFERENCES_KEY) && refreshSettings();
+    if (settingsChanged || WORKSPACE_KEYS.some(key => change.changedKeys.has(key))) noteChange();
   });
 
   const isNewer = () => view.folderState === 'newer' || Boolean(state?.newerFormat);

@@ -2,6 +2,8 @@
 
 Follows [How synced folders behave](synced-folder-behaviour.md), plan task 2. Date: 2026-12-25. Sorin decides.
 
+**Update, 2026-12-25:** Sorin chose to sync the five preferences, and it is built. The tables below describe the state before that.
+
 ## Answer
 
 Tasks and agent profiles already sync. Preferences do not: all of them stay on each computer. That is right for most, but five are really rules about the shared work and should move into the synced part.

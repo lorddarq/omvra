@@ -311,7 +311,7 @@ test('closing between sending a copy and noting it does not look like someone el
 /** Stops a computer's app after the work is saved and before the record of loaded copies is. */
 async function stopWhileLoading(t, side) {
   let saved = false;
-  const listen = side.store.onDidChangeKeys(() => { saved = true; });
+  const listen = side.store.onDidChangeKeys(change => { if (change.changedKeys.has('omvra.loadedCopy.v1')) saved = true; });
   const rename = fs.promises.rename;
   const mock = t.mock.method(fs.promises, 'rename', async (from, to) => {
     if (saved && String(to).startsWith(side.dataFolder)) throw Object.assign(new Error('The app stopped.'), { code: 'STOPPED' });
@@ -382,7 +382,7 @@ function runBen(world, { database, link = false, minutes, kill = false }) {
       if (options.minutes) store.set('omvra.tasks.v1', store.get('omvra.tasks.v1').map(task => ({ ...task, timeSpentMinutes: options.minutes })));
       if (options.kill) {
         let saved = false;
-        store.onDidChangeKeys(() => { saved = true; });
+        store.onDidChangeKeys(change => { if (change.changedKeys.has('omvra.loadedCopy.v1')) saved = true; });
         const rename = fs.promises.rename;
         fs.promises.rename = (from, to) => { if (saved && String(to).endsWith('folder-copies.json')) process.kill(process.pid, 'SIGKILL'); return rename(from, to); };
       }
@@ -552,6 +552,106 @@ test('clean-up keeps one copy an hour for a day', () => {
   const hours = new Set(left.map(copy => copy.createdAt.slice(0, 13)));
   for (let hour = 0; hour < 24; hour += 1) assert.ok(hours.has(new Date(Date.parse('2026-12-23T12:00:00Z') + hour * 3_600_000).toISOString().slice(0, 13)));
   assert.ok(left.length <= 10 + 24 + 7, `${left.length} copies left`);
+});
+
+const PREFERENCES = 'omvra.preferences.v1';
+const SETTINGS = 'omvra.workspaceSettings.v1';
+const prefer = (side, fields) => side.store.setMany({ [PREFERENCES]: { ...side.store.get(PREFERENCES), ...fields } });
+const preferences = side => side.store.get(PREFERENCES);
+
+test('the shared preferences travel, and every other one stays on its computer', async t => {
+  const { world, a, b } = await twoComputers(t, {
+    a: { values: { [PREFERENCES]: { skillFallback: 'stop', mcpAccessToken: 'secret-token', skillRoots: [{ root: '/private/skills' }], condensedUI: true, fieldFromTheFuture: 'private' } } },
+    b: { values: { [PREFERENCES]: { mcpAccessToken: 'bens-token', condensedUI: false, autoArchivePolicy: { mode: 'on-completion', days: 1 } } } },
+  });
+  assert.equal(preferences(b).skillFallback, 'stop');
+  assert.equal(preferences(b).autoArchivePolicy.mode, 'off', 'joining takes the folder\'s rules, also where they are the default');
+  assert.deepEqual([preferences(b).mcpAccessToken, preferences(b).condensedUI, preferences(b).skillRoots], ['bens-token', false, undefined]);
+  prefer(b, { markdownAppearance: { taskIndent: '2rem' }, executionLoadStatusIds: ['in-progress', 'under-review'], mcpAccessToken: 'new-token' });
+  await b.sync.publishNow();
+  await a.sync.sync();
+  assert.equal(preferences(a).markdownAppearance.taskIndent, '2rem');
+  assert.deepEqual(preferences(a).executionLoadStatusIds, ['in-progress', 'under-review']);
+  assert.deepEqual([preferences(a).mcpAccessToken, preferences(a).condensedUI], ['secret-token', true]);
+  const text = world.copies().map(copy => gunzipSync(fs.readFileSync(world.file(copy))).toString()).join('');
+  assert.doesNotMatch(text, /secret-token|bens-token|new-token|private|condensedUI|mcpAccess|mcpPort/);
+});
+
+test('shared preferences changed on both computers are combined, and the later choice wins', async t => {
+  const { a, b } = await twoComputers(t);
+  prefer(a, { skillFallback: 'stop', autoArchivePolicy: { mode: 'after-completion', days: 30 } });
+  prefer(b, { autoArchivePolicy: { mode: 'after-completion', days: 90 }, pipelineLoadStatusIds: ['open', 'later'] });
+  await a.sync.publishNow(); await b.sync.publishNow();
+  await a.sync.sync(); await b.sync.sync(); await a.sync.sync();
+  for (const side of [a, b]) {
+    assert.deepEqual([preferences(side).skillFallback, preferences(side).autoArchivePolicy.days, preferences(side).pipelineLoadStatusIds], ['stop', 90, ['open', 'later']]);
+    assert.equal(side.sync.describe().choices, 0);
+  }
+  prefer(a, { skillFallback: 'chain' });
+  await a.sync.publishNow(); await b.sync.sync();
+  assert.equal(preferences(b).skillFallback, 'chain', 'going back to the default travels too');
+});
+
+test('a preference that stays here sends no copy', async t => {
+  const { world, a } = await twoComputers(t);
+  await a.sync.sync();
+  const before = world.copies().length;
+  prefer(a, { condensedUI: true, mcpPort: 1234 });
+  assert.notEqual(a.sync.describe().state, 'saving');
+  await a.sync.publishNow();
+  assert.equal(world.copies().length, before);
+});
+
+test('computers linked before preferences were shared agree, and a choice beats a default', async t => {
+  const { a, b } = await twoComputers(t);
+  // What an older Omvra leaves: work in the folder, no shared record, its own preferences.
+  for (const side of [a, b]) {
+    side.sync.stop();
+    const file = path.join(side.dataFolder, 'omvra-store', 'folder-copies.json');
+    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+    fs.writeFileSync(file, JSON.stringify({ ...saved, parents: saved.parents.map(({ id }) => ({ id })) }));
+    side.store.delete(SETTINGS);
+  }
+  b.store.setMany({ [PREFERENCES]: { skillFallback: 'stop' } });
+  a.restart(); b.restart();
+  await a.sync.sync(); await b.sync.sync(); await a.sync.sync();
+  assert.deepEqual([preferences(a)?.skillFallback, preferences(b).skillFallback], ['stop', 'stop']);
+});
+
+test('after an update, choices an older version only passed on are used', async t => {
+  const { a, b } = await twoComputers(t);
+  prefer(a, { skillFallback: 'stop' });
+  await a.sync.publishNow(); await b.sync.sync();
+  b.sync.stop();
+  const file = path.join(b.dataFolder, 'omvra-store', 'folder-copies.json');
+  const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+  fs.writeFileSync(file, JSON.stringify({ ...saved, extra: { [SETTINGS]: b.store.get(SETTINGS) } }));
+  b.store.delete(SETTINGS);
+  b.store.setMany({ [PREFERENCES]: { skillFallback: 'chain', markdownAppearance: { taskIndent: '3rem' } } });
+  b.restart();
+  await b.sync.sync(); await a.sync.sync();
+  for (const side of [a, b]) assert.deepEqual([preferences(side).skillFallback, preferences(side).markdownAppearance.taskIndent], ['stop', '3rem']);
+});
+
+test('stopping before the preferences are saved does not undo the other computer\'s choice', async t => {
+  const { a, b } = await twoComputers(t);
+  prefer(a, { skillFallback: 'stop' });
+  await a.sync.publishNow();
+  await stopWhileLoading(t, b);
+  // The database saved the record, but the settings file still holds the old preference.
+  b.store.setMany({ [PREFERENCES]: { skillFallback: 'chain' } });
+  await b.sync.sync(); await a.sync.sync();
+  assert.deepEqual([preferences(a).skillFallback, preferences(b).skillFallback], ['stop', 'stop']);
+});
+
+test('shared preference defaults match the interface', () => {
+  const { DEFAULTS } = require('../domain/workspace-settings.cjs');
+  const { DEFAULT_MARKDOWN_APPEARANCE } = require('../../src/app/utils/markdownAppearance.ts');
+  const { normalizeAutoArchivePolicy } = require('../domain/auto-archive.mjs');
+  const { sanitizeSkillFallback } = require('../../src/app/utils/skillRoots.ts');
+  assert.deepEqual(DEFAULTS.markdownAppearance, DEFAULT_MARKDOWN_APPEARANCE);
+  assert.deepEqual(DEFAULTS.autoArchivePolicy, JSON.parse(JSON.stringify(normalizeAutoArchivePolicy())));
+  assert.equal(DEFAULTS.skillFallback, sanitizeSkillFallback());
 });
 
 test('Goal schedules run on the chosen computer only', async t => {

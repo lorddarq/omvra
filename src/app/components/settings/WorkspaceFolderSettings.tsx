@@ -65,6 +65,7 @@ export function WorkspaceFolderSettings() {
           ? 'Your work is always saved on this computer first. A few seconds after you stop making changes, Omvra also saves a copy to this folder, so you can carry on from another computer.'
           : 'Your workspace is saved on this computer only. Link a folder, such as one in iCloud Drive, to carry on from another computer.'}</p>
         {view && <p className="text-xs leading-4 text-[var(--omvra-color-text-secondary)]">While you or an agent keep working, the copy is updated about every 30 seconds. It is also updated when you switch to another app, quit Omvra or put your computer to sleep.</p>}
+        {view && <p className="text-xs leading-4 text-[var(--omvra-color-text-secondary)]">Your tasks, projects, people, agent profiles and workflows are shared. So are your choices for auto-archive, workload columns, missing skills and Markdown style. Other settings, skill files and agent sign-ins stay on each computer.</p>}
       </div>
 
       {view && (

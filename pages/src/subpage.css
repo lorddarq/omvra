@@ -1,0 +1,50 @@
+/* The changelog and roadmap pages. Header, footer and fonts come from landing.css. */
+.subpage main {
+  width: min(90%, 1000px);
+  margin-top: clamp(48px, 8vw, 96px);
+  font: 400 16px/1.6 geist, sans-serif;
+  color: #555563;
+}
+.subpage :is(p, li, a, summary) { font: inherit; letter-spacing: normal; }
+.subpage main p { max-width: 62ch; margin: 0; color: inherit; text-wrap: pretty; }
+.subpage main a { display: inline; color: #35568e; text-decoration: underline; text-underline-offset: 3px; }
+.subpage nav a { font: 600 14px/20px F, sans-serif; }
+.subpage nav [aria-current] { text-decoration: underline; text-underline-offset: 4px; }
+.page-intro { padding-bottom: clamp(36px, 6vw, 64px); }
+.page-intro h1 { max-width: none; margin: 0 0 16px; color: #474858; font-size: clamp(38px, 6vw, 60px); }
+.page-intro p { font-size: 18px; }
+.release {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 16px 48px;
+  width: auto;
+  margin: 0;
+  padding: 40px 0;
+  border-top: 1px solid #e8e8ed;
+  text-align: left;
+  scroll-margin-top: 24px;
+}
+.release h2 { margin: 0; color: #474858; font: 500 28px/1.2 geist, sans-serif; letter-spacing: -0.03em; }
+.release h3 { margin: 0; color: #3f3f4b; font: 600 16px/1.5 geist, sans-serif; }
+.release time, .release-name p { display: block; margin-top: 6px; color: #65656e; font-size: 14px; }
+.release-name { align-self: start; }
+.release-notes > h3:not(:first-child) { margin-top: 32px; }
+.release-notes ul { margin: 10px 0 0; padding-left: 20px; }
+.release-notes ul li { margin: 7px 0; }
+.release-notes li::marker { color: #9a9aa6; }
+.release-notes > p:not(:first-child) { margin-top: 16px; }
+.release-notes strong { color: #3f3f4b; font-weight: 600; }
+.release-small { padding: 24px 0; }
+.release-small h2 { font-size: 20px; }
+.release-small summary { width: fit-content; margin-top: 8px; padding: 4px 0; color: #35568e; font-weight: 500; cursor: pointer; }
+.release:target .release-name h2 { color: #b45309; }
+.release-notes:is(.months, .plans) { display: grid; gap: 24px 40px; margin: 0; padding: 0; list-style: none; }
+.release-notes:is(.months, .plans) li { margin: 0; }
+.release-notes.plans { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.subpage main > .page-more { max-width: none; padding-top: 32px; border-top: 1px solid #e8e8ed; }
+@media (min-width: 760px) {
+  .release-name { position: sticky; top: 32px; }
+}
+@media (max-width: 759px) {
+  .release { grid-template-columns: minmax(0, 1fr); padding: 32px 0; }
+}

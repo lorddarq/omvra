@@ -99,6 +99,8 @@ All notable changes for Omvra release candidates should be documented in this fi
 
 ## 0.3.268 - 2026-12-17
 
+A new first-run tour, built around one task and one agent profile.
+
 ### Changed
 
 - Redesign the first-run tour around one task and one agent profile, built from Omvra's own components: how work moves across the board, making a task, giving an agent a profile, assigning it, connecting Claude Desktop, ChatGPT or Claude Code over MCP, starting work from Omvra and reviewing the outcome.
@@ -108,6 +110,8 @@ All notable changes for Omvra release candidates should be documented in this fi
 - Show the new tour once to people who completed or dismissed the previous one.
 
 ## 0.3.267 - 2026-12-13
+
+Security updates, and a refreshed website.
 
 ### Security
 
@@ -120,7 +124,15 @@ All notable changes for Omvra release candidates should be documented in this fi
 - Add agent guidance for planning, resuming work, resolving blockers and handing completed work back for review.
 - Refresh the Omvra website with interactive task previews, chat examples and clearer information about local storage and AI providers.
 
+## 0.3.266 - 2026-11-17
+
+A fix for a workspace that stopped reacting to clicks.
+
+- Restore workspace clicks after closing or minimizing task supervision. Menus, popovers, dialogs and drawers now share one manager, so none of them can leave the page locked.
+
 ## 0.3.265 - 2026-11-17
+
+Permission and input requests now appear for new tasks and follow-ups.
 
 - Restore permission and input cards for fresh tasks and follow-up turns by preserving request arrays across IPC, including request ID zero.
 - Serialize permission responses with runtime completion events to avoid stale waiting states.
@@ -131,29 +143,56 @@ All notable changes for Omvra release candidates should be documented in this fi
 - Permit scoped reads of the assigned Goal while retaining lifecycle authorization restrictions.
 - Keep managed Claude MCP grants valid for the session and revoke them on cancellation or cleanup.
 
-
 ## 0.3.264 - 2026-11-11
+
+Codex can ask for your approval in the task panel.
 
 - Advertise human approval and MCP form-elicitation support in the Codex app-server handshake so approval requests can reach Omvra's task panel.
 
 ## 0.3.263 - 2026-11-11
 
+Clearer notices when a task is blocked or needs a restart.
+
 - Standardize execution notices and toast notifications with Omvra's semantic colors and typography; show task blockers and restart prerequisites directly in the supervision panel.
 
-## Unreleased
+## 0.3.262 - 2026-11-11
+
+Tasks find their project folder again, and restarts recover unfinished work.
 
 - Resolve task workspaces from Omvra's canonical task/project record when a launch surface omits the repository folder.
 - Refresh execution preflight after a task restart clears its session cache, so orphaned working contributions can be recovered before starting a fresh attempt.
 - Clarify the next action when no agent session is running and make the unavailable-input restart message describe the full restart behavior.
+
+## 0.3.261 - 2026-11-11
+
+Restarting a task now starts from a clean session.
+
+- Clear a task's cached sessions, events and notifications before a restart begins a fresh session.
+- Offer a task restart when a permission request is no longer available.
+- Stop a task's existing sessions before clearing their cache, and refuse to clear a task whose agent is still working.
+
+## 0.3.260 - 2026-11-10
+
+Agents can ask for permission inside Omvra.
+
+- Show permission requests in task supervision, with the choices the agent's own app provides.
+- Keep unresolved Codex approval requests for Omvra's tools in the review queue instead of accepting them automatically.
+
+## 0.3.259 - 2026-10-29
+
+The Timeline opens at today, and stays correct overnight.
+
+- Keep Timeline and Roadmap today markers current at local midnight and after waking from sleep.
+- Open fresh app sessions at today while preserving Timeline scroll position when switching views.
+
+## 0.3.256 - 2026-10-01
+
+Milestones start agents in the right project folder.
+
 - Fixed milestone preflight passing task IDs as working directories; task, project, and global folder precedence now matches direct task launches. Missing folders block execution.
 - Repaired TypeScript errors in product code and stale fixtures, including status derivation left over from removed agent watchers.
 - Added type checking and tests to pull-request, branch, and packaging CI.
 - Clarified storage ownership: electron-store remains canonical for planning records; SQLite in a dedicated worker owns agent-work history and projections. Workspace JSON backups do not include SQLite history.
-
-## 0.3.259 - 2026-10-29
-
-- Keep Timeline and Roadmap today markers current at local midnight and after waking from sleep.
-- Open fresh app sessions at today while preserving Timeline scroll position when switching views.
 
 The entries below describe their respective historical releases.
 

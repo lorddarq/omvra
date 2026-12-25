@@ -24,8 +24,15 @@
 const story = document.querySelector("#story"),
   buttons = [...document.querySelectorAll("main aside button")],
   scenes = [...document.querySelectorAll(".scene")];
+// The pictures are live app components. They load on their own so the page itself stays light.
+const sceneModule = () => import("./scenes/mount.tsx");
+function playScene(host) {
+  return sceneModule().then(({ updateScene }) => updateScene(host));
+}
 function replay() {
   window.lightPass?.();
+  const shown = scenes.find((scene) => !scene.hidden);
+  if (shown.dataset.scene) playScene(shown);
   story.classList.remove("play");
   void story.offsetWidth;
   story.classList.add("play");
@@ -57,6 +64,20 @@ buttons.forEach(
 );
 document.querySelector("#again").onclick = replay;
 
+// Load each picture shortly before it scrolls into view, then play it once.
+const nearObserver = new IntersectionObserver(
+  (entries) => {
+    for (const { isIntersecting, target } of entries) {
+      if (!isIntersecting) continue;
+      nearObserver.unobserve(target);
+      sceneModule().then(({ mountScene }) => mountScene(target)).then(() => {
+        // The tiles play from their own observer.
+        if (target.closest(".rest-art")) restObserver.observe(target);
+      });
+    }
+  },
+  { rootMargin: "700px 0px" },
+);
 const why = document.querySelector("#why"),
   grid = why.querySelector(".tiles"),
   choices = why.querySelectorAll("button");
@@ -67,8 +88,8 @@ const views = [
       "See how tasks overlap and where your week has room.",
     ],
     [
-      "Follow the plan",
-      "Work through the launch in order, one step at a time.",
+      "Know the role",
+      "Start with the agent’s own skills and instructions, set once in its profile.",
     ],
   ],
   [
@@ -77,8 +98,8 @@ const views = [
       "Keep the brief, deadline, and checklist on the task itself.",
     ],
     [
-      "Plan the implementation",
-      "Turn the brief into specific changes to code and tests.",
+      "Read the whole brief",
+      "Get the goal, the project and the checks from the task itself.",
     ],
   ],
   [
@@ -87,8 +108,8 @@ const views = [
       "Choose an agent by role and see what’s already on their plate.",
     ],
     [
-      "Break down the task",
-      "See each part of the assignment and which one to tackle next.",
+      "Show progress on the task",
+      "Report each finished step, so people can follow without asking.",
     ],
   ],
   [
@@ -97,8 +118,8 @@ const views = [
       "Come back to the last update, see what passed, and find the next step.",
     ],
     [
-      "Resume from the last update",
-      "Use the last passing test as the starting point for the next one.",
+      "Carry on from the last update",
+      "A new message continues the same session, with the finished work still in view.",
     ],
   ],
   [
@@ -107,8 +128,8 @@ const views = [
       "See which tasks a delay would affect before you move a deadline.",
     ],
     [
-      "Respect dependencies",
-      "Wait for the billing API before running the subscription tests.",
+      "Wait for the work before it",
+      "A task can’t start until the tasks it depends on are done.",
     ],
   ],
 ];
@@ -141,55 +162,15 @@ function paper(sub, lines, checked = 0) {
     "</div>"
   );
 }
-const dialog = document.querySelector(".scene.session");
-const flowDialog = document.querySelector(".flow .session");
-flowDialog.innerHTML = dialog.innerHTML;
-for (const slot of document.querySelectorAll(".sessionSpinner"))
-  slot.outerHTML = atom;
-function agentDrawings() {
-  const timed = (lines, kind, delay) =>
-    lines
-      .map(
-        (l, i) =>
-          '<div class="' +
-          kind +
-          '" style="--at:' +
-          delay[i] +
-          's">' +
-          l +
-          "</div>",
-      )
-      .join("");
-  const file = (label) => '<div class="filehead">' + task + label + "</div>";
-  return [
-    `<div class="artbox route">
-  <div><i><img alt="" src="ui/7631imgGroup.svg"></i><div class="strip ghost">${pic("IconUrgent1")}Read plan definitions</div></div>
-  <div class="current"><i>02</i><div class="strip active">${bolt}${nameOfTask} ${atom}</div></div>
-  <div><i>03</i><div class="strip ghost">${pic("IconHigh")}Test both billing cycles</div></div>
- </div>`,
-    `<div class="artbox plan"><div class="paper">${file("implementation.md")}
- ${timed(["<b>plans.ts</b>Map monthly and annual IDs", "<b>billing.ts</b>Calculate the next renewal", "<b>billing.test.ts</b>Verify both schedules"], "action", [0.15, 0.62, 1.12])}</div></div>`,
-    `<div class="artbox"><div class="tree"><b>${bolt}Build billing API</b>
- ${timed(
-   [
-     "Confirm plan IDs",
-     "Add monthly renewals",
-     "Add annual renewals",
-     "Handle failed payments",
-     "Test both billing cycles",
-   ].map((x) => "<i></i>" + x),
-   "branch",
-   [0.08, 0.32, 0.55, 0.78, 1.01],
- )}</div></div>`,
-    `<div class="artbox"><div class="handoff"><b>Last update · Igor</b>Monthly renewals pass. Annual is next.</div>
- <div class="editor">${file("billing.test.ts")}<pre>  testRenewal("monthly", 1);
-<span class="added">+ testRenewal("annual", 12);</span></pre></div></div>`,
-    `<div class="artbox"><div class="terminal" data-node-id="22:2"><b>Terminal</b><img alt="" src="ui/terminal-copy.svg">
- <div class="console">${timed(["<i>$</i> npm run test:subscriptions", '<span class="pending">… Waiting for billing API</span>', "<i>✓</i> Billing API ready", "→ Running subscription tests", '✓ Both billing cycles passed<span class="cursor"></span>'], "output", [0, 0.75, 1.87, 2.24, 2.98])}</div></div></div>`,
-  ];
-}
-function drawings(agent) {
-  if (agent) return agentDrawings();
+// The agent side is made of live app components. Each picture is kept when the side changes.
+const agentScenes = ["role", "brief", "progress", "resume", "wait"].map((name, i) => {
+  const host = document.createElement("div");
+  host.className = "artbox live";
+  host.dataset.scene = name;
+  host.dataset.narrow = i === 3 ? 980 : 720;
+  return host;
+});
+function humanDrawings() {
   const team = [
     ["Rupert", "Marketing", 19],
     ["Igor", "Architect", 13],
@@ -296,6 +277,7 @@ function drawings(agent) {
       "</div></div>",
   ];
 }
+const played = new WeakMap();
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 reduced.addEventListener("change", (e) => {
   if (e.matches) {
@@ -304,6 +286,15 @@ reduced.addEventListener("change", (e) => {
   }
 });
 function run(tile) {
+  const live = tile.querySelector("[data-scene]");
+  if (live) {
+    // A story that is still playing is not started again.
+    const now = performance.now();
+    if (reduced.matches || now - (played.get(live) ?? -Infinity) < 4000) return;
+    played.set(live, now);
+    playScene(live);
+    return;
+  }
   if (
     reduced.matches ||
     tile
@@ -339,7 +330,7 @@ function perspective(index) {
   const agent = Boolean(index);
   choices.forEach((b, i) => (b.ariaPressed = String(i === index)));
   why.classList.toggle("agent", agent);
-  drawings(agent).forEach((drawing, i) => {
+  (agent ? agentScenes : humanDrawings()).forEach((drawing, i) => {
     const [title, copy] = views[i][index];
     let el = grid.children[i];
     if (!el) {
@@ -361,7 +352,10 @@ function perspective(index) {
     heading.textContent = title;
     body.textContent = copy;
     trigger.setAttribute("aria-label", "Replay " + title.toLowerCase());
-    art.innerHTML = drawing;
+    if (agent) {
+      art.replaceChildren(drawing);
+      nearObserver.observe(drawing);
+    } else art.innerHTML = drawing;
     if (!agent && i === 2) art.querySelector(".people").append(pixels);
     touchStory.observe(el);
   });
@@ -586,25 +580,7 @@ void main(){
   }
 })();
 
-const compactSession = document
-  .querySelector("#demo .flow > .session")
-  .cloneNode(true);
-document.querySelector(".rest-task").append(compactSession);
-document
-  .querySelector(".rest-review")
-  .append(document.querySelector("#demo .review").cloneNode(true));
-const reviewStory = document.querySelector("#how-it-works .rest-art");
-const agentStory = document.querySelector(".provider-demo");
-function playRestStory(story) {
-  if (reduced.matches) return;
-  story.classList.remove("rest-motion");
-  // Flush the reset so replay also works during a running animation.
-  void story.offsetWidth;
-  story.classList.add("rest-motion");
-}
-reviewStory.querySelector(".rest-replay").addEventListener("click", () => {
-  playRestStory(reviewStory);
-});
+const chatScene = document.querySelector('[data-scene="chat"]');
 const providerButtons = document.querySelectorAll(".provider-options button");
 const mcpCommand = document.querySelector("#mcp-command");
 const commandLabel = document.querySelector('label[for="mcp-command"]');
@@ -623,8 +599,7 @@ function showProvider(provider) {
       String(option.dataset.provider === provider),
     ),
   );
-  document.querySelector(".provider-status b").textContent = provider;
-  document.querySelector(".chat-agent").textContent = provider === "Codex" ? "Codex" : "Claude";
+  chatScene.dataset.variant = provider;
   commandLabel.textContent = "Add Omvra MCP to " + provider;
   mcpCommand.value =
     provider === "Codex"
@@ -641,8 +616,8 @@ function showProvider(provider) {
 providerButtons.forEach((button) =>
   button.addEventListener("click", () => {
     showProvider(button.dataset.provider);
-    restObserver.unobserve(agentStory);
-    playRestStory(agentStory);
+    restObserver.unobserve(chatScene);
+    playScene(chatScene);
   }),
 );
 showProvider("Codex");
@@ -667,7 +642,41 @@ const cubeDemo = document.querySelector(".cube-demo");
 const cubeTag = cubeDemo.querySelector(".cube-user");
 const cubes = [...cubeDemo.querySelectorAll(".workspace-cube")];
 const pixelReveals = new Map();
-function revealCube(active, event) {
+// The laptop always shows one block. It goes back to the tasks when nothing else is chosen.
+const homeCube = cubeDemo.querySelector('[aria-label="Tasks"]');
+const screens = {
+  Tasks: [["Fix CSV export", "In Progress"], ["Update documentation", "Open"], ["Review release notes", "Under Review"]],
+  Projects: [["Billing app", "7 tasks"], ["Website", "1 task"]],
+  Milestones: [["Beta launch", "1 of 5 done"], ["Public launch", "Planned"]],
+  Notes: [["Keep commas inside quoted fields.", ""], ["Document the new export options.", ""], ["Check the links.", ""]],
+  Checklists: [["Reproduce the bug", "Done"], ["Fix the quoting", "Done"], ["Add a regression test", "To do"]],
+  People: [["Igor", "Architect"], ["Rupert", "Writer"], ["Maya Lind", "Marketing lead"]],
+  Preferences: [["Appearance", "System"], ["Archive finished tasks", "On"]],
+  Dependencies: [["Test both billing cycles", "waits for"], ["Build billing API", ""]],
+  Dates: [["Build billing API", "Mon – Thu"], ["Fix CSV export", "Wed"], ["Review release notes", "Fri"]],
+};
+const screen = cubeDemo.querySelector("#laptop-content");
+function showOnScreen(name) {
+  const text = (className, x, y, content, end) => {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    node.setAttribute("class", className);
+    node.setAttribute("x", x);
+    node.setAttribute("y", y);
+    if (end) node.setAttribute("text-anchor", "end");
+    node.textContent = content;
+    return node;
+  };
+  screen.replaceChildren(
+    text("laptop-title", 63, 44, name),
+    ...screens[name].flatMap(([label, value], i) => [
+      text("laptop-row", 26, 108 + i * 48, label),
+      text("laptop-value", 431, 108 + i * 48, value, true),
+    ]),
+  );
+}
+function revealCube(chosen, event) {
+  const active = chosen ?? homeCube;
+  if (active.getAttribute("aria-pressed") !== "true") showOnScreen(active.getAttribute("aria-label"));
   for (const cube of cubes) {
     const selected = cube === active;
     if (cube.getAttribute("aria-pressed") === String(selected)) continue;
@@ -687,7 +696,7 @@ for (const cube of cubes) {
 
   // Grow squares from the entry point. Keep their delays on quick reversals.
   let frame,
-    progress = 0,
+    progress = Number(cube === homeCube),
     cells = [];
   pixelReveals.set(cube, (show, event) => {
     cancelAnimationFrame(frame);
@@ -764,7 +773,7 @@ cubeDemo.addEventListener("pointermove", (event) => {
 cubeDemo.addEventListener("pointerleave", () => {
   cubeTag.hidden = true;
 });
-const projectsCube = cubeDemo.querySelector('[aria-label="Projects"]');
+const hintCube = cubeDemo.querySelector('[aria-label="Checklists"]');
 let privacyHint;
 function stopPrivacyHint() {
   restObserver.unobserve(cubeDemo);
@@ -783,16 +792,29 @@ const restObserver = new IntersectionObserver(
       if (!isIntersecting) continue;
       restObserver.unobserve(target);
       if (target !== cubeDemo) {
-        playRestStory(target);
+        playScene(target);
       } else if (!reduced.matches && !cubeDemo.matches(":hover, :focus-within")) {
-        revealCube(projectsCube);
-        privacyHint = setTimeout(stopPrivacyHint, 950);
+        // Open one other block for a moment, to show that they open.
+        privacyHint = setTimeout(() => {
+          revealCube(hintCube);
+          privacyHint = setTimeout(stopPrivacyHint, 1500);
+        }, 700);
       }
     }
   },
-  { threshold: 0.55 },
+  { threshold: 0.45 },
 );
-[reviewStory, agentStory, cubeDemo].forEach((story) => restObserver.observe(story));
+restObserver.observe(cubeDemo);
+for (const host of document.querySelectorAll(".rest-art [data-scene]")) {
+  nearObserver.observe(host);
+  const again = document.createElement("button");
+  again.type = "button";
+  again.className = "rest-replay";
+  again.innerHTML = document.querySelector("#again").innerHTML;
+  again.setAttribute("aria-label", "Replay the picture for “" + host.closest("section").querySelector("h2").textContent.trim() + "”");
+  again.addEventListener("click", () => playScene(host));
+  host.after(again);
+}
 document
   .querySelectorAll(".rest-download")
   .forEach((slot) =>

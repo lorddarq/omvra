@@ -2,7 +2,8 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/ui/2931imgFrame1.svg" />
+    <link rel="icon" type="image/png" href="/ui/favicon.png" />
+    <link rel="apple-touch-icon" href="/ui/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Omvra — Plan projects and run AI agents</title>
     <meta
@@ -49,13 +50,7 @@
     <link rel="stylesheet" href="/src/landing.css" />
   </head>
   <body>
-    <header
-      ><img src="ui/793c47182c9e4891.svg" alt="Omvra" /><nav
-        ><a href="#why">Why Omvra</a
-        ><a href="https://github.com/lorddarq/omvra#readme">Documentation</a
-        ><a href="https://github.com/lorddarq/omvra">GitHub ↗</a></nav
-      ></header
-    >
+    <!-- site header -->
     <section
       ><h1
         >Give your AI agents work.<br /><span
@@ -102,122 +97,9 @@
 
       <div id="story" data-illustration>
         <div id="demo"
-          ><div class="scene flow"
-            ><div class="card" data-node-id="1547:2947"
-              ><div class="row title"
-                ><img alt="" src="ui/2931imgFrame1.svg" />Fix CSV export<div
-                  class="end edit"
-                  >Edit</div
-                ></div
-              ><div class="detail">Keep commas inside quoted fields.</div
-              >Checklist<div class="row todo"
-                ><i class="box"></i
-                ><img
-                  class="tick"
-                  alt=""
-                  src="ui/2931imgCheckmark.svg"
-                  style="--at: 1.55s"
-                /><div class="done" style="--at: 1.75s"
-                  >Reproduce the bug</div
-                ></div
-              ><div class="row todo"
-                ><i class="box"></i
-                ><img
-                  class="tick"
-                  alt=""
-                  src="ui/2931imgCheckmark.svg"
-                  style="--at: 2.35s"
-                /><div class="done" style="--at: 2.55s"
-                  >Add a regression test</div
-                ></div
-              ></div
-            ><div class="wire"></div
-            ><div class="panel session" data-node-id="1766:54895"></div
-            ><div class="wire"></div
-            ><div class="review"
-              ><div class="row decision"><i></i>Ready for human review</div
-              ><div class="row title"
-                ><img src="ui/2931imgFrame1.svg" alt="" />Fix CSV export</div
-              ><div class="row evidence"
-                ><img alt="" src="ui/7631imgGroup.svg" />Regression test
-                passed</div
-              ><footer>Submitted by Codex <time>10:23 AM</time></footer></div
-            ></div
-          ><div class="panel scene session" data-node-id="1766:54895">
-            <h3>Fix CSV export</h3>
-            <h4>Work Batch 1</h4>
-            <div class="batch row" style="--at: 0.2s"
-              ><img src="ui/batch-done.svg" alt="" />Fixed quoting for fields
-              with commas<time class="end">10:22 AM</time></div
-            >
-            <h4>Work Batch 2</h4>
-            <div class="batchWork" style="--at: 1s"
-              >Add a regression test for commas inside quoted fields.
-              <div class="batch row" style="--at: 1.62s"
-                ><div class="row running"
-                  ><div class="sessionSpinner"></div>Running the CSV export
-                  tests</div
-                ><div class="row passed"
-                  ><img src="ui/batch-done.svg" alt="" />CSV export tests
-                  passed</div
-                ><time class="end">10:23 AM</time></div
-              ></div
-            >
-            <div class="row followup"
-              ><div>Check line breaks too.</div
-              ><img class="end" src="ui/7715imgGroup7.svg" alt=""
-            /></div> </div
-          ><div class="scene board" data-node-id="1547:3072"
-            ><div class="lane"
-              ><div class="row head"
-                ><img alt="" src="ui/2931imgFrame.svg" /><i
-                  style="--color: #a3a3a3"
-                ></i
-                >Open<div class="end edit">Edit</div></div
-              ><div class="card" data-node-id="1547:2947"
-                ><div class="row title"
-                  ><img alt="" src="ui/3072imgSvg.svg" />Update
-                  documentation<div class="end edit">Edit</div></div
-                ><div class="detail">Document the new export options.</div
-                >Checklist<div class="row todo"
-                  ><i class="box"></i>Refresh examples</div
-                ><div class="row todo"
-                  ><i class="box"></i>Publish guide</div
-                ></div
-              ></div
-            ><div class="lane"
-              ><div class="row head"
-                ><img alt="" src="ui/2931imgFrame.svg" /><i
-                  style="--color: #2b79ff"
-                ></i
-                >In Progress<div class="end edit">Edit</div></div
-              ></div
-            ><div class="lane"
-              ><div class="row head"
-                ><img alt="" src="ui/2931imgFrame.svg" /><i
-                  style="--color: #ec4899"
-                ></i
-                >Under Review<div class="end edit">Edit</div></div
-              ><div class="card move" data-node-id="1547:2947"
-                ><div class="row title"
-                  ><img alt="" src="ui/2931imgFrame1.svg" />Fix CSV export<div
-                    class="end edit"
-                    >Edit</div
-                  ></div
-                ><div class="row todo"
-                  ><i class="box"></i
-                  ><img class="tick" alt="" src="ui/2931imgCheckmark.svg" /><div
-                    class="done"
-                    >Add a regression test</div
-                  ></div
-                ></div
-              ><div class="card other" data-node-id="1547:2947"
-                ><div class="row title"
-                  ><img alt="" src="ui/3072imgSvg.svg" />Review release
-                  notes<div class="end edit">Edit</div></div
-                ><div class="row todo"><i class="box"></i>Check links</div></div
-              ></div
-            ></div
+          ><div class="scene live" data-scene="flow" data-narrow="800" role="img" aria-label="The task Fix CSV export goes to the agent Igor. Igor works through three steps in a live session, all 26 tests pass, and the task moves to Under Review." style="--wide: 984 / 380; --narrow: 340 / 600"></div
+          ><div class="scene live" data-scene="session" data-narrow="640" role="img" aria-label="In the live session, Igor asks to run npm test. You allow it, then send a note: Check line breaks too." style="--wide: 600 / 400; --narrow: 340 / 460"></div
+          ><div class="scene live" data-scene="board" data-narrow="640" role="img" aria-label="On the Kanban board, Fix CSV export moves from In Progress to Under Review." style="--wide: 924 / 380; --narrow: 340 / 380"></div
           ><div
             class="scene launch"
             data-node-id="1517:8590"
@@ -302,19 +184,12 @@
               ><strong>Start a session</strong
               ><span>Choose your agent and the project folder.</span></li
             ><li
-              ><strong>Review the submission</strong
-              ><span>Check the result and ask for changes if needed.</span></li
+              ><strong>Review the result</strong
+              ><span>Read what the agent did, then mark the task complete or ask for changes.</span></li
             ></ol
           ></div
         >
-        <figure
-          class="rest-art"
-          aria-label="Passing tests travel from the work batch to the review card"
-          ><div class="rest-handoff"
-            ><div class="rest-task"></div><div class="rest-signal"></div
-            ><div class="flow rest-review"></div></div
-          ><button type="button" class="rest-replay" aria-label="Replay the review handoff">↻ Replay</button
-        ></figure>
+        <figure class="rest-art"><div class="live" data-scene="review" data-narrow="560" role="img" aria-label="The task window holds the brief with its three checks, Igor’s last message saying all 26 tests pass, and your comment: Please check line breaks too." style="--wide: 470 / 612; --narrow: 340 / 624"></div></figure>
       </section>
       <section class="rest-mantra"
         ><h2
@@ -339,7 +214,7 @@
         >
         <figure
           class="rest-art"
-          aria-label="Choose an agent to see its connection status on the task"
+          aria-label="Choose an assistant to see it work with Omvra"
           ><div class="provider-demo"
             ><div
               class="provider-options"
@@ -360,19 +235,7 @@
                 aria-pressed="false"
                 ><img alt="" src="ui/imgFrame2.svg" />Claude Code</button
               ></div
-            ><div class="chat-example" aria-label="Example prompt">
-              Find “Fix CSV export” in Omvra. Check how we handle commas inside quotes and add a regression test.
-              <div aria-hidden="true"><span>＋</span><span class="chat-agent">Codex</span>⌄<span>↑</span></div>
-            </div><div class="rest-signal chat-signal" aria-hidden="true"></div>
-            <div class="card provider-task"
-              ><div class="row title"
-                ><img src="ui/2931imgFrame1.svg" alt="" />Fix CSV export</div
-              ><div class="detail">Keep commas inside quoted fields.</div
-              ><div class="provider-status" role="status"
-                ><i aria-hidden="true"></i><b>Codex</b
-                ><span>Connected</span></div
-              ></div
-            ><details class="agent-setup"><summary>Show setup command</summary><div class="provider-command"
+            ><div class="live" data-scene="chat" data-narrow="560" role="img" aria-label="In a chat window, the assistant reads the task Fix CSV export from Omvra and moves it to In Progress on the board." style="--wide: 572 / 396; --narrow: 340 / 500" data-variant="Codex"></div><details class="agent-setup"><summary>Show setup command</summary><div class="provider-command"
               ><label for="mcp-command">Add Omvra MCP to Codex</label
               ><p class="command-intro"
                 >Run this command to let your assistant connect to Omvra on this computer.</p
@@ -427,6 +290,36 @@
           ></figure
         >
       </section>
+      <section class="rest-layout" id="agents" aria-labelledby="agents-title"
+        ><div
+          ><a class="rest-label" href="changelog/#v2.0.0">New in 2.0</a
+          ><h2 id="agents-title">See which agent needs you.</h2
+          ><p
+            >The Agents view lists every session and marks the ones waiting for an answer. Point at one to read its last lines without opening it.</p
+          ><p
+            >Open it to allow a step, or send a note while the agent works. Each agent keeps its own model, skills and instructions.</p
+          ></div
+        ><figure class="rest-art"><div class="live" data-scene="agents" data-narrow="560" role="img" aria-label="Igor’s list of sessions. Fix CSV export needs your permission, and a preview shows that Igor wants to run npm test." style="--wide: 608 / 402; --narrow: 340 / 420"></div></figure
+        ></section
+      >
+      <section class="rest-wide" id="calendar" aria-labelledby="calendar-title"
+        ><a class="rest-label" href="changelog/#v1.1.0">New in 1.1</a
+          ><h2 id="calendar-title">See the whole week at a glance.</h2
+        ><p
+          >The Calendar shows scheduled tasks by week or month. It uses the same tasks as the Timeline, Kanban and Milestones.</p
+        ><figure class="rest-art"><div class="live" data-scene="calendar" data-narrow="700" role="img" aria-label="The Calendar in its week view, with Build billing API, Update documentation and other tasks on their days." style="--wide: 1040 / 400; --narrow: 340 / 420"></div></figure
+        ></section
+      >
+      <section class="rest-layout rest-reverse" id="reports" aria-labelledby="reports-title"
+        ><div
+          ><a class="rest-label" href="changelog/#v1.1.0">New in 1.1</a
+          ><h2 id="reports-title">Turn a project into a report.</h2
+          ><p
+            >Each project has a page with its tasks, milestones, health and risks. It also shows how the work is split between people and agents.</p
+          ><p>When someone asks how it’s going, export the page as a PDF.</p></div
+        ><figure class="rest-art"><div class="live" data-scene="report" data-narrow="560" role="img" aria-label="The project page for Billing app, and the PDF report made from it." style="--wide: 600 / 440; --narrow: 340 / 500"></div></figure
+        ></section
+      >
       <section class="rest-layout" id="privacy" aria-labelledby="privacy-title">
         <div
           ><h2 id="privacy-title">Your workspace lives on your computer.</h2
@@ -438,7 +331,7 @@
         >
         <figure class="rest-art"
           ><div class="cube-demo"
-            ><div class="cube-grid" aria-label="Local workspace data"
+            ><div class="cube-grid" role="group" aria-label="What Omvra keeps on this computer"
               ><svg
                 width="0"
                 height="0"
@@ -456,12 +349,33 @@
                     <feMorphology operator="dilate" radius="2" />
                   </filter>
                 </defs></svg
+              ><svg class="laptop" viewBox="-8 -497.5 642 641" aria-hidden="true">
+                <polygon class="laptop-shadow" points="47.0,40.6 444.8,-188.5 652.5,-72.2 254.7,156.9" />
+                <polygon class="laptop-front" points="0.0,0.0 230.4,129.0 230.4,138.0 0.0,9.0" />
+                <polygon class="laptop-side" points="230.4,129.0 626.4,-99.0 626.4,-90.0 230.4,138.0" />
+                <polygon class="laptop-deck" points="0.0,0.0 396.0,-228.0 626.4,-99.0 230.4,129.0" />
+                <polygon class="laptop-pad" points="297.5,11.1 419.7,-59.3 475.5,-28.0 353.3,42.4" />
+                <polygon class="laptop-front" points="-6.1,-3.4 0.0,0.0 0.0,-262.0 -6.1,-265.4" />
+                <polygon class="laptop-edge" points="-6.1,-265.4 389.9,-493.5 396.0,-490.0 0.0,-262.0" />
+                <g transform="matrix(.8666 -.499 0 1 0 -262)">
+                  <rect class="laptop-lid" width="457" height="262" rx="8" />
+                  <rect class="laptop-screen" x="8" y="8" width="441" height="242" rx="4" />
+                  <image href="ui/omvra-mark.webp" x="26" y="26" width="27" height="22" />
+                  <path class="laptop-lines" d="M26 68H431M26 124H431M26 172H431" />
+                  <g id="laptop-content">
+                    <text class="laptop-title" x="63" y="44">Tasks</text>
+                    <text class="laptop-row" x="26" y="108">Fix CSV export</text><text class="laptop-value" x="431" y="108" text-anchor="end">In Progress</text>
+                    <text class="laptop-row" x="26" y="156">Update documentation</text><text class="laptop-value" x="431" y="156" text-anchor="end">Open</text>
+                    <text class="laptop-row" x="26" y="204">Review release notes</text><text class="laptop-value" x="431" y="204" text-anchor="end">Under Review</text>
+                  </g>
+                </g>
+              </svg
               ><button
                 type="button"
                 class="workspace-cube"
                 aria-label="Milestones"
                 aria-pressed="false"
-                style="--left: 38.421%; --top: 0%"
+                style="--left: 55.115%; --top: 43.833%"
                 ><svg viewBox="0 0 116 84" aria-hidden="true">
                   <path d="M0 38L50 66V84L0 57Z" />
                   <path d="M50 66L116 28V47L50 84Z" />
@@ -483,7 +397,7 @@
                 class="workspace-cube"
                 aria-label="Projects"
                 aria-pressed="false"
-                style="--left: 19.211%; --top: 17.797%"
+                style="--left: 43.750%; --top: 50.388%"
                 ><svg viewBox="0 0 116 84" aria-hidden="true">
                   <path d="M0 38L50 66V84L0 57Z" />
                   <path d="M50 66L116 28V47L50 84Z" />
@@ -502,8 +416,8 @@
                 type="button"
                 class="workspace-cube"
                 aria-label="Tasks"
-                aria-pressed="false"
-                style="--left: 0%; --top: 35.593%"
+                aria-pressed="true"
+                style="--left: 32.384%; --top: 56.943%"
                 ><svg viewBox="0 0 116 84" aria-hidden="true">
                   <path d="M0 38L50 66V84L0 57Z" />
                   <path d="M50 66L116 28V47L50 84Z" />
@@ -523,7 +437,7 @@
                 class="workspace-cube"
                 aria-label="Notes"
                 aria-pressed="false"
-                style="--left: 53.421%; --top: 13.983%"
+                style="--left: 21.018%; --top: 63.497%"
                 ><svg viewBox="0 0 116 84" aria-hidden="true">
                   <path d="M0 38L50 66V84L0 57Z" />
                   <path d="M50 66L116 28V47L50 84Z" />
@@ -543,7 +457,7 @@
                 class="workspace-cube"
                 aria-label="Checklists"
                 aria-pressed="false"
-                style="--left: 34.211%; --top: 31.78%"
+                style="--left: 9.653%; --top: 70.052%"
                 ><svg viewBox="0 0 116 84" aria-hidden="true">
                   <path d="M0 38L50 66V84L0 57Z" />
                   <path d="M50 66L116 28V47L50 84Z" />
@@ -563,7 +477,7 @@
                 class="workspace-cube"
                 aria-label="People"
                 aria-pressed="false"
-                style="--left: 15%; --top: 49.576%"
+                style="--left: 58.471%; --top: 52.181%"
                 ><svg viewBox="0 0 116 84" aria-hidden="true">
                   <path d="M0 38L50 66V84L0 57Z" />
                   <path d="M50 66L116 28V47L50 84Z" />
@@ -583,7 +497,7 @@
                 class="workspace-cube"
                 aria-label="Preferences"
                 aria-pressed="false"
-                style="--left: 68.421%; --top: 27.966%"
+                style="--left: 47.105%; --top: 58.735%"
                 ><svg viewBox="0 0 116 84" aria-hidden="true">
                   <path d="M0 38L50 66V84L0 57Z" />
                   <path d="M50 66L116 28V47L50 84Z" />
@@ -605,7 +519,7 @@
                 class="workspace-cube"
                 aria-label="Dependencies"
                 aria-pressed="false"
-                style="--left: 49.211%; --top: 45.763%"
+                style="--left: 35.740%; --top: 65.290%"
                 ><svg viewBox="0 0 116 84" aria-hidden="true">
                   <path d="M0 38L50 66V84L0 57Z" />
                   <path d="M50 66L116 28V47L50 84Z" />
@@ -627,7 +541,7 @@
                 class="workspace-cube"
                 aria-label="Dates"
                 aria-pressed="false"
-                style="--left: 30%; --top: 63.559%"
+                style="--left: 24.374%; --top: 71.845%"
                 ><svg viewBox="0 0 116 84" aria-hidden="true">
                   <path d="M0 38L50 66V84L0 57Z" />
                   <path d="M50 66L116 28V47L50 84Z" />
@@ -644,11 +558,23 @@
                 </svg></button
               ></div
             ><figcaption class="cube-hint"
-              >Hover, focus, or tap a cube to reveal it.</figcaption
+              >Hover or tap a block to see what’s inside.</figcaption
             ><span class="cube-user" aria-hidden="true" hidden>You</span></div
           ></figure
         >
       </section>
+      <section class="rest-layout rest-reverse" id="two-computers" aria-labelledby="computers-title"
+        ><div
+          ><a class="rest-label" href="changelog/#v2.0.0">Beta</a
+          ><h2 id="computers-title">Carry on from another computer.</h2
+          ><p
+            >Keep a copy of your workspace in a folder you already sync, such as one in iCloud Drive. Omvra saves there 3 seconds after your last change, and your other computer picks it up.</p
+          ><p
+            >The status bar shows when the copy is ready. If both computers changed the same thing, you choose which version to keep.</p
+          ></div
+        ><figure class="rest-art"><div class="live" data-scene="computers" data-narrow="560" role="img" aria-label="The task Fix CSV export is saved at the studio, goes through iCloud Drive and appears on the computer at home." style="--wide: 600 / 400; --narrow: 340 / 560"></div></figure
+        ></section
+      >
       <section class="rest-layout rest-faq" id="faq" aria-labelledby="faq-title"
         ><div
           ><h2 id="faq-title">Before you download</h2
@@ -667,16 +593,12 @@
           ><details
             ><summary>Can I use Omvra without AI?</summary
             ><p
-              >Yes. Plan projects, manage tasks in Kanban, schedule work on the
-              Timeline, and track milestones without connecting an agent.</p
+              >Yes. Plan projects, manage tasks in Kanban, schedule work on the Timeline and Calendar, and track milestones without connecting an agent.</p
             ></details
           ><details
             ><summary>Can my team collaborate live across computers?</summary
             ><p
-              >Omvra currently keeps a local workspace on one computer. You can
-              track people, assignments, and handoffs there, but it does not
-              provide live workspace synchronization between computers. Backup
-              and restore lets you move a workspace.</p
+              >Not yet. A workspace belongs to one person. You can track other people, assignments and handoffs in it, and you can use it on two of your own computers with a synced folder (Beta).</p
             ></details
           ><details
             ><summary>Can several agents run at the same time?</summary
@@ -698,10 +620,7 @@
           ><details
             ><summary>Can I move my workspace to another computer?</summary
             ><p
-              >Yes. Create a backup on the first computer, copy the JSON file,
-              then restore it on the new computer. Move attached files
-              separately because Omvra stores links to those files rather than
-              copying them into the backup.</p
+              >Yes. Link a synced folder, such as one in iCloud Drive, and open the workspace from that folder on the other computer. This is in beta. You can also create a backup and restore it there. A backup holds links to attached files, so move those files separately.</p
             ></details
           ></div
         ></section
@@ -716,14 +635,7 @@
           >Free and open source · No Omvra account required</small
         ></section
       >
-      <footer class="rest-footer"
-        ><img src="ui/logo.svg" width="70" alt="Omvra" /><nav
-          aria-label="Footer"
-          ><a href="#why">Why Omvra</a><a href="#privacy">Privacy</a
-          ><a href="https://github.com/lorddarq/omvra#readme">Documentation</a
-          ><a href="https://github.com/lorddarq/omvra">GitHub ↗</a></nav
-        ></footer
-      >
+      <!-- site footer -->
     </div>
 
     <script type="module" src="/src/landing.js"></script> </body

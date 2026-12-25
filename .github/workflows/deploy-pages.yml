@@ -6,6 +6,12 @@ on:
       - main
     paths:
       - 'pages/**'
+      # The changelog page is made from this file.
+      - 'CHANGELOG.md'
+      # The pictures use the app's own components and fonts.
+      - 'src/app/components/**'
+      - 'src/styles/**'
+      - 'public/fonts/**'
       - '.github/workflows/deploy-pages.yml'
   workflow_dispatch:
 

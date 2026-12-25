@@ -1,0 +1,33 @@
+/* The app's own stylesheet, for the shadow roots that hold live app components (see mount.tsx). */
+@import '../../../src/styles/index.css';
+@import '../../../src/app/components/onboarding/onboarding-scenes.css';
+@import '../../../src/app/components/whatsNew/whats-new-scenes.css';
+@source './**/*.tsx';
+
+:host { display: block; position: relative; }
+.omvra-site-frame {
+  --omvra-font-family: 'Omvra Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --omvra-font-family-mono: 'Omvra Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  position: absolute; top: 0; transform-origin: 0 0;
+  color: var(--omvra-color-text-primary); font: 500 0.875rem/1.25rem var(--omvra-font-family); text-align: left; letter-spacing: normal;
+  -webkit-font-smoothing: antialiased; user-select: none;
+}
+/* Every picture sets its own size, so the app's fixed 660 by 330 stage is not used here. */
+.omvra-site-stage { position: absolute; inset: 0; pointer-events: none; }
+.omvra-site-stage .omvra-terminal-output { scrollbar-width: none; }
+.omvra-site-stage .omvra-scene-traces { width: 100%; height: 100%; }
+.omvra-site-session { position: absolute; display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+.omvra-site-lift { box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.05), 0 2px 6px rgba(15, 23, 42, 0.06), 0 18px 44px rgba(15, 23, 42, 0.14); }
+/* A small heading above a value, as on an agent's profile. */
+.omvra-site-label { margin-bottom: 6px; color: var(--omvra-color-text-secondary); font: 500 0.75rem/1rem var(--omvra-font-family); }
+.omvra-site-terminal { border-radius: 14px; }
+/* The empty part of the comment box is cut so the brief, the result and the answer fit in one picture. */
+.omvra-site-comments textarea { min-height: 0 !important; height: 46px; padding-block: 13px !important; }
+/* On a phone the pictures keep the parts of a toolbar that fit. */
+.omvra-site-phone .kanban-toolbar-search,
+.omvra-site-phone .kanban-toolbar-actions { display: none; }
+.omvra-site-phone .projects-header > .omvra-button--primary,
+.omvra-site-phone .projects-header > .omvra-button + .omvra-button { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation: none !important; transition: none !important; }
+}

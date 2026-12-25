@@ -120,11 +120,18 @@ function SelectLabel({
 function SelectItem({
   className,
   children,
+  hint,
   ...props
-}: React.ComponentProps<typeof SelectPrimitive.Item>) {
+}: React.ComponentProps<typeof SelectPrimitive.Item> & {
+  /** A quieter second line. Only the list shows it, not the closed select. */
+  hint?: string;
+}) {
+  const hintId = React.useId();
+  const text = <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>;
   return (
     <SelectPrimitive.Item
       data-slot="select-item"
+      aria-describedby={hint ? hintId : undefined}
       className={cn(
         "omvra-menu-item pr-8 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
         className,
@@ -136,7 +143,14 @@ function SelectItem({
           <CheckIcon className="size-4" />
         </SelectPrimitive.ItemIndicator>
       </span>
-      <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
+      {hint ? (
+        <span className="min-w-0">
+          <span className="block min-w-0 [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span]:leading-5">
+            {text}
+            <small id={hintId} className="block max-w-64 truncate pl-6 text-[11px] leading-4 text-[var(--omvra-color-text-muted)]">{hint}</small>
+          </span>
+        </span>
+      ) : text}
     </SelectPrimitive.Item>
   );
 }

@@ -175,6 +175,7 @@ export function TaskAssignmentPopover({ value, people, onApply, onOpenChange, lo
                     key={person.id}
                     value={person.id}
                     disabled={hasActiveContributions && person.id !== orchestratorId}
+                    hint={person.role.trim() || (person.kind === 'agentic' ? 'Agent' : 'Person')}
                   >
                     <PersonIcon className="size-4 text-[var(--omvra-color-text-muted)]" aria-hidden="true" />
                     {person.name}

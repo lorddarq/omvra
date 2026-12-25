@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Check, ChevronRight, Play, Plug } from 'lucide-react';
 import { TaskCard } from '../TaskCard';
-import { AgentEditorCard } from '../PersonEditorCards';
+import { AgentInstructionFields } from '../AgentInstructionFields';
 import { RuntimePermissionCard, type RuntimePermissionRequest } from '../RuntimePermissionCard';
 import { ExecutionNotice } from '../ExecutionNotice';
 import { AgentIcon } from '../icons/AgentIcon';
@@ -34,7 +34,7 @@ const noop = () => {};
 export interface SceneProps { playKey: number; freezeAt?: number | null }
 
 /** Kanban column with the live column classes (DroppableColumn without drag and drop). */
-function Column({ status, count, children, style, className = '' }: { status: keyof typeof STATUS; count: number; children?: ReactNode; style?: CSSProperties; className?: string }) {
+export function Column({ status, count, children, style, className = '' }: { status: keyof typeof STATUS; count: number; children?: ReactNode; style?: CSSProperties; className?: string }) {
   const lane = STATUS[status];
   return (
     <div className={`kanban-column-shell omvra-scene-column ${className}`} style={{ '--kanban-column-accent': lane.color, ...style } as CSSProperties}>
@@ -86,7 +86,7 @@ function useOffsets(ref: React.RefObject<HTMLDivElement | null>, selectors: stri
 }
 
 /** Orthogonal trace with small radii from (x1,y1) to (x2,y2) through channel x. */
-function route(x1: number, y1: number, x2: number, y2: number, channel = (x1 + x2) / 2) {
+export function route(x1: number, y1: number, x2: number, y2: number, channel = (x1 + x2) / 2) {
   const r = Math.min(6, Math.abs(y2 - y1) / 2);
   if (r < 1) return `M${x1} ${y1}H${x2}`;
   const dir = y2 > y1 ? 1 : -1;
@@ -112,9 +112,12 @@ export function WelcomeBoardScene({ playKey, freezeAt }: SceneProps) {
     <div className="omvra-scene-stage omvra-scene-board" aria-hidden="true">
       <div className="omvra-scene-board-track" style={{ transform: `translateX(${cam}px)` }}>
         {statuses.map((status, i) => {
-          const occupied = Math.max(0, 1 - Math.abs(col - i));
+          const distance = Math.abs(col - i);
+          const occupied = Math.max(0, 1 - distance);
+          // Columns step back as the card leaves them, so the one that holds it leads.
+          const opacity = distance < 1 ? 1 - 0.28 * distance : Math.max(0.5, 0.94 - 0.22 * distance);
           return (
-            <Column key={status} status={status} count={ghosts[i].length + (occupied > 0.5 ? 1 : 0)} style={{ left: i * COL_STEP, width: COL_W }}>
+            <Column key={status} status={status} count={ghosts[i].length + (occupied > 0.5 ? 1 : 0)} style={{ left: i * COL_STEP, width: COL_W, opacity }}>
               <div style={{ transform: `translateY(${occupied * slot}px)` }} className="flex flex-col gap-2 opacity-60">
                 {ghosts[i].map(title => <TaskCard key={title} {...ghost(title)} />)}
               </div>
@@ -180,12 +183,12 @@ export function MakeTaskScene({ playKey, freezeAt }: SceneProps) {
       {dialogOut < 1 && (
         <div className="omvra-scene-dialog absolute" style={{ left: 170, top: 28, width: 320, opacity: 1 - dialogOut, transform: `scale(${1 - dialogOut * 0.04})` }}>
           <div className="text-base font-semibold text-[#27272a]">New task</div>
-          <div className="mt-4 space-y-1"><Label>Title</Label><Input readOnly value={typed(TASK.title, t, 300, 1300)} placeholder="Task title" /></div>
+          <div className="mt-4 space-y-1"><Label>Task name</Label><Input readOnly value={typed(TASK.title, t, 300, 1300)} /></div>
           <div className="mt-3 grid grid-cols-[1.2fr_1fr] gap-2">
             <div className="space-y-1"><Label>Project</Label><div className={`${taskEditSelectClassName} flex items-center gap-2`}>{t >= 1500 ? <><span className="size-2 rounded-full bg-amber-500" />{TASK.project}</> : <span className="text-[#b5b5ba]">Select</span>}</div></div>
             <div className="space-y-1"><Label>Dates</Label><div className={`${taskEditSelectClassName} flex items-center`}>{t >= 1800 ? 'Jan 12 – 16' : <span className="text-[#b5b5ba]">Pick dates</span>}</div></div>
           </div>
-          <div className="mt-6 flex justify-end gap-2"><Button variant="outline" size="sm">Cancel</Button><Button size="sm" className={t > 2380 && t < 2520 ? 'scale-[0.97]' : ''}>Create task</Button></div>
+          <div className="mt-6 flex justify-end gap-2"><Button variant="outline" size="sm">Cancel</Button><Button size="sm" className={t > 2380 && t < 2520 ? 'scale-[0.97]' : ''}>Create</Button></div>
         </div>
       )}
       <StoryCursor t={t} keys={[[1900, 520, 260], [2400, 452, 236, true], [2600, 452, 236]]} />
@@ -198,7 +201,6 @@ export function MakeTaskScene({ playKey, freezeAt }: SceneProps) {
 export function AgentProfileScene({ playKey, freezeAt }: SceneProps) {
   const t = useStoryClock(playKey, 5200, freezeAt);
   const ref = useRef<HTMLDivElement>(null);
-  const kind = t >= 2200 ? 'agentic' : 'human';
   // The form scrolls while the last field is filled, so the top fades out under the mask.
   const SCROLL = 118;
   const SCALE = 0.8;
@@ -208,18 +210,18 @@ export function AgentProfileScene({ playKey, freezeAt }: SceneProps) {
     const root = ref.current?.querySelector<HTMLElement>('.omvra-scene-form');
     if (!root) return;
     const next: Record<string, { x: number; y: number }> = {};
-    for (const id of ['ob-kind', 'ob-behaviour', 'ob-operational']) {
+    for (const id of ['ob-name', 'ob-behaviour', 'ob-operational']) {
       let el = root.querySelector<HTMLElement>(`#${id}`);
       let x = 0, y = 0;
       while (el && el !== root) { x += el.offsetLeft; y += el.offsetTop; el = el.offsetParent as HTMLElement | null; }
       next[id] = { x, y };
     }
     setFields(next);
-  }, [kind]);
+  }, []);
   const formTop = 52; // panel padding + heading, unscaled
   const at = (id: string) => fields[id] && { x: 150 + (20 + fields[id].x) * SCALE, y: (formTop + fields[id].y - scroll) * SCALE };
   const lit = t >= 4700;
-  const callouts: Array<[string, string]> = [['ob-kind', 'type: agentic'], ['ob-behaviour', 'persona'], ['ob-operational', 'how it works']];
+  const callouts: Array<[string, string]> = [['ob-name', 'who it is'], ['ob-behaviour', 'how it acts'], ['ob-operational', 'how it works']];
   const visible = (y: number) => prog(y, 4, 30, 'linear');
   return (
     <div ref={ref} className="omvra-scene-stage" aria-hidden="true">
@@ -232,26 +234,25 @@ export function AgentProfileScene({ playKey, freezeAt }: SceneProps) {
       <div className="omvra-scene-surface absolute origin-top-left" style={{ left: 150, top: 0, width: 600, height: 412, transform: `scale(${SCALE})` }}>
         <div className="omvra-scene-scroll" style={{ '--fade-top': `${prog(scroll, 0, 40, 'linear') * 18}%` } as CSSProperties}>
           <div style={{ transform: `translateY(${-scroll}px)`, padding: '16px 20px' }}>
-            <h3 className="mb-3 text-base font-medium text-[#5f6068]">Add person</h3>
-            <div className={`omvra-scene-form relative ${kind === 'agentic' && t < 2700 ? 'omvra-scene-flash' : ''}`}>
-              <AgentEditorCard
-                compact
-                name={typed(AGENT.name, t, 200, 900)}
-                role={typed(AGENT.role, t, 1000, 1600)}
-                kind={kind}
-                kindInputId="ob-kind"
-                agentInstructionsInputId="ob-behaviour"
-                agentOperationalInstructionsInputId="ob-operational"
-                agentInstructions={typed('Find dependencies and unresolved decisions before writing anything.', t, 2500, 3400)}
-                agentOperationalInstructions={typed('Use the roadmap-shaping skill. Every task gets acceptance checks.', t, 3900, 4700)}
-                onNameChange={noop} onRoleChange={noop} onKindChange={noop}
-                onAgentInstructionsChange={noop} onAgentOperationalInstructionsChange={noop}
+            <h3 className="mb-3 text-base font-medium text-[#5f6068]">Edit profile</h3>
+            <div className="omvra-scene-form relative space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5"><Label>Name</Label><Input id="ob-name" readOnly value={typed(AGENT.name, t, 200, 900)} /></div>
+                <div className="space-y-1.5"><Label>Role</Label><Input readOnly value={typed(AGENT.role, t, 1000, 1600)} /></div>
+              </div>
+              <AgentInstructionFields
+                behaviorInputId="ob-behaviour"
+                operationalInputId="ob-operational"
+                behaviorInstructions={typed('Find open questions before you write anything. Ask when something is unclear.', t, 2500, 3400)}
+                operationalInstructions={typed('Read the task first. List the decisions we still need, then write the brief.', t, 3900, 4700)}
+                onBehaviorChange={noop}
+                onOperationalChange={noop}
               />
             </div>
           </div>
         </div>
       </div>
-      {at('ob-kind') && <StoryCursor t={t} keys={[[1700, 520, 200], [2100, at('ob-kind')!.x + 120, at('ob-kind')!.y + 10, true], [2300, at('ob-kind')!.x + 120, at('ob-kind')!.y + 10]]} />}
+      {at('ob-behaviour') && <StoryCursor t={t} keys={[[1700, 520, 260], [2200, at('ob-behaviour')!.x + 150, at('ob-behaviour')!.y + 40, true], [2400, at('ob-behaviour')!.x + 150, at('ob-behaviour')!.y + 40]]} />}
     </div>
   );
 }
@@ -288,7 +289,7 @@ export function AssignScene({ playKey, freezeAt }: SceneProps) {
             </SelectContent>
           </Select>
         </div>
-        <div className="space-y-1"><Label>Contributors</Label><div className={`${taskEditSelectClassName} flex items-center gap-2 text-[#a1a1aa]`}><AgentIcon className="size-4 text-[#8a8a91]" />{assigned ? 'None' : 'No agentic assignee'}</div></div>
+        <div className="space-y-1"><Label>Contributors</Label><div className={`${taskEditSelectClassName} flex items-center gap-2 text-[#a1a1aa]`}><AgentIcon className="size-4 text-[#8a8a91]" />{assigned ? 'None' : 'Assign an agent first'}</div></div>
         {open && (
           <div className="omvra-scene-listbox" style={{ top: 132 }}>
             <div className="omvra-scene-option">Unassigned</div>
@@ -306,8 +307,8 @@ export function AssignScene({ playKey, freezeAt }: SceneProps) {
 /* ───────────── 4 · Connect over MCP: copy the connection into your client ───────────── */
 
 const CLIENTS = [
+  { id: 'code', name: 'Claude Code', via: 'One command' },
   { id: 'desktop', name: 'Claude Desktop', via: 'Local connection' },
-  { id: 'code', name: 'Claude Code', via: 'Local connection or URL' },
   { id: 'chatgpt', name: 'ChatGPT desktop', via: 'Public URL + tunnel' },
 ];
 
@@ -320,30 +321,30 @@ export function ConnectMcpScene({ playKey, freezeAt }: SceneProps) {
   const tile = (id: string) => pos[`#ob-client-${id}`];
   const panelRight = 372;
   const path = (from: DOMRect | null | undefined, to: DOMRect | null | undefined, channel: number) => from && to ? route(panelRight, from.y + from.height / 2, to.x, to.y + to.height / 2, channel) : '';
-  const toDesktop = path(local, tile('desktop'), 398);
+  const toCode = path(local, tile('code'), 398);
   const connected = t >= 1650;
   return (
     <div ref={ref} className="omvra-scene-stage" aria-hidden="true">
       <svg className="omvra-scene-traces" viewBox="0 0 660 330">
-        <StoryTrace t={t} d={path(local, tile('code'), 398)} />
+        <StoryTrace t={t} d={path(local, tile('desktop'), 398)} />
         <StoryTrace t={t} d={path(url, tile('chatgpt'), 410)} />
-        <StoryTrace t={t} d={toDesktop} onAt={1100} />
+        <StoryTrace t={t} d={toCode} onAt={1100} />
       </svg>
-      <StoryPulse t={t} d={toDesktop} a={1100} b={1650} />
+      <StoryPulse t={t} d={toCode} a={1100} b={1650} />
       <div className="omvra-scene-surface omvra-scene-mcp absolute space-y-5" style={{ left: 0, top: 0, width: panelRight, padding: '16px 18px' }}>
-        <div className="flex items-center justify-between gap-4"><div className="omvra-label">Allow connected agents</div><Switch checked onCheckedChange={noop} /></div>
+        <div className="flex items-center justify-between gap-4"><div className="omvra-label">Let apps connect</div><Switch checked onCheckedChange={noop} /></div>
         <SceneCopyField id="ob-mcp-local" label="Connect Claude Code" description="Run this once in Terminal, then start a new session." value="claude mcp add --scope user --transport http omvra http://127.0.0.1:3456/mcp" />
-        <SceneCopyField id="ob-mcp-url" label="Public URL" description="Use this URL when configuring external agents/tunnels." value="http://127.0.0.1:3456/mcp" />
+        <SceneCopyField id="ob-mcp-url" label="Public URL" description="For apps that ask for an address." value="http://127.0.0.1:3456/mcp" />
       </div>
       {CLIENTS.map((client, i) => {
-        const active = client.id === 'desktop';
+        const active = client.id === 'code';
         return (
           <div key={client.id} id={`ob-client-${client.id}`} className={`omvra-scene-client ${active && connected ? 'is-on' : ''} ${active ? '' : 'is-quiet'}`} style={{ top: 18 + i * 104 }}>
             <span className="omvra-scene-client-icon"><Plug className="size-4" /></span>
             <div className="min-w-0">
               <div className="text-sm font-semibold text-[#3d3d42]">{client.name}</div>
               {active && connected
-                ? <div className="text-xs font-medium text-[var(--omvra-color-action-primary)]" style={appear(t, 1650)}>omvra connected</div>
+                ? <div className="text-xs font-medium text-[var(--omvra-color-action-primary)]" style={appear(t, 1650)}>Connected</div>
                 : <div className="text-xs text-[#8a8a91]">{client.via}</div>}
             </div>
           </div>
@@ -371,8 +372,8 @@ const CARD_X = 424;
 
 function ToolCall({ name, style, terminal }: { name: string; style: CSSProperties; terminal: boolean }) {
   return terminal
-    ? <div className="omvra-scene-term-call" style={style}><span className="text-[var(--omvra-color-action-primary)]">●</span> omvra · {name}</div>
-    : <div className="omvra-scene-tool" style={style}><Plug className="size-3.5" /> <span>omvra · {name}</span><ChevronRight className="ml-auto size-3.5 text-[#a1a1aa]" /></div>;
+    ? <div className="omvra-scene-term-call" style={style}><span className="text-[var(--omvra-color-action-primary)]">●</span> Omvra · {name}</div>
+    : <div className="omvra-scene-tool" style={style}><Plug className="size-3.5" /> <span>Omvra · {name}</span><ChevronRight className="ml-auto size-3.5 text-[#a1a1aa]" /></div>;
 }
 
 function ResultRows({ rows, t, at, terminal }: { rows: Array<[string, string]>; t: number; at: number; terminal: boolean }) {
@@ -414,11 +415,11 @@ export function AgentWorksScene({ playKey, freezeAt, client, onClientChange }: S
         ) : (
           <div className="omvra-scene-bubble" style={{ top: 40, ...appear(t, 150) }}>Pick up “Prepare launch brief” in Omvra</div>
         )}
-        <ToolCall terminal={terminal} name="agent_resolve_task_context" style={{ top: Y_CALL1 - WIN.y - 12, ...appear(t, 900) }} />
+        <ToolCall terminal={terminal} name="Read the task" style={{ top: Y_CALL1 - WIN.y - 12, ...appear(t, 900) }} />
         <div className="absolute inset-x-3" style={{ top: Y_CALL1 - WIN.y + 14 }}>
-          <ResultRows terminal={terminal} t={t} at={2150} rows={[['assignee', AGENT.name], ['persona', AGENT.role], ['skill', 'roadmap-shaping']]} />
+          <ResultRows terminal={terminal} t={t} at={2150} rows={[['agent', AGENT.name], ['role', AGENT.role], ['skill', 'planning']]} />
         </div>
-        <ToolCall terminal={terminal} name="tasks_move_to_status" style={{ top: Y_CALL2 - WIN.y - 12, ...appear(t, 2900) }} />
+        <ToolCall terminal={terminal} name="Move the task to In Progress" style={{ top: Y_CALL2 - WIN.y - 12, ...appear(t, 2900) }} />
         <div className={terminal ? 'omvra-scene-term-line' : 'omvra-scene-reply'} style={{ top: Y_CALL2 - WIN.y + 18, ...appear(t, 4000) }}>
           Working as Launch Planner. Listing the open decisions first.
         </div>
@@ -441,7 +442,7 @@ const PERMISSION: RuntimePermissionRequest = {
 export function StartWorkScene({ playKey, freezeAt }: SceneProps) {
   const t = useStoryClock(playKey, 5200, freezeAt);
   const sheet = prog(t, 1000, 1500, 'out');
-  const checks: Array<[string, string, boolean]> = [['Assignee', AGENT.name, false], ['Working folder', '~/launch-site', true], ['Model', 'claude-opus-5-5', true]];
+  const checks: Array<[string, string, boolean]> = [['Assignee', AGENT.name, false], ['Folder', '~/launch-site', true], ['Model', 'claude-opus-5-5', true]];
   const working = t >= 2600;
   return (
     <div className="omvra-scene-stage" aria-hidden="true">
@@ -453,8 +454,8 @@ export function StartWorkScene({ playKey, freezeAt }: SceneProps) {
       <div className="omvra-scene-surface absolute flex flex-col gap-3" style={{ left: 290, top: 0, width: 370, height: 330, padding: 16, transform: `translateX(${(1 - sheet) * 400}px)` }}>
         <div className="flex items-center gap-2.5">
           <span className="grid size-8 place-items-center rounded-lg bg-black/[0.04] text-[#52525b]"><AgentIcon className="size-4" /></span>
-          <div><div className="text-sm font-semibold text-[#27272a]">{AGENT.name}</div><div className="text-xs text-[#71717a]">Claude runtime</div></div>
-          <span className={`ml-auto text-xs font-medium ${working ? 'text-[var(--omvra-color-action-primary)]' : 'text-[#71717a]'}`}>{working ? 'Agent is working now' : 'Preparing work'}</span>
+          <div><div className="text-sm font-semibold text-[#27272a]">{AGENT.name}</div><div className="text-xs text-[#71717a]">Claude Code</div></div>
+          <span className={`ml-auto text-xs font-medium ${working ? 'text-[var(--omvra-color-action-primary)]' : 'text-[#71717a]'}`}>{working ? 'Working' : 'Starting'}</span>
         </div>
         <div className="space-y-1.5 rounded-lg border border-black/[0.06] bg-[var(--omvra-color-surface-subtle)] p-3">
           {checks.map(([label, value, mono], i) => (
@@ -496,8 +497,8 @@ export function ReviewScene({ playKey, freezeAt }: SceneProps) {
           <ExecutionNotice tone="warning" title={review.label} nextStep={review.nextStep}>{review.description}</ExecutionNotice>
         </div>
         <div className="space-y-1.5" style={appear(t, 1300)}>
-          <div className="text-xs font-semibold text-[#52525b]">Decision or handoff summary</div>
-          <p className="text-[13px] leading-5 text-[#52525b]">Brief drafted with 3 open decisions and 6 tasks, each with acceptance checks.</p>
+          <div className="text-xs font-semibold text-[#52525b]">The agent’s last message</div>
+          <p className="text-[13px] leading-5 text-[#52525b]">The brief is ready. Please look at the 3 open decisions, then choose the ones you agree with.</p>
         </div>
       </div>
     </div>

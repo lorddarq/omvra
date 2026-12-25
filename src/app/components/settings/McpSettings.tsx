@@ -133,11 +133,11 @@ export function McpSettings({
     : '');
 
   return (
-    <SettingsPage title="MCP" description="Control who can connect, and check that the connection works.">
+    <SettingsPage title="Connected apps" description="Let AI apps you already use, like Claude or Codex, work with your tasks. They connect over MCP (Model Context Protocol).">
       <SettingsCard tone="plain">
         <SettingsSwitch
-          title="Allow connected agents"
-          description="When off, external agent tools cannot access this workspace. Turning ACP off does not turn off this connection."
+          title="Let apps connect"
+          description="When off, no connected app can see or change this workspace. Agents you start from Omvra are set up in Agent apps."
           checked={agentAccessEnabled}
           disabled={busy}
           onChange={enabled => void apply({ mcpAgentAccessEnabled: enabled })}
@@ -148,7 +148,7 @@ export function McpSettings({
         <Button type="button" variant={apps.length ? 'tertiary' : 'primary'} disabled={!connections || !window.electron?.mcp} onClick={() => setWizard({})}>{apps.length ? 'Connect another app' : 'Connect an app'}</Button>
       )}>
         {!connections ? <p className="omvra-hint" role="status">Looking for connected apps…</p> : apps.length === 0 ? (
-          <SettingsEmpty icon={<Plug strokeWidth={1.25} aria-hidden="true" />} title="No app connected" description="Connect the agent app you already use." />
+          <SettingsEmpty icon={<Plug strokeWidth={1.25} aria-hidden="true" />} title="No app connected" description="Connect the AI app you already use." />
         ) : (
           <ul aria-label="Connected apps">
             {apps.map(app => {
@@ -177,9 +177,9 @@ export function McpSettings({
         )}
       </SettingsCard>
 
-      <SettingsCard title="Connection service" description="A new host or port is used right away. Apps you connected before will need the new address.">
+      <SettingsCard title="Connection service" description="Where apps find Omvra on this computer. You rarely need to change this. If you do, connect your apps again.">
         <form className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2.5" onSubmit={event => { event.preventDefault(); saveAddress(); }}>
-          <SettingsField label="Bind host" htmlFor="mcp-bind-host">
+          <SettingsField label="Address" htmlFor="mcp-bind-host">
             <Input id="mcp-bind-host" value={host} spellCheck={false} aria-invalid={Boolean(hostError)} aria-describedby="mcp-address-error" onChange={event => setHost(event.target.value)} onBlur={saveAddress} />
           </SettingsField>
           <SettingsField label="Port" htmlFor="mcp-port">
@@ -196,7 +196,7 @@ export function McpSettings({
         </div>}
       </SettingsCard>
 
-      <SettingsCard title="Access token" description="If set, clients must send Authorization: Bearer <token>. A new token stops the old one, so apps need to connect again.">
+      <SettingsCard title="Access token" description="Like a password for apps. Only apps that have it can connect. After a new token, connect your apps again.">
         <div className="settings-line">
           <Input id="mcp-token" type="password" aria-label="Access token" value={accessToken} placeholder="No token" onChange={event => onAccessTokenChange(event.target.value)} />
           <Button type="button" variant="tertiary" onClick={onAccessTokenRotate}>{tokenActionLabel}</Button>
@@ -204,35 +204,35 @@ export function McpSettings({
         </div>
         {remoteTokenWarning && <p className="omvra-notice omvra-notice--sm omvra-tone-warning">{remoteTokenWarning}</p>}
         <div className="settings-fields">
-          <SettingsField label="Token life (minutes)" htmlFor="mcp-token-ttl">
+          <SettingsField label="Token works for (minutes)" htmlFor="mcp-token-ttl">
             <NumberField id="mcp-token-ttl" min={1} max={1440} value={accessTokenTtlMinutes} isValid={minutes => Number.isInteger(minutes) && minutes >= 1 && minutes <= 1440} error="Enter 1 to 1440 minutes." onChange={onAccessTokenTtlMinutesChange} />
           </SettingsField>
           <SettingsField label="Access" htmlFor="mcp-capability-profile">
             <Select value={capabilityProfile} onValueChange={value => void apply({ mcpCapabilityProfile: value as McpPreferencesShape['mcpCapabilityProfile'] })}>
               <SelectTrigger id="mcp-capability-profile"><SelectValue placeholder="Select access" /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="read_only">Read Only</SelectItem>
-                <SelectItem value="task_write">Task Write</SelectItem>
-                <SelectItem value="admin">Admin</SelectItem>
+                <SelectItem value="read_only">Read only</SelectItem>
+                <SelectItem value="task_write">Read and update tasks</SelectItem>
+                <SelectItem value="admin">Full access</SelectItem>
               </SelectContent>
             </Select>
           </SettingsField>
         </div>
-        <p className="omvra-hint">Token life counts from when the token was last set. Access applies to every connected app, right away.</p>
+        <p className="omvra-hint">The time counts from when the token was made. Access applies to every connected app, right away.</p>
       </SettingsCard>
 
       <SettingsCard title="Other ways to connect">
-        <SettingsField label="Public URL" htmlFor="mcp-address" hint="Use this URL when configuring external agents or tunnels.">
+        <SettingsField label="Public URL" htmlFor="mcp-address" hint="For apps that ask for an address, or when other computers need to reach this one.">
           <CopyField id="mcp-address" label="Public URL" value={address} onChange={onAddressChange} />
         </SettingsField>
         {connections?.localCommand && (
-          <SettingsField label="Local connection" htmlFor="mcp-stdio-command" hint="Use this when your client supports command-based connections. It needs no address or token, and also works while Omvra is closed.">
+          <SettingsField label="Local connection" htmlFor="mcp-stdio-command" hint="For apps that ask for a command. It needs no address or token, and also works while Omvra is closed.">
             <CopyField id="mcp-stdio-command" label="Local connection" value={connections.localCommand} />
           </SettingsField>
         )}
       </SettingsCard>
 
-      <SettingsCard tone="plain" title="Connection health" description="Checks the connection, available capabilities, workspace parity, and recent response performance." control={(
+      <SettingsCard tone="plain" title="Test the connection" description="See if apps can reach Omvra and how fast it answers." control={(
         <Button type="button" variant="tertiary" onClick={onRunHealthCheck} disabled={healthRunning}>{healthRunning ? 'Checking…' : 'Check'}</Button>
       )} />
 
@@ -243,7 +243,7 @@ export function McpSettings({
       <DeleteConfirmDialog
         isOpen={Boolean(removing)}
         title={`Remove ${removing?.name || 'app'} from the list?`}
-        description={`The app can still connect, and then it shows up again. To stop it, ${removing && removing.kind !== 'other' ? `run ${removeCommand(removing.kind)}` : 'remove Omvra in the app’s own MCP settings'}, or turn off connected agents.`}
+        description={`The app can still connect, and then it shows up again. To stop it, ${removing && removing.kind !== 'other' ? `run ${removeCommand(removing.kind)}` : 'remove Omvra in the app’s own MCP settings'}, or turn off Let apps connect.`}
         confirmLabel="Remove"
         onOpenChange={open => { if (!open) setRemoving(null); }}
         onCancel={() => setRemoving(null)}
@@ -270,23 +270,23 @@ function HealthResult({ result, listenerStatus, statusText, restartPending }: {
   restartPending: boolean;
 }) {
   const facts: Array<[string, string]> = [
-    ['Status', result ? (result.ok ? 'OK' : 'Issue found') : listenerStatus?.status === 'running' ? 'On' : statusText.listener],
+    ['Status', result ? (result.ok ? 'OK' : 'Problem found') : listenerStatus?.status === 'running' ? 'On' : statusText.listener],
     ['Connection', statusText.connection],
-    ['Authentication', statusText.authentication],
-    ['Latency', result?.latencyMs === undefined ? 'n/a' : `${result.latencyMs} ms`],
+    ['Access token', statusText.authentication],
+    ['Answer time', result?.latencyMs === undefined ? 'Not known' : `${result.latencyMs} ms`],
   ];
   if (result) facts.push(
-    ['Tools', `${result.toolsAvailable.length} available${result.missingTools.length ? `, missing: ${result.missingTools.join(', ')}` : ''}`],
-    ['Resources', `${result.resourceReadSupported ? 'Supported' : 'Not exposed'}${result.resourcesAvailable.length ? ` (${result.resourcesAvailable.join(', ')})` : ''}`],
-    ['Workspace match', `Counts ${result.countParity ? 'ok' : 'differ'}, keys ${result.requiredKeyParity ? 'ok' : 'differ'}`],
-    ['Median calls', String(result.medianLogicalCalls ?? 'n/a')],
+    ['Actions', `${result.toolsAvailable.length} available${result.missingTools.length ? `, missing: ${result.missingTools.join(', ')}` : ''}`],
+    ['Reading data', `${result.resourceReadSupported ? 'Supported' : 'Not available'}${result.resourcesAvailable.length ? ` (${result.resourcesAvailable.join(', ')})` : ''}`],
+    ['Same data as the app', result.countParity && result.requiredKeyParity ? 'Yes' : 'No'],
+    ['Usual requests per action', String(result.medianLogicalCalls ?? 'Not known')],
   );
   return (
     <SettingsCard title="Latest result">
       <SettingsFacts facts={facts} />
       {result?.errors.length ? (
         <ul role="alert" className="settings-error space-y-1">{result.errors.slice(0, 3).map(error => <li key={error}>{error}</li>)}</ul>
-      ) : <p className="omvra-hint">{restartPending ? 'Restart the connection service to use your changes.' : 'Connection settings applied.'}</p>}
+      ) : <p className="omvra-hint">{restartPending ? 'Restart the connection service to use your changes.' : 'Your settings are in use.'}</p>}
     </SettingsCard>
   );
 }

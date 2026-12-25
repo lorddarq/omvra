@@ -16,10 +16,10 @@ export interface McpStatusText {
 }
 
 const HEALTH_TEXT: Partial<Record<NonNullable<McpHealthCheckResult['connectionStatus']>, string>> = {
-  'auth-error': 'Token refused',
-  'handshake-error': 'No valid answer',
-  'local-ready': 'Local ready',
-  'remote-ready': 'Remote ready',
+  'auth-error': 'Access token refused',
+  'handshake-error': 'Got an answer Omvra doesn’t understand',
+  'local-ready': 'Works on this computer',
+  'remote-ready': 'Works from other computers',
 };
 
 export function describeMcpStatus(input: McpStatusInput, now = Date.now()): McpStatusText {
@@ -37,16 +37,16 @@ function connectionText({ enabled, listener, health }: McpStatusInput) {
   if (!enabled) return 'Off';
   const checked = health?.connectionStatus && HEALTH_TEXT[health.connectionStatus];
   if (checked) return checked;
-  if (listener?.status === 'running') return 'Listener running';
-  if (listener?.status === 'error') return 'Listener error';
-  if (listener?.status === 'starting') return 'Listener starting';
+  if (listener?.status === 'running') return 'Running';
+  if (listener?.status === 'error') return 'Not working';
+  if (listener?.status === 'starting') return 'Starting';
   return health ? 'Unknown' : 'Not checked';
 }
 
 function authenticationText({ token, tokenIssuedAt, tokenTtlMinutes }: McpStatusInput, now: number) {
   if (!token.trim()) return 'None';
   const issuedAt = Date.parse(tokenIssuedAt || '');
-  if (Number.isNaN(issuedAt)) return 'Token set, expiry unknown';
+  if (Number.isNaN(issuedAt)) return 'Set, end time unknown';
   const remaining = issuedAt + tokenTtlMinutes * 60_000 - now;
-  return remaining <= 0 ? 'Token expired' : `Token active, expires in about ${Math.max(1, Math.ceil(remaining / 60_000))} min`;
+  return remaining <= 0 ? 'Expired' : `Works for about ${Math.max(1, Math.ceil(remaining / 60_000))} more min`;
 }

@@ -180,7 +180,7 @@ export const AppMainViews = React.memo(function AppMainViews({
 
   return (
     <div className="flex-1 min-h-0 overflow-hidden">
-      <React.Suspense fallback={<div className="flex h-full items-center justify-center text-sm text-[var(--omvra-color-text-secondary)]" role="status">Loading view...</div>}>
+      <React.Suspense fallback={<div className="flex h-full items-center justify-center text-sm text-[var(--omvra-color-text-secondary)]" role="status">Loading…</div>}>
         {currentView === 'timeline' && (
           <div key={`timeline-${frame.viewRefreshKey}`} ref={frame.timelineContainerRef} className="h-full w-full">
             <TimelineView

@@ -103,7 +103,7 @@ test('runtime profiles reject directory paths before spawning', () => {
     integrationMode: 'codex-app-server-stdio', executablePath: '/tmp',
   }, { workspacePath: '/tmp/workspace', spawnProcess: () => { throw new Error('must not spawn'); } }), error => {
     assert.equal(error.code, 'ACP_RUNTIME_UNAVAILABLE');
-    assert.match(error.message, /must point to an executable file/);
+    assert.match(error.message, /Choose the app’s command, not a folder/);
     return true;
   });
 });

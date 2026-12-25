@@ -1,84 +1,35 @@
-import { ArrowLeft, ArrowRight, Check, RotateCcw, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { AgentClient } from './onboarding/OnboardingScenes';
-import { TourScene, tourGroups, tourSlides as slides } from './onboarding/onboardingTour';
+import { TourScene, tourGroups, tourSlides } from './onboarding/onboardingTour';
+import { TourDialog } from './onboarding/TourDialog';
 import { pickDataFolder } from '../hooks/useDataFolder.ts';
 import { persistOnboardingStatus } from '../utils/onboarding.ts';
+import { Button } from './ui/button';
 
 export function OnboardingDialog({ open, onClose, onStartFirstTask }: { open: boolean; onClose: () => void; onStartFirstTask: () => void }) {
-  const [index, setIndex] = useState(0);
-  // Bumping playKey restarts the current illustration (on every step change and on Replay).
-  const [playKey, setPlayKey] = useState(0);
   const [client, setClient] = useState<AgentClient>('claude-desktop');
-  const dialogRef = useRef<HTMLElement>(null);
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    if (!open) return;
-    previousFocusRef.current = document.activeElement as HTMLElement;
-    setIndex(0);
-    closeButtonRef.current?.focus();
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') { event.preventDefault(); void persistOnboardingStatus('dismissed'); onClose(); }
-      if (event.key === 'ArrowRight') setIndex(value => Math.min(slides.length - 1, value + 1));
-      if (event.key === 'ArrowLeft') setIndex(value => Math.max(0, value - 1));
-      if (event.key === 'Tab') {
-        const focusable = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled)') ?? []);
-        if (!focusable.length) return;
-        const current = focusable.indexOf(document.activeElement as HTMLElement);
-        const next = focusable[(current + (event.shiftKey ? -1 : 1) + focusable.length) % focusable.length];
-        if (current === -1 || (!event.shiftKey && current === focusable.length - 1) || (event.shiftKey && current === 0)) { event.preventDefault(); next.focus(); }
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-      const previousFocus = previousFocusRef.current;
-      const focusTarget = previousFocus?.isConnected && previousFocus !== document.body
-        ? previousFocus
-        : document.querySelector<HTMLElement>('.app-sidebar [aria-label="Settings"]');
-      window.requestAnimationFrame(() => { if (focusTarget?.isConnected) focusTarget.focus(); });
-    };
-  }, [open, onClose]);
-  useEffect(() => { setPlayKey(key => key + 1); }, [index]);
-  if (!open) return null;
-  const slide = slides[index];
-  const finish = () => { void persistOnboardingStatus(index === slides.length - 1 ? 'completed' : 'dismissed'); onClose(); };
-  const startFirstTask = () => { void persistOnboardingStatus('dismissed'); onClose(); onStartFirstTask(); };
+  const leave = (finished = false) => { void persistOnboardingStatus(finished ? 'completed' : 'dismissed'); onClose(); };
+  const startFirstTask = () => { leave(); onStartFirstTask(); };
   const openExistingWorkspace = async () => {
-    if (!await pickDataFolder().catch(() => false)) return;
-    void persistOnboardingStatus('dismissed');
-    onClose();
+    if (await pickDataFolder().catch(() => false)) leave();
   };
-  return <div className="omvra-onboarding-overlay" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) finish(); }}>
-    <section ref={dialogRef} className="omvra-onboarding-dialog omvra-light-surface" role="dialog" aria-modal="true" aria-labelledby="omvra-onboarding-title" aria-describedby="omvra-onboarding-body">
-      <button ref={closeButtonRef} type="button" className="omvra-onboarding-close" aria-label="Close onboarding" onClick={finish}><X size={18} /></button>
-      <div className="omvra-onboarding-gradient" aria-hidden="true" />
-      <div className="omvra-onboarding-content">
-        <div className="omvra-onboarding-visual">
-          <TourScene index={index} playKey={playKey} freezeAt={null} client={client} onClientChange={value => { setClient(value); setPlayKey(key => key + 1); }} />
-          <p className="sr-only">{slide.sentence}</p>
-          {index > 0 && <button type="button" className="omvra-scene-replay" aria-label="Replay illustration" title="Replay" onClick={() => setPlayKey(key => key + 1)}><RotateCcw size={14} aria-hidden="true" /></button>}
+  return (
+    <TourDialog
+      open={open}
+      id="omvra-onboarding"
+      closeLabel="Close the tour"
+      steps={tourSlides}
+      groups={tourGroups}
+      renderScene={({ replay, ...scene }) => <TourScene {...scene} freezeAt={null} client={client} onClientChange={value => { setClient(value); replay(); }} />}
+      coverActions={(
+        <div className="omvra-onboarding-welcome-actions">
+          <Button type="button" className="omvra-onboarding-start" onClick={startFirstTask}><RocketIcon /> Get started</Button>
+          {window.electron?.workspaceFolder && <button type="button" className="omvra-onboarding-secondary" onClick={() => { void openExistingWorkspace(); }}>Open an existing workspace folder</button>}
         </div>
-        <div className="omvra-onboarding-copy">
-          <h2 id="omvra-onboarding-title">{slide.title}</h2>
-          <p id="omvra-onboarding-body">{slide.body}</p>
-          {index === 0 && <div className="omvra-onboarding-welcome-actions"><button type="button" className="omvra-onboarding-start omvra-onboarding-primary" onClick={startFirstTask}><RocketIcon /> Get started</button>{window.electron?.workspaceFolder && <button type="button" className="omvra-onboarding-secondary" onClick={() => { void openExistingWorkspace(); }}>Open an existing workspace folder</button>}</div>}
-        </div>
-      </div>
-      <footer className="omvra-onboarding-footer">
-        <button type="button" className="omvra-onboarding-secondary" onClick={() => setIndex(value => Math.max(0, value - 1))} disabled={index === 0}><ArrowLeft size={15} /> Back</button>
-        <div className="omvra-onboarding-chapters" style={{ visibility: index === 0 ? 'hidden' : undefined }} aria-label={`Step ${index} of ${slides.length - 1}`}>
-          {tourGroups.map(group => <div key={group[0]} className="omvra-onboarding-progress">{group.map(step => <span key={step} className={step === index ? 'is-active' : ''} />)}</div>)}
-        </div>
-        <div className="omvra-onboarding-actions">
-          {index === 0 ? <button type="button" className="omvra-onboarding-secondary" onClick={() => setIndex(1)}>Take a tour <ArrowRight size={15} /></button>
-            : index === slides.length - 1 ? <button type="button" className="omvra-onboarding-primary" onClick={finish}><Check size={15} /> Done</button>
-              : <button type="button" className="omvra-onboarding-primary" onClick={() => setIndex(value => value + 1)}>Next <ArrowRight size={15} /></button>}
-        </div>
-      </footer>
-    </section>
-  </div>;
+      )}
+      onClose={leave}
+    />
+  );
 }
 
 function RocketIcon() {

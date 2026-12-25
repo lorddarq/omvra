@@ -52,7 +52,7 @@ function validateProfileLaunch(profile) {
   }
   try {
     if (fs.statSync(profile.executablePath).isDirectory()) {
-      throw runtimeError('ACP_RUNTIME_UNAVAILABLE', 'Runtime executablePath must point to an executable file, not a directory. For the ChatGPT app, select /Applications/ChatGPT.app/Contents/Resources/codex.');
+      throw runtimeError('ACP_RUNTIME_UNAVAILABLE', 'Choose the app’s command, not a folder. For the ChatGPT app, choose /Applications/ChatGPT.app/Contents/Resources/codex.');
     }
   } catch (error) {
     if (error?.code === 'ACP_RUNTIME_UNAVAILABLE') throw error;
@@ -96,7 +96,7 @@ class JsonLineTransport {
       if (!this.closed) {
         const detail = this.stderr.trim();
         this.logger?.error?.('[agent-runtime:transport] process.exited', { code: code ?? null, hasStderr: Boolean(detail) });
-        this.#fail(runtimeError('ACP_SESSION_INTERRUPTED', `Runtime exited unexpectedly (${code ?? 'unknown'}).${detail ? ` ${detail}` : ''}`), { kind: 'exit', processCode: code ?? null });
+        this.#fail(runtimeError('ACP_SESSION_INTERRUPTED', `The agent app stopped unexpectedly (${code ?? 'unknown'}).${detail ? ` ${detail}` : ''}`), { kind: 'exit', processCode: code ?? null });
       }
     };
     this.child.stdout?.on('data', this.handleStdoutData);
@@ -265,7 +265,7 @@ function requestedModel(profile, requested) {
 function assertAdvertisedModel(model, models) {
   if (!model) return;
   if (!models.some(candidate => candidate.id === model)) {
-    throw runtimeError('ACP_MODEL_UNAVAILABLE', `Preferred model "${model}" is not advertised by the selected runtime.`);
+    throw runtimeError('ACP_MODEL_UNAVAILABLE', `The agent app doesn’t offer the model “${model}”.`);
   }
 }
 

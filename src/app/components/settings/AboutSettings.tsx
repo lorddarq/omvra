@@ -39,7 +39,7 @@ export function AboutSettings() {
             <p className="truncate">Sorin Jurcut</p>
             <p className="omvra-hint">Product Designer</p>
           </div>
-          <LinkButton label="Open contact email" url={CONTACT_EMAIL_URL}><PaperPlaneIcon className="size-4" /></LinkButton>
+          <LinkButton label="Write an email" url={CONTACT_EMAIL_URL}><PaperPlaneIcon className="size-4" /></LinkButton>
           <LinkButton label="Open LinkedIn profile" url={LINKEDIN_URL}><ExternalLink className="size-4" aria-hidden="true" /></LinkButton>
         </div>
       </SettingsCard>

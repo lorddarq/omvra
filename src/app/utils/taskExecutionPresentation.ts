@@ -11,22 +11,22 @@ export function getTaskExecutionPresentation({ binding, taskStatus, loading, aut
   conflict?: boolean;
 }) {
   const turn = agentRuntimeTurnState(binding || undefined);
-  const connection = authenticationRequired ? 'Unauthorized' : conflict ? 'Conflict'
+  const connection = authenticationRequired ? 'Sign-in needed' : conflict ? 'Busy'
     : binding?.state === 'starting' || loading && !binding ? 'Connecting'
       : binding && !['closed', 'failed', 'interrupted'].includes(binding.state) ? 'Connected'
         : binding?.state === 'interrupted' || binding?.state === 'closed' ? 'Disconnected' : 'Unavailable';
   const status = taskStatus === 'done' || binding?.taskExecution?.state === 'complete' ? 'Ended'
-    : waitingForPermission ? 'Waiting for approval'
-      : turn === 'waiting-input' ? 'Waiting for input'
+    : waitingForPermission ? 'Waiting for your permission'
+      : turn === 'waiting-input' ? 'Waiting for your answer'
         : turn === 'cancelling' ? 'Stopping'
           : turn === 'active' ? binding?.taskExecution?.state === 'continuing' ? 'Continuing' : 'Working'
             : turn === 'queued' ? 'Queued' : turn === 'starting' || binding?.state === 'starting' ? 'Starting'
-              : mcpUnavailable ? 'MCP unavailable'
+              : mcpUnavailable ? 'Can’t reach Omvra'
                 : authenticationRequired || blocked || conflict ? 'Blocked'
                   : binding?.state === 'failed' || binding?.taskExecution?.state === 'failed' ? 'Failed'
-                    : binding?.taskExecution?.state === 'outcome-unreconciled' ? 'Outcome needs review'
-                    : binding?.taskExecution?.state === 'batch-finished' ? 'Batch finished'
-                    : taskStatus === 'under-review' || binding?.taskExecution?.state === 'ready-for-review' ? 'Pending review'
+                    : binding?.taskExecution?.state === 'outcome-unreconciled' ? 'Check the result'
+                    : binding?.taskExecution?.state === 'batch-finished' ? 'Finished for now'
+                    : taskStatus === 'under-review' || binding?.taskExecution?.state === 'ready-for-review' ? 'Ready for review'
                       : binding?.state === 'interrupted' ? 'Stopped'
                         : binding?.state === 'closed' ? 'Ended' : 'Idle';
   return { connection, status };

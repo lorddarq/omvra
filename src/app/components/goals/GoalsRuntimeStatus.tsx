@@ -6,7 +6,7 @@ import { GoalsRuntimeStatusSection } from './GoalsInspectorSections';
 import { getExecutionAttentionState } from '../../utils/attention';
 
 function runtimeLabel(state: string): string {
-  return state === 'approval-required' ? 'Approval required' : state === 'evidence-required' ? 'Evidence required' : state === 'permission-denied' ? 'Permission denied' : state === 'ready' ? 'Ready to execute' : state.replaceAll('-', ' ');
+  return state === 'approval-required' ? 'Needs approval' : state === 'evidence-required' ? 'Needs proof' : state === 'permission-denied' ? 'Not allowed' : state === 'ready' ? 'Ready to start' : state.replaceAll('-', ' ');
 }
 
 function runtimeChipClass(state: string): string {
@@ -19,19 +19,19 @@ function runtimeChipClass(state: string): string {
 }
 
 function runtimeDescription(state: string): string {
-  if (state === 'working') return 'An agent is currently executing this Goal.';
-  if (state === 'blocked') return 'Execution is blocked and requires intervention before it can continue.';
-  if (state === 'approval-required') return 'Execution is waiting for the configured approval decision.';
-  if (state === 'evidence-required') return 'Execution is waiting for required evidence.';
-  if (state === 'complete') return 'This execution fulfilled its contract. The Goal can be run again.';
-  if (state === 'abandoned') return 'This execution was abandoned. The Goal can be started again.';
-  return 'The runtime has recorded this execution state for the active Goal revision.';
+  if (state === 'working') return 'An agent is working on this workflow.';
+  if (state === 'blocked') return 'Something is in the way. It needs your help to continue.';
+  if (state === 'approval-required') return 'Waiting for someone to approve.';
+  if (state === 'evidence-required') return 'Waiting for proof that the work is done.';
+  if (state === 'complete') return 'This run is finished. You can run the workflow again.';
+  if (state === 'abandoned') return 'This run was given up. You can start the workflow again.';
+  return 'This is the latest status of the run.';
 }
 
 function workerDelegationDescription(status?: string): string | undefined {
-  if (status === 'required') return 'Subagent recruitment is required. The working agent must create the requested subagents through its own runtime before dependent work proceeds.';
-  if (status === 'blocked') return 'Subagent recruitment failed or was unavailable. The working agent must report a recovery decision before execution can continue.';
-  if (status === 'fulfilled') return 'Requested subagents were reported active or completed by the working agent.';
+  if (status === 'required') return 'The lead agent needs to start its helpers before the next steps can begin.';
+  if (status === 'blocked') return 'The lead agent couldn’t start its helpers. It needs to say how it will continue.';
+  if (status === 'fulfilled') return 'The lead agent’s helpers are working or done.';
   return undefined;
 }
 
@@ -39,7 +39,7 @@ export function GoalsRuntimeStatus({ element, connected, runtimeProjection, onRe
   const executionState = runtimeProjection?.execution?.state;
   const attention = executionState ? getExecutionAttentionState(executionState) : undefined;
   return <GoalsRuntimeStatusSection>
-    {executionState && <div className="mb-4 border-b border-slate-100 pb-4"><div className="flex items-center gap-1"><span>Execution</span><span className={`inline-flex w-fit items-center rounded-full border px-2.5 py-1 text-xs font-semibold capitalize ${compactChipClass(runtimeChipClass(executionState))}`}>{executionState === 'working' ? <LoaderCircle className="mr-1 size-3.5 animate-spin" /> : <CircleDot className="mr-1 size-3.5" />}{attention?.label ?? runtimeLabel(executionState)}</span></div><span className="mt-1 block text-[11px] text-[var(--omvra-color-text-muted)]">{attention?.description ?? runtimeDescription(executionState)}</span>{workerDelegationDescription(runtimeProjection?.execution?.workerDelegationStatus) && <span className="omvra-notice omvra-notice--sm omvra-tone-warning mt-2 block">{workerDelegationDescription(runtimeProjection.execution.workerDelegationStatus)}</span>}{attention && <span className="mt-2 block rounded-md border border-slate-200 bg-slate-50 px-2.5 py-2 text-[11px] text-[var(--omvra-color-text-body)]"><span className="font-semibold text-[var(--omvra-color-text-body)]">Next step: </span>{attention.nextStep}</span>}{onResetExecution && <Button variant="tertiary" size="sm" className="mt-3" type="button" onClick={onResetExecution}>Reset execution</Button>}</div>}
-    {isCompletionElement(element) ? <><div className="flex items-center gap-1"><span>Completion</span><span className={`inline-flex w-fit items-center rounded-full border px-2.5 py-1 text-xs font-semibold capitalize ${compactChipClass(statusChipClass(element.status))}`}><StatusIcon status={element.status} className="mr-1 size-3.5" />{statusLabel(element.status)}</span></div><span className="mt-1 block text-[11px] text-[var(--omvra-color-text-muted)]">{statusDescription(element.status)}</span>{statusNextStep(element.status) && <span className="mt-2 block rounded-md border border-slate-200 bg-slate-50 px-2.5 py-2 text-[11px] font-normal text-[var(--omvra-color-text-body)]"><span className="font-semibold text-[var(--omvra-color-text-body)]">Next step: </span>{statusNextStep(element.status)}</span>}</> : (() => { const readiness = readinessForElement(element, connected); return <><div className="flex items-center gap-1"><span>Readiness</span>{readiness === 'ready' ? <span className="inline-flex items-center" title="Ready for workflow use"><ReadyIcon /></span> : <span className={`inline-flex w-fit items-center rounded-full border px-2.5 py-1 text-xs font-semibold capitalize ${readinessChipClass(readiness)}`}><CircleDot className="mr-1 size-3.5" />{readinessLabel(readiness)}</span>}</div><span className="mt-1 block text-[11px] text-[var(--omvra-color-text-muted)]">{readinessDescription(element, readiness)}</span></>; })()}
+    {executionState && <div className="mb-4 border-b border-slate-100 pb-4"><div className="flex items-center gap-1"><span>This run</span><span className={`inline-flex w-fit items-center rounded-full border px-2.5 py-1 text-xs font-semibold capitalize ${compactChipClass(runtimeChipClass(executionState))}`}>{executionState === 'working' ? <LoaderCircle className="mr-1 size-3.5 animate-spin" /> : <CircleDot className="mr-1 size-3.5" />}{attention?.label ?? runtimeLabel(executionState)}</span></div><span className="mt-1 block text-[11px] text-[var(--omvra-color-text-muted)]">{attention?.description ?? runtimeDescription(executionState)}</span>{workerDelegationDescription(runtimeProjection?.execution?.workerDelegationStatus) && <span className="omvra-notice omvra-notice--sm omvra-tone-warning mt-2 block">{workerDelegationDescription(runtimeProjection.execution.workerDelegationStatus)}</span>}{attention && <span className="mt-2 block rounded-md border border-slate-200 bg-slate-50 px-2.5 py-2 text-[11px] text-[var(--omvra-color-text-body)]"><span className="font-semibold text-[var(--omvra-color-text-body)]">Next step: </span>{attention.nextStep}</span>}{onResetExecution && <Button variant="tertiary" size="sm" className="mt-3" type="button" onClick={onResetExecution}>Reset run</Button>}</div>}
+    {isCompletionElement(element) ? <><div className="flex items-center gap-1"><span>Status</span><span className={`inline-flex w-fit items-center rounded-full border px-2.5 py-1 text-xs font-semibold capitalize ${compactChipClass(statusChipClass(element.status))}`}><StatusIcon status={element.status} className="mr-1 size-3.5" />{statusLabel(element.status)}</span></div><span className="mt-1 block text-[11px] text-[var(--omvra-color-text-muted)]">{statusDescription(element.status)}</span>{statusNextStep(element.status) && <span className="mt-2 block rounded-md border border-slate-200 bg-slate-50 px-2.5 py-2 text-[11px] font-normal text-[var(--omvra-color-text-body)]"><span className="font-semibold text-[var(--omvra-color-text-body)]">Next step: </span>{statusNextStep(element.status)}</span>}</> : (() => { const readiness = readinessForElement(element, connected); return <><div className="flex items-center gap-1"><span>Setup</span>{readiness === 'ready' ? <span className="inline-flex items-center" title="Ready to use"><ReadyIcon /></span> : <span className={`inline-flex w-fit items-center rounded-full border px-2.5 py-1 text-xs font-semibold capitalize ${readinessChipClass(readiness)}`}><CircleDot className="mr-1 size-3.5" />{readinessLabel(readiness)}</span>}</div><span className="mt-1 block text-[11px] text-[var(--omvra-color-text-muted)]">{readinessDescription(element, readiness)}</span></>; })()}
   </GoalsRuntimeStatusSection>;
 }

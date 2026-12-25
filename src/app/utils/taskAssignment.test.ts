@@ -28,7 +28,7 @@ test('collaborative assignment mirrors the orchestrator and trims contributor sc
   assert.equal(value.assigneeId, 'orchestrator');
   assert.equal(value.collaboration?.orchestratorId, 'orchestrator');
   assert.equal(value.collaboration?.contributions[0].scope, 'Verify the interaction');
-  assert.equal(getTaskAssignmentSummary(value, people).accessibleLabel, 'Pericles, orchestrator, plus 1 contributor');
+  assert.equal(getTaskAssignmentSummary(value, people).accessibleLabel, 'Pericles, lead, plus 1 contributor');
 });
 
 test('missing people remain visible in assignment summaries', () => {

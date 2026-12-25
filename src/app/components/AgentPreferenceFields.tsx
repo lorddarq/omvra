@@ -66,7 +66,7 @@ export function AgentPreferenceFields({ idPrefix, agentName, value, operationalI
       <div className="space-y-1">
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1">
-            <Label htmlFor={`${idPrefix}-provider`}>Provider</Label>
+            <Label htmlFor={`${idPrefix}-provider`}>Agent app</Label>
             <NativeSelect
               id={`${idPrefix}-provider`}
               value={provider || ''}
@@ -82,7 +82,7 @@ export function AgentPreferenceFields({ idPrefix, agentName, value, operationalI
               id={`${idPrefix}-model`}
               list={`${idPrefix}-models`}
               value={value.modelPreference || ''}
-              placeholder="Connection default"
+              placeholder="The app’s usual model"
               aria-describedby={`${idPrefix}-model-hint`}
               onChange={event => onChange({ ...value, modelPreference: event.target.value || undefined })}
             />
@@ -90,7 +90,7 @@ export function AgentPreferenceFields({ idPrefix, agentName, value, operationalI
           </div>
         </div>
         <p id={`${idPrefix}-model-hint`} className="omvra-hint">
-          If a project runs on another provider, its default model is used and Omvra warns you before starting.
+          If a project uses another agent app, that app’s usual model is used and Omvra tells you before starting.
         </p>
       </div>
 
@@ -112,8 +112,8 @@ export function AgentPreferenceFields({ idPrefix, agentName, value, operationalI
           ))}
         </ul>
         <p className="omvra-hint">
-          {fromInstructions && skills.length > 0 ? 'Found in the operational instructions. ' : 'Skills named in the instructions are used too. '}
-          {hasByName && `Skills with an icon come from ${provider && provider !== 'acp' ? AGENT_PROVIDER_LABELS[provider] : 'the provider'}, if it has them.`}
+          {fromInstructions && skills.length > 0 ? 'Named in the operational instructions. ' : 'Skills named in the instructions are used too. '}
+          {hasByName && `Skills with an icon come from ${provider && provider !== 'acp' ? AGENT_PROVIDER_LABELS[provider] : 'the agent app'}, if it has them.`}
         </p>
       </div>
       {isAdding && (

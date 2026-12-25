@@ -30,14 +30,14 @@ export const EMPTY_STATES = {
   timelinePeople: {
     picture: 'people',
     title: 'No people',
-    description: 'Add people to plan work by assignee, then switch back here to schedule and review capacity.',
+    description: 'Add the people you work with, then come back to see who does what and when.',
     actionLabel: 'Add a person',
     creates: true,
   },
   timelineUnscheduledProjects: {
     picture: 'tasks',
     title: 'No scheduled work',
-    description: 'Click and drag inside a project row to create the first task on the timeline and assign it to that project.',
+    description: 'Drag across a project’s row to add its first task.',
   },
   timelineUnscheduledPeople: {
     picture: 'tasks',
@@ -46,28 +46,28 @@ export const EMPTY_STATES = {
   },
   milestones: {
     picture: 'milestones',
-    title: 'No roadmap milestones',
-    description: 'Create a milestone to group task work around a project delivery point, then track composition and date risk here.',
+    title: 'No milestones yet',
+    description: 'A milestone is a date your project works towards, like a launch. Create one to see which tasks lead up to it and what might be late.',
     actionLabel: 'Create milestone',
     creates: true,
   },
   milestonesFiltered: {
     picture: 'milestones',
     title: 'No milestones found',
-    description: 'Adjust the roadmap filters or turn on completed work in Settings → Tasks to bring milestones back into view.',
-    actionLabel: 'Reset Filters',
+    description: 'Change the filters, or show completed work in Settings → Tasks, to see more milestones.',
+    actionLabel: 'Reset filters',
     resets: true,
   },
   milestoneRow: {
     picture: 'tasks-small',
     title: 'No linked tasks',
-    description: 'Link tasks to this milestone to show delivery progress and dependency context.',
+    description: 'Link tasks to this milestone to see its progress and what waits for what.',
     actionLabel: 'Link tasks',
   },
   milestoneTasks: {
     picture: 'tasks-small',
     title: 'No linked tasks',
-    description: 'Link tasks to show delivery progress and dependencies.',
+    description: 'Link tasks to see progress and what waits for what.',
     actionLabel: 'Link tasks',
   },
   milestoneStart: {
@@ -79,36 +79,36 @@ export const EMPTY_STATES = {
   milestoneDescription: {
     picture: 'files-small',
     title: 'No description',
-    description: 'Describe what this milestone delivers so tasks and agents share the same goal.',
+    description: 'Say what this milestone delivers, so everyone works towards the same result.',
     actionLabel: 'Add description',
   },
   taskDescription: {
     picture: 'files-small',
     title: 'No description',
-    description: 'Add notes, scope or acceptance details so the task is easier to review and hand off.',
+    description: 'Say what needs to happen and how you’ll know it’s done.',
     actionLabel: 'Add description',
   },
   taskFiles: {
     picture: 'files-small',
     title: 'No files attached',
-    description: 'Source material and supporting files will show up here.',
+    description: 'Files you add to this task show up here.',
     actionLabel: 'Add files',
   },
   /** In the editor, where the button to add files is right above. */
   taskFilesEditor: {
     picture: 'files-small',
     title: 'No files attached',
-    description: 'Add source material, exports and other supporting files to this task.',
+    description: 'Add briefs, designs or anything else this task needs.',
   },
   taskComments: {
     picture: 'comments-small',
     title: 'No comments yet',
-    description: 'Leave context, review notes or handoff details to keep the conversation with the work.',
+    description: 'Leave a question, feedback or an update for the next person.',
   },
   taskDependencies: {
     picture: 'dependencies-small',
     title: 'No dependencies',
-    description: 'Add a task from the same milestone when this one has to wait for it.',
+    description: 'Does this task have to wait for another one? Add it here.',
     actionLabel: 'Add dependency',
   },
   dependenciesNeedMilestone: {
@@ -123,18 +123,18 @@ export const EMPTY_STATES = {
   },
   taskHistory: {
     picture: 'history-small',
-    title: 'No meaningful history yet',
-    description: 'Comments, time logs, attachments and schedule changes don’t create checkpoints.',
+    title: 'No history yet',
+    description: 'Decisions and handovers show up here. Comments, logged time, files and date changes don’t.',
   },
   taskHistoryUnavailable: {
     picture: 'history-small',
-    title: 'Context history unavailable',
-    description: 'Open this workspace in the Omvra desktop app to see task context.',
+    title: 'History isn’t available here',
+    description: 'Open this workspace in the Omvra desktop app to see it.',
   },
   agents: {
     picture: 'people',
     title: 'No agents yet',
-    description: 'Add an agent to describe how it works and give it tasks, or import a profile from a Markdown file.',
+    description: 'An agent is an AI helper you can give tasks to. Add one and describe how it should work, or import a profile you already have.',
     actionLabel: 'Add an agent',
     creates: true,
   },
@@ -167,7 +167,7 @@ export const EMPTY_STATES = {
   contributors: {
     picture: 'people-small',
     title: 'No contributors available',
-    description: 'There is no one this overseer can coordinate yet. Add a person or an agent first.',
+    description: 'There is no other agent to help with this task yet. Add one first.',
   },
 } satisfies Record<string, EmptyStateMessage>;
 

@@ -159,7 +159,7 @@ export function TaskAssignmentPopover({ value, people, onApply, onOpenChange, lo
           <div className="flex min-h-5 items-center justify-between gap-2">
             <Label htmlFor="task-assignee">Assignee</Label>
             {orchestrator?.kind === 'agentic' && (
-              <Badge variant="secondary" className="h-5">Overseer</Badge>
+              <Badge variant="secondary" className="h-5">Lead</Badge>
             )}
           </div>
           <Select value={orchestratorId ?? 'unassigned'} onValueChange={updateOrchestrator} disabled={loading || Boolean(conflictMessage)}>
@@ -192,7 +192,7 @@ export function TaskAssignmentPopover({ value, people, onApply, onOpenChange, lo
               <button
                 ref={triggerRef}
                 type="button"
-                aria-label={canDelegate ? `Contributors: ${contributorLabel}` : 'Contributors unavailable: no agentic assignee'}
+                aria-label={canDelegate ? `Contributors: ${contributorLabel}` : 'Contributors: assign the task to an agent first'}
                 aria-expanded={open}
                 aria-busy={loading}
                 disabled={!canDelegate || loading || Boolean(conflictMessage)}
@@ -200,7 +200,7 @@ export function TaskAssignmentPopover({ value, people, onApply, onOpenChange, lo
               >
                 <span className="flex min-w-0 items-center gap-2 truncate">
                   <AgentIcon className="size-4 shrink-0 text-[var(--omvra-color-text-muted)]" aria-hidden="true" />
-                  <span className="truncate">{canDelegate ? contributorLabel : 'No agentic assignee'}</span>
+                  <span className="truncate">{canDelegate ? contributorLabel : 'Assign an agent first'}</span>
                 </span>
                 <ChevronDown className="size-4 shrink-0 text-[var(--omvra-color-text-muted)]" aria-hidden="true" />
               </button>
@@ -242,7 +242,7 @@ export function TaskAssignmentPopover({ value, people, onApply, onOpenChange, lo
                           />
                           <span className="min-w-0 flex-1">
                             <span className="block truncate font-medium text-[light-dark(#3f3f46,var(--omvra-color-text-body))]">{person.name}</span>
-                            <span className="block truncate text-[11px] text-[var(--omvra-color-text-muted)]">{person.role.trim() || 'Eligible agent'}</span>
+                            <span className="block truncate text-[11px] text-[var(--omvra-color-text-muted)]">{person.role.trim() || 'Can help'}</span>
                           </span>
                         </label>
                       );
@@ -251,7 +251,7 @@ export function TaskAssignmentPopover({ value, people, onApply, onOpenChange, lo
                     )}
                   </div>
                   {!hasEligibleAgents && people.some(person => person.kind === 'agentic') && (
-                    <p className="text-[11px] leading-4 text-[var(--omvra-color-text-secondary)]">Your agents don’t accept work from other agents. Turn on delegation in an agent’s profile.</p>
+                    <p className="text-[11px] leading-4 text-[var(--omvra-color-text-secondary)]">None of your agents can help other agents yet. Turn it on in an agent’s profile.</p>
                   )}
                 </fieldset>
 
@@ -267,7 +267,7 @@ export function TaskAssignmentPopover({ value, people, onApply, onOpenChange, lo
                           <div className="flex min-w-0 items-center gap-2">
                             <div className="min-w-0 flex-1">
                               <div className="truncate text-sm font-medium text-[light-dark(#3f3f46,var(--omvra-color-text-body))]">{person?.name ?? 'Unavailable person'}</div>
-                              <div className="text-[11px] text-[var(--omvra-color-text-muted)]">{person ? (contribution.role === 'subagent' ? 'Subagent' : 'Human contributor') : contribution.personId}</div>
+                              <div className="text-[11px] text-[var(--omvra-color-text-muted)]">{person ? (contribution.role === 'subagent' ? 'Agent' : 'Person') : contribution.personId}</div>
                             </div>
                             <Badge variant="outline" className="shrink-0 capitalize">{contribution.state.replace('-', ' ')}</Badge>
                             <Button variant="ghost" size="icon"
@@ -275,14 +275,14 @@ export function TaskAssignmentPopover({ value, people, onApply, onOpenChange, lo
                               onClick={() => removeContributor(contribution)}
                               disabled={!canRemove}
                               aria-label={`Remove ${person?.name ?? 'unavailable person'} from contributors`}
-                              title={canRemove ? `Remove ${person?.name ?? 'contributor'}` : 'Resolve this contribution in Collaboration before removing it'}
+                              title={canRemove ? `Remove ${person?.name ?? 'contributor'}` : 'Finish or cancel this agent’s work before removing it'}
                             >
                               <X className="size-4" aria-hidden="true" />
                             </Button>
                           </div>
                           {roleProvidesScope ? (
                             <div className="mt-3 rounded-lg bg-ink/[0.025] px-3 py-2">
-                              <div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--omvra-color-text-muted)]">Scope from role</div>
+                              <div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--omvra-color-text-muted)]">Part taken from the role</div>
                               <div className="mt-0.5 text-xs leading-5 text-[var(--omvra-color-text-body)]">{person!.role.trim()}</div>
                             </div>
                           ) : (
@@ -292,24 +292,24 @@ export function TaskAssignmentPopover({ value, people, onApply, onOpenChange, lo
                                 id={`contribution-scope-${contribution.id}`}
                                 value={contribution.scope}
                                 onChange={event => updateScope(contribution.id, event.target.value)}
-                                placeholder="Define this contributor's task-specific responsibility"
+                                placeholder="What this agent does on this task"
                                 aria-invalid={!contribution.scope.trim()}
                                 aria-describedby={!contribution.scope.trim() ? `contribution-scope-error-${contribution.id}` : undefined}
                                 className="mt-1"
                               />
                               {!contribution.scope.trim() && (
-                                <p id={`contribution-scope-error-${contribution.id}`} className="mt-1 text-[11px] text-red-600">Scope is required when the contributor has no reusable role.</p>
+                                <p id={`contribution-scope-error-${contribution.id}`} className="mt-1 text-[11px] text-red-600">Say what this agent should do, because it has no role to go by.</p>
                               )}
                             </>
                           )}
                           {!person && (
-                            <p className="mt-1 text-[11px] text-red-600">This person is unavailable. Remove the pending contribution or restore the person before applying.</p>
+                            <p className="mt-1 text-[11px] text-red-600">This agent was deleted. Remove it from the task to continue.</p>
                           )}
                           {person?.kind === 'agentic' && person.availableForSubagentDelegation !== true && (
-                            <p className="mt-1 text-[11px] text-amber-700">Unavailable for new delegation. Existing work is preserved.</p>
+                            <p className="mt-1 text-[11px] text-amber-700">Can’t take new work from other agents. Work it already has is kept.</p>
                           )}
                           {person?.kind === 'human' && (
-                            <p className="mt-1 text-[11px] text-red-600">Human contributors are not supported. Remove this contribution before applying.</p>
+                            <p className="mt-1 text-[11px] text-red-600">Only agents can be contributors. Remove this person to continue.</p>
                           )}
                           {!canRemove && (
                             <p className="mt-1 text-[11px] text-[var(--omvra-color-text-secondary)]">Resolve {contribution.state.replace('-', ' ')} work in Collaboration before removing it.</p>
@@ -331,7 +331,7 @@ export function TaskAssignmentPopover({ value, people, onApply, onOpenChange, lo
       </div>
 
       {hasActiveContributions && (
-        <p className="text-[11px] leading-4 text-[var(--omvra-color-text-secondary)]">Resolve active contributor work before changing the assignee.</p>
+        <p className="text-[11px] leading-4 text-[var(--omvra-color-text-secondary)]">Finish the contributors’ work before you change the assignee.</p>
       )}
       {conflictMessage && (
         <div role="alert" className="omvra-notice omvra-notice--sm omvra-tone-warning flex items-center justify-between gap-3">

@@ -37,7 +37,7 @@ export function buildTaskPdfExportHtml(input: TaskPdfExportInput): string {
       { title: 'Summary', body: renderFieldsSection(input.summaryFields) },
       { title: 'Description', body: renderMarkdownSection(description) },
       { title: 'Load', body: renderFieldsSection(input.loadFields) },
-      { title: 'Dependencies', body: renderListSection(input.dependencies, 'No roadmap dependencies.') },
+      { title: 'Dependencies', body: renderListSection(input.dependencies, 'No dependencies.') },
       { title: 'Attachments', body: renderListSection(input.attachments, 'No attachments.') },
       { title: 'Comments', body: renderCommentsSection(input.comments) },
     ],

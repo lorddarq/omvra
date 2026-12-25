@@ -8,7 +8,7 @@ const event=id=>({kind:'event',binding:binding(),event:{id,type:'tool'}});
 test('quiet/max-wait aggregation, rate limiting and modal suppression use bounded queues',()=>{
  const f=fixture();for(let i=0;i<10000;i++)f.scheduler.accept(event(String(i)));
  assert.equal(f.scheduler.diagnostics().pending,1);assert.ok(f.scheduler.diagnostics().seen<=LIMITS.seen);
- f.tick(1999);assert.equal(f.sent.length,0);f.tick(1);assert.equal(f.sent.length,1);assert.equal(f.sent[0].safeSummary,'Agent activity updated');
+ f.tick(1999);assert.equal(f.sent.length,0);f.tick(1);assert.equal(f.sent.length,1);assert.equal(f.sent[0].safeSummary,'News from an agent');
  for(let i=0;i<6;i++){f.scheduler.accept(event('continuous-'+i));f.tick(1000);}assert.equal(f.sent.length,2);
  f.scheduler.accept(event('drop'));f.visible(true);f.tick(6000);assert.equal(f.sent.length,2);
  f.visible(false);f.scheduler.accept(event('later'));f.scheduler.dispose();assert.deepEqual(f.scheduler.diagnostics(),{pending:0,seen:0,timers:0});f.tick(10000);assert.equal(f.sent.length,2);

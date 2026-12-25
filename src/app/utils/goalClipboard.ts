@@ -22,14 +22,14 @@ export function formatGoalDetailsForClipboard({
   notes,
 }: GoalClipboardDetails): string {
   const lines = [
-    `Goal: ${title}`,
+    `Workflow: ${title}`,
     `ID: ${goalId}`,
     `Revision: ${revision ?? 0}`,
     `Status: ${status || 'Draft'}`,
-    `Overseer: ${overseerLabel || 'Unassigned'}`,
+    `Lead agent: ${overseerLabel || 'Unassigned'}`,
     `Agents: ${agentLabels.length ? agentLabels.join(', ') : 'None'}`,
-    `Deliverables: ${deliverableLabels.length ? deliverableLabels.join(', ') : 'None'}`,
-    `Nodes: ${nodeCount ?? 0}`,
+    `Results: ${deliverableLabels.length ? deliverableLabels.join(', ') : 'None'}`,
+    `Steps: ${nodeCount ?? 0}`,
   ];
   if (notes?.trim()) lines.push(`Notes: ${notes.trim()}`);
   return lines.join('\n');

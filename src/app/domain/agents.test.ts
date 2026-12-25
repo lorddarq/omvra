@@ -37,7 +37,7 @@ test('a session belongs to the agent of its attempt, and the newest one per task
 test('an agent running a Goal is working too', () => {
   const goals = [{ id: 'g', title: 'Weekly report', elements: [{ id: 'e', assigneeId: 'nora' }] }] as unknown as GoalRecord[];
   const entry = build([session('1', undefined, 'ready', 'active', { kind: 'goal-node', taskId: undefined, goalId: 'g', goalElementId: 'e' })], none, goals)[2];
-  assert.deepEqual([entry.state, entry.work[0].title, entry.work[0].detail], ['working', 'Weekly report', 'Goal · Active execution']);
+  assert.deepEqual([entry.state, entry.work[0].title, entry.work[0].detail], ['working', 'Weekly report', 'Workflow · Working']);
 });
 
 test('agents are grouped and searched, and not sorted by state while that is unknown', () => {
@@ -64,7 +64,7 @@ test('report totals equal the sum of the agents, with the share of sessions that
   assert.match(buildAgentReportHtml(report, { include: ['summary'], names: true }), /3 of 4/);
   assert.doesNotMatch(buildAgentReportHtml(report, { include: ['summary', 'open', 'done'], names: false }), /Edgar|Ted|Nora/);
   const one = buildAgentReportHtml(buildAgentsReport({ ...source, agentId: 'nora' }), { include: ['summary'], names: true });
-  assert.match(one, /Provider<\/div>\s*<div class="value">Not set/);
+  assert.match(one, /Agent app<\/div>\s*<div class="value">Not set/);
   assert.equal(buildAgentsReport({ ...source, history: 'failed' }).total.tokens, 'Unavailable');
 });
 

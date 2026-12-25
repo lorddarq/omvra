@@ -35,13 +35,13 @@ function chooseModel({ requestedModel, assignee, profile, observation, connectio
   const result = (effective, source, selected = null) => ({ requested, preferred, preferredProvider, effective, source, selected, blockers, warnings });
 
   if (requested) {
-    if (connectionChecked && models.length && !advertised(requested)) blockers.push({ code: 'ACP_MODEL_UNSUPPORTED', message: `Requested model "${requested}" is not advertised by the selected runtime.` });
-    else if (!models.length) warnings.push({ code: 'ACP_MODEL_UNVERIFIED', message: 'The runtime did not advertise a model list; the requested model will be verified at session configuration.' });
+    if (connectionChecked && models.length && !advertised(requested)) blockers.push({ code: 'ACP_MODEL_UNSUPPORTED', message: `The agent app doesn’t offer the model “${requested}”.` });
+    else if (!models.length) warnings.push({ code: 'ACP_MODEL_UNVERIFIED', message: 'The agent app doesn’t list its models, so Omvra checks the model when work starts.' });
     return result(requested, 'task', requested);
   }
 
   const name = text(assignee?.name) || 'This agent';
-  const instead = fallback ? `${fallback} will be used instead.` : 'The connection’s default model will be used instead.';
+  const instead = fallback ? `${fallback} will be used instead.` : 'The app’s usual model will be used instead.';
   // An ACP agent can front any provider, so its own model list decides, not its type.
   const otherProvider = preferredProvider && connectionProvider && preferredProvider !== connectionProvider
     && !(connectionProvider === 'acp' && preferred && advertised(preferred));

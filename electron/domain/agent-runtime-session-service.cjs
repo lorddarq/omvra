@@ -190,7 +190,7 @@ function createAgentRuntimeSessionService({
       return { ok: true, idempotent: true, binding: clone(existing) };
     }
     const active = bindings.find(item => ACTIVE_STATES.has(item.turn?.state));
-    if (active) return failure('ACP_EXECUTION_ALREADY_ACTIVE', 'Another runtime session is already active. Open its supervision before starting new work.', { bindingId: active.id, binding: safeBinding(active) });
+    if (active) return failure('ACP_EXECUTION_ALREADY_ACTIVE', 'Another agent is already working. Open its session, or wait until it’s done.', { bindingId: active.id, binding: safeBinding(active) });
     const timestamp = now();
     const normalizedTurn = normalizeTurn(input.turn, null, timestamp);
     if (!normalizedTurn.ok) return normalizedTurn;

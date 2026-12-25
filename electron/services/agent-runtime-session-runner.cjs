@@ -121,7 +121,7 @@ function createAgentRuntimeSessionRunner({
   const activeTurn = async () => ((await listSessions(store, { limit: 100, activeOnly: true }))?.bindings || []).find(binding => ACTIVE_TURN_STATES.has(turnStateFor(binding)));
   const activeTurnFailure = binding => failure(
     'ACP_EXECUTION_ALREADY_ACTIVE',
-    'Another task turn is already active. Open its supervision before starting new work.',
+    'Another agent is already working. Open its session, or wait until it’s done.',
     { bindingId: binding.id, turnId: binding.turn?.id, binding: safeBinding(binding) },
   );
 

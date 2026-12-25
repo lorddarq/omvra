@@ -319,7 +319,7 @@ export async function exportPdfDocument({
 
     if (!result.success && !result.canceled) {
       toast.error('PDF export failed', {
-        description: result.error || `Could not export this ${entityLabel} as a PDF.`,
+        description: result.error || `Omvra couldn’t save this ${entityLabel} as a PDF. Try again.`,
         duration: 10_000,
         closeButton: true,
       });
@@ -329,8 +329,8 @@ export async function exportPdfDocument({
     const missingHandler = message.includes("No handler registered for 'tasks/export-pdf'");
     toast.error('PDF export failed', {
       description: missingHandler
-        ? 'PDF export is available, but Omvra needs to restart once to load the new Electron export handler.'
-        : message || `Could not export this ${entityLabel} as a PDF.`,
+        ? 'Restart Omvra once, then export again.'
+        : message || `Omvra couldn’t save this ${entityLabel} as a PDF. Try again.`,
       duration: 10_000,
       closeButton: true,
     });

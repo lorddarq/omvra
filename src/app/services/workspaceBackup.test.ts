@@ -168,7 +168,7 @@ test('workspace JSON restore preserves runtime configuration and warns that sess
   assert.deepEqual(repaired.electronStoreSnapshot['omvra.agentRuntimeObservations.v1'], electronStore['omvra.agentRuntimeObservations.v1']);
   assert.equal(repaired.electronStoreSnapshot['omvra.acpSessionBindings.v1'], undefined);
   assert.equal(repaired.electronStoreSnapshot['omvra.acpSessionEvents.v1'], undefined);
-  assert.ok(repaired.warnings.some(warning => warning.includes('does not restore agent session history')));
+  assert.ok(repaired.warnings.some(warning => warning.includes('doesn’t include agent history')));
 });
 
 test('workspace backup preserves valid collaboration extensions and omits invalid delegation', () => {
@@ -364,7 +364,7 @@ test('workspace backup preserves shared MCP and UI task relationships and agent 
   assert.equal(repaired.people[0].agentOperationalInstructions, 'Run the smallest complete verification.');
 });
 
-test('workspace backup preserves Goal graphs and rejects duplicate Goal or element ids', () => {
+test('workspace backup preserves Goal graphs and rejects same step twices', () => {
   const goal = {
     id: 'goal_1',
     title: 'Preserve graph',
@@ -408,7 +408,7 @@ test('workspace backup preserves Goal graphs and rejects duplicate Goal or eleme
   );
 
   assert.equal(invalid.ok, false);
-  assert.match(invalid.error || '', /duplicate Goal id/);
+  assert.match(invalid.error || '', /same workflow twice/);
 });
 
 test('workspace backup preserves deliverable contracts and separate supporting artifact nodes', () => {

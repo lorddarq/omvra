@@ -312,10 +312,10 @@ function restartMcpServer() {
 
 async function ensureMcpServerReady() {
   if (!shouldStartMcpServer()) {
-    return { ok: false, error: 'ACP_MCP_UNAVAILABLE', message: 'MCP agent access is disabled. Enable it before starting ACP work.' };
+    return { ok: false, error: 'ACP_MCP_UNAVAILABLE', message: 'Connected apps are turned off, so the agent can’t reach your tasks. Turn on “Let apps connect” in Settings → Connected apps.' };
   }
   if (mcpRuntimeState.status === 'error') {
-    return { ok: false, error: 'ACP_MCP_UNAVAILABLE', message: mcpRuntimeState.error || 'The Omvra MCP server failed to start.' };
+    return { ok: false, error: 'ACP_MCP_UNAVAILABLE', message: mcpRuntimeState.error || 'Omvra’s connection service didn’t start. Check Settings → Connected apps.' };
   }
   if (!mcpHttpServer) restartMcpServer();
   const readiness = await waitForMcpHttpServerReady(mcpHttpServer);

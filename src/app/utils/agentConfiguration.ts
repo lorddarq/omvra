@@ -39,15 +39,15 @@ export function buildAgentConfigurationFile(people: Person[], exportedAt = new D
 
 export function parseAgentConfigurationFile(value: unknown): { ok: true; agents: PortableAgentConfiguration[] } | { ok: false; error: string } {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return { ok: false, error: 'This file does not contain agent configurations.' };
+    return { ok: false, error: 'There are no agent profiles in this file.' };
   }
 
   const candidate = value as Record<string, unknown>;
   if (candidate.kind !== AGENT_CONFIGURATION_KIND || candidate.version !== AGENT_CONFIGURATION_VERSION) {
-    return { ok: false, error: 'This file is not a supported Omvra agent configuration export.' };
+    return { ok: false, error: 'This isn’t a file of agent profiles from Omvra.' };
   }
   if (!Array.isArray(candidate.agents)) {
-    return { ok: false, error: 'The agent configuration export must contain an agents array.' };
+    return { ok: false, error: 'This file has no list of agents.' };
   }
 
   const ids = new Set<string>();
@@ -70,7 +70,7 @@ export function parseAgentConfigurationFile(value: unknown): { ok: true; agents:
       return { ok: false, error: 'Operational instructions must be text.' };
     }
     if (agent.availableForSubagentDelegation !== undefined && typeof agent.availableForSubagentDelegation !== 'boolean') {
-      return { ok: false, error: 'Subagent delegation availability must be true or false.' };
+      return { ok: false, error: '“Can help other agents” in this file must be true or false.' };
     }
 
     const id = typeof agent.id === 'string' ? agent.id.trim() : undefined;

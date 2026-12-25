@@ -8,7 +8,7 @@ export function buildArtifactOptions(tasks: Task[], milestones: ProjectMilestone
   return [
     ...tasks.filter(task => !task.archived).map(task => ({ value: `task:${task.id}`, label: `Task · ${task.title}`, searchText: task.title, artifactType: 'task' as const, artifactId: task.id })),
     ...milestones.filter(milestone => !milestone.archived).map(milestone => ({ value: `milestone:${milestone.id}`, label: `Milestone · ${milestone.title}`, searchText: milestone.title, artifactType: 'milestone' as const, artifactId: milestone.id })),
-    ...goals.filter(goal => goal.id !== activeGoalId).map(goal => ({ value: `goal:${goal.id}`, label: `Goal · ${goal.title}`, searchText: goal.title, artifactType: 'goal' as const, artifactId: goal.id })),
+    ...goals.filter(goal => goal.id !== activeGoalId).map(goal => ({ value: `goal:${goal.id}`, label: `Workflow · ${goal.title}`, searchText: goal.title, artifactType: 'goal' as const, artifactId: goal.id })),
   ];
 }
 

@@ -118,7 +118,7 @@ export interface LoadChange {
 
 /** Says how a load changes, before anything is saved. Null when it does not. */
 export function describeLoadChange(before: PersonLoad, after: PersonLoad, name?: string): LoadChange | null {
-  const parts = ([['execution', 'execution load'], ['pipeline', 'pipeline load']] as const)
+  const parts = ([['execution', 'load now'], ['pipeline', 'load coming up']] as const)
     .filter(([key]) => before[key] !== after[key])
     .map(([key, label]) => `${label} goes from ${before[key]}% to ${after[key]}%${isOverCapacity(after[key]) ? ', which is over capacity' : ''}`);
   if (parts.length === 0) return null;

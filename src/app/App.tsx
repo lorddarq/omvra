@@ -10,8 +10,8 @@ import { WorkspaceStoreProvider, useWorkspaceSelector } from './store/workspaceS
 import { Toaster } from './components/ui/sonner';
 import { DataFolderDialogs } from './components/dialogs/DataFolderDialogs';
 import { OnboardingDialog } from './components/OnboardingDialog.tsx';
-import { hasCompletedOnboarding } from './utils/onboarding.ts';
-import { Profiler, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { getFirstWindow, persistWhatsNewSeen } from './utils/onboarding.ts';
+import { lazy, Profiler, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Person, ProjectMilestone, Task, TimelineSwimlane } from './types.ts';
 import { AgentSessionSupervisorProvider } from './components/AgentSessionSupervisor';
 import { usePerformanceLogging } from './hooks/usePerformanceLogging.ts';
@@ -19,24 +19,43 @@ import { recordReactCommit } from './services/performanceLogging.ts';
 import { areShallowValuesEqual } from './store/workspaceSelectors.ts';
 import { OnboardingChecklist } from './components/OnboardingChecklist.tsx';
 
+// Shown once per release, so its scenes stay out of the start of the app.
+const WhatsNewDialog = lazy(() => import('./components/whatsNew/WhatsNewDialog').then(module => ({ default: module.WhatsNewDialog })));
+
 function AppContent({ performanceLoggingEnabled }: { performanceLoggingEnabled: boolean }) {
   const appShell = useAppShell();
   const [onboardingOpen, setOnboardingOpen] = useState(false);
-  const onboardingHandledRef = useRef(false);
-  const closeOnboarding = useCallback(() => { onboardingHandledRef.current = true; setOnboardingOpen(false); }, []);
+  const [whatsNewOpen, setWhatsNewOpen] = useState(false);
+  const firstWindowHandledRef = useRef(false);
+  const closeOnboarding = useCallback(() => setOnboardingOpen(false), []);
+  const closeWhatsNew = useCallback(() => { void persistWhatsNewSeen(); setWhatsNewOpen(false); }, []);
 
   useEffect(() => {
-    if (!appShell.isHydrated || onboardingHandledRef.current) return;
+    if (!appShell.isHydrated || firstWindowHandledRef.current) return;
     let cancelled = false;
-    void hasCompletedOnboarding().then(completed => { if (!cancelled && !completed) setOnboardingOpen(true); else onboardingHandledRef.current = true; });
+    void getFirstWindow().then(first => {
+      if (cancelled || firstWindowHandledRef.current) return;
+      firstWindowHandledRef.current = true;
+      if (first === 'whats-new') setWhatsNewOpen(true);
+      if (first !== 'onboarding') return;
+      // Everything is new to a new user, so the tour is enough.
+      void persistWhatsNewSeen();
+      setOnboardingOpen(true);
+    });
     return () => { cancelled = true; };
-  }, [appShell.isHydrated, appShell.panelsProps.adminActions]);
+  }, [appShell.isHydrated]);
 
   useEffect(() => {
     if (!appShell.isHydrated) return;
-    const replay = () => { appShell.panelsProps.adminActions.onClosePreferences(); setOnboardingOpen(true); };
-    window.addEventListener('omvra:replay-onboarding', replay);
-    return () => window.removeEventListener('omvra:replay-onboarding', replay);
+    const { onClosePreferences } = appShell.panelsProps.adminActions;
+    const replayOnboarding = () => { onClosePreferences(); setWhatsNewOpen(false); setOnboardingOpen(true); };
+    const showWhatsNew = () => { onClosePreferences(); setOnboardingOpen(false); setWhatsNewOpen(true); };
+    window.addEventListener('omvra:replay-onboarding', replayOnboarding);
+    window.addEventListener('omvra:show-whats-new', showWhatsNew);
+    return () => {
+      window.removeEventListener('omvra:replay-onboarding', replayOnboarding);
+      window.removeEventListener('omvra:show-whats-new', showWhatsNew);
+    };
   }, [appShell.isHydrated, appShell.panelsProps.adminActions]);
 
   if (!appShell.isHydrated) {
@@ -85,7 +104,7 @@ function AppContent({ performanceLoggingEnabled }: { performanceLoggingEnabled: 
               `}</style>
             </g>
           </svg>
-          Loading workspace...
+          Opening your workspace…
         </span>
       </div>
     );
@@ -119,7 +138,7 @@ function AppContent({ performanceLoggingEnabled }: { performanceLoggingEnabled: 
       <OnboardingChecklist
         tasks={appShell.panelsProps.workspace.tasks}
         people={appShell.panelsProps.workspace.people}
-        visible={!onboardingOpen}
+        visible={!onboardingOpen && !whatsNewOpen}
         onAddTask={appShell.onboardingActions.onAddTask}
         onOpenPeople={appShell.onboardingActions.onOpenPeople}
         onOpenAgents={appShell.onboardingActions.onOpenAgents}
@@ -130,6 +149,7 @@ function AppContent({ performanceLoggingEnabled }: { performanceLoggingEnabled: 
         onClose={closeOnboarding}
         onStartFirstTask={appShell.onboardingActions.onAddTask}
       />
+      {whatsNewOpen && <Suspense fallback={null}><WhatsNewDialog onClose={closeWhatsNew} /></Suspense>}
     </>
   );
 }

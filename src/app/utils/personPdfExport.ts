@@ -82,12 +82,12 @@ export function buildPersonExport({ person, tasks, projects, statusColumns, load
     exportedAt,
     projectLabels: [...new Set(assignedTasks.flatMap(projectLabelsOf))],
     summaryFields: [
-      { label: 'Type', value: person.kind === 'agentic' ? 'Agent' : 'Human' },
+      { label: 'Type', value: person.kind === 'agentic' ? 'Agent' : 'Person' },
       { label: 'Role', value: person.role || DEFAULT_PERSON_ROLE },
       { label: 'Assigned Tasks', value: assignedTasks.length },
-      { label: 'Execution Load', value: `${load.execution}%` },
-      { label: 'Pipeline Load', value: `${load.pipeline}%` },
-      { label: 'Load Points', value: `${assignedTasks.reduce((sum, task) => sum + getTaskLoadPoints(task), 0).toFixed(1)} / ${PERSON_CAPACITY_POINTS}` },
+      { label: 'Load now', value: `${load.execution}%` },
+      { label: 'Load coming up', value: `${load.pipeline}%` },
+      { label: 'Load points', value: `${assignedTasks.reduce((sum, task) => sum + getTaskLoadPoints(task), 0).toFixed(1)} / ${PERSON_CAPACITY_POINTS}` },
     ],
     assignedTasks: rows.map(({ task, statusLabel }) => buildPersonTaskExportListItem(task, { statusLabel, projectLabels: projectLabelsOf(task) })),
   });

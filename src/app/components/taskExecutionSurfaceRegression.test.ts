@@ -35,7 +35,7 @@ test('[Task Execution] a blocked task keeps its primary action visible and disab
   const source = readComponent('TaskExecutionAction.tsx');
   assert.match(
     source,
-    /blockers\.length > 0 && !turnInFlight && <ExecutionNotice tone=\{taskAlreadyComplete \? 'warning' : 'danger'\} title=\{taskAlreadyComplete \? 'Task already complete' : 'Action needed before work starts'\}/,
+    /blockers\.length > 0 && !turnInFlight && <ExecutionNotice tone=\{taskAlreadyComplete \? 'warning' : 'danger'\} title=\{taskAlreadyComplete \? 'This task is already done' : 'Something is needed before work can start'\}/,
     'Task Execution must surface a named blocking reason (task-already-complete vs. generic blocker) rather than a silent disabled control',
   );
   assert.match(
@@ -62,7 +62,7 @@ test('[Task Execution] a failed run surfaces an explicit danger notice naming th
 test('[Task Execution] the simplified modal retains diagnostics and anchors requests above the composer', () => {
   const source = readComponent('TaskExecutionAction.tsx');
   assert.match(source, /title=\{task.title\}>\{task.title\}/);
-  assert.match(source, /<dt>Connection<\/dt>/);
+  assert.match(source, /<dt>Agent app<\/dt>/);
   assert.match(source, /<dt>Folder<\/dt>/);
   assert.ok(source.indexOf('<TerminalRequest') < source.indexOf('<TaskSessionComposer'));
   assert.match(source, /messagesOff = [^;]*pendingRequests\.length > 0/);

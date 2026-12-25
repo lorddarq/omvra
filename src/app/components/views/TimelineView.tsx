@@ -254,7 +254,7 @@ export function TimelineView({
       return people.map(person => ({
         id: person.id,
         name: person.name,
-        subtitle: `${person.role} • ${person.kind === 'agentic' ? 'Agentic' : 'Human'}`,
+        subtitle: `${person.role} • ${person.kind === 'agentic' ? 'Agent' : 'Person'}`,
         color: person.color || '#3b82f6', // Default blue if no color
       }));
     }

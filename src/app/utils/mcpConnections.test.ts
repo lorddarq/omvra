@@ -42,7 +42,7 @@ test('an app says what it needs to get back in', () => {
   assert.equal(label(status({ port: 3457 })), 'Needs new address');
   assert.equal(label(status({}, { configured: true, expired: true })), 'Token expired');
   assert.equal(label(status({}, { configured: true, issuedAt: '2026-01-01T11:00:00.000Z' })), 'Needs new token');
-  assert.equal(label(status(), { id: 'claude-code', name: 'Claude Code', kind: 'claude', reason: 'unauthorized', at: '2026-01-01T10:01:00.000Z' }), 'Refused');
+  assert.equal(label(status(), { id: 'claude-code', name: 'Claude Code', kind: 'claude', reason: 'unauthorized', at: '2026-01-01T10:01:00.000Z' }), 'Turned away');
 });
 
 test('says who is using the service now', () => {

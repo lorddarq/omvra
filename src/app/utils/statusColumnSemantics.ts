@@ -41,10 +41,10 @@ export function getRoadmapStageProgress(stage: RoadmapStage): number {
 }
 
 export const LOAD_CLASSIFICATIONS: Array<{ value: LoadClassification; label: string }> = [
-  { value: 'open-tasks', label: 'Open tasks' },
+  { value: 'open-tasks', label: 'Not started' },
   { value: 'in-progress', label: 'In progress' },
   { value: 'in-review', label: 'In review' },
-  { value: 'none', label: 'No load' },
+  { value: 'none', label: 'Not counted' },
 ];
 
 export const ROADMAP_STAGES: Array<{ value: RoadmapStage; label: string }> = [
@@ -52,5 +52,5 @@ export const ROADMAP_STAGES: Array<{ value: RoadmapStage; label: string }> = [
   { value: 'in-progress', label: 'In progress' },
   { value: 'in-review', label: 'In review' },
   { value: 'complete', label: 'Complete' },
-  { value: 'excluded', label: 'Excluded' },
+  { value: 'excluded', label: 'Not counted' },
 ];

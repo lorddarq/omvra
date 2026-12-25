@@ -50,7 +50,7 @@ export function useAppUpdateState({
             ...previous,
             supported: false,
             packaged: Boolean(window.electron?.app),
-            error: 'Could not load update state.',
+            error: 'Omvra couldn’t check for updates. Try again.',
             status: 'error',
           }));
         }
@@ -96,7 +96,7 @@ export function useAppUpdateState({
       setUpdateState(previous => ({
         ...previous,
         status: 'error',
-        error: 'Could not check for updates.',
+        error: 'Omvra couldn’t check for updates. Check your internet connection and try again.',
       }));
     }
   };
@@ -111,7 +111,7 @@ export function useAppUpdateState({
       setUpdateState(previous => ({
         ...previous,
         status: 'error',
-        error: 'Could not start the update download.',
+        error: 'The download didn’t start. Try again.',
       }));
     }
   };
@@ -159,14 +159,14 @@ export function useAppUpdateState({
         setUpdateState(previous => ({
           ...previous,
           status: 'error',
-          error: result.error || 'Could not start the installer.',
+          error: result.error || 'The update didn’t start installing. Try again.',
         }));
       }
     } catch {
       setUpdateState(previous => ({
         ...previous,
         status: 'error',
-        error: 'Could not start the installer.',
+        error: 'The update didn’t start installing. Try again.',
       }));
     }
   };

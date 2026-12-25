@@ -39,7 +39,7 @@ export function buildAgentReportHtml(report: AgentsReport, { include, names }: P
   const title = agent ? (names ? agent.name : 'One agent') : 'All agents';
   const setup = agent && names ? [
     { label: 'Role', value: agent.role },
-    { label: 'Provider', value: agent.providerPreference ? AGENT_PROVIDER_LABELS[agent.providerPreference] : 'Not set' },
+    { label: 'Agent app', value: agent.providerPreference ? AGENT_PROVIDER_LABELS[agent.providerPreference] : 'Not set' },
     { label: 'Model', value: agent.modelPreference || 'Not set' },
     { label: 'Preferred skills', value: agent.preferredSkills?.join(', ') || 'None' },
   ] : [];
@@ -60,7 +60,7 @@ export function buildAgentReportHtml(report: AgentsReport, { include, names }: P
           { label: 'Tasks', value: `${total.led} led, ${total.helped} helped on` },
           { label: 'Logged time', value: total.logged },
           { label: 'Estimated tokens', value: total.tokens },
-          { label: 'Sessions that reported their use', value: total.reporting === '–' ? 'None to count' : total.reporting },
+          { label: 'Sessions that said how much they used', value: total.reporting === '–' ? 'None to count' : total.reporting },
         ]),
       }] : []),
       ...(agent ? [] : [{ title: 'Use by agent', body: renderAgentsTable(report, names) }]),

@@ -58,6 +58,6 @@ test('specialist research and implementation templates orchestrate multiple agen
     assert.ok(workflow.elements.filter(element => element.type === 'agent').length >= minimum, `${templateId} should orchestrate at least ${minimum} agents`);
   });
 
-  assert.equal(GOAL_TEMPLATES.find(template => template.id === 'ship-product-release')?.title, 'Release an existing product version');
-  assert.equal(GOAL_TEMPLATES.find(template => template.id === 'release-new-feature')?.title, 'Design, build, and release a feature in an existing product');
+  assert.equal(GOAL_TEMPLATES.find(template => template.id === 'ship-product-release')?.title, 'Release a new version');
+  assert.equal(GOAL_TEMPLATES.find(template => template.id === 'release-new-feature')?.title, 'Build a new feature');
 });

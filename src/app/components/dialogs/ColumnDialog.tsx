@@ -75,7 +75,7 @@ export function ColumnDialog({
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogSurface aria-describedby={undefined} className="w-[516px]">
         <form className="contents" onSubmit={event => { event.preventDefault(); handleSave(); }}>
-          <DialogSurfaceHeader title={column ? 'Edit Column' : 'New Kanban Board'} onClose={onClose} />
+          <DialogSurfaceHeader title={column ? 'Edit column' : 'New column'} onClose={onClose} />
           <DialogSurfaceBody>
             <div className="space-y-2">
               <Label htmlFor="column-name">Column name</Label>
@@ -88,21 +88,21 @@ export function ColumnDialog({
             <div className="space-y-2">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <Label htmlFor="column-load">Workload classification</Label>
+                  <Label htmlFor="column-load">Counts as work in</Label>
                   <Select value={loadClassification} onValueChange={value => setLoadClassification(value as LoadClassification)}>
                     <SelectTrigger id="column-load"><SelectValue /></SelectTrigger>
                     <SelectContent>{LOAD_CLASSIFICATIONS.map(option => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="column-roadmap">Roadmap stage</Label>
+                  <Label htmlFor="column-roadmap">Stage on milestones</Label>
                   <Select value={roadmapStage} onValueChange={value => setRoadmapStage(value as RoadmapStage)}>
                     <SelectTrigger id="column-roadmap"><SelectValue /></SelectTrigger>
                     <SelectContent>{ROADMAP_STAGES.map(option => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent>
                   </Select>
                 </div>
               </div>
-              <DialogHint>Milestones and workload count tasks by these two settings.</DialogHint>
+              <DialogHint>These two settings decide how tasks in this column count towards a person’s load and a milestone’s progress.</DialogHint>
             </div>
             <div className="space-y-2">
               <Label htmlFor="column-description">Description</Label>

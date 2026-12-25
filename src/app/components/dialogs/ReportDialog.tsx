@@ -60,8 +60,7 @@ export function ReportDialog({ setup, initialCovers = 'all', onClose }: { setup:
               ))}
             </fieldset>
           </div>
-          {/* Shown at half size. Without permissions it runs no scripts and opens nothing. */}
-          <div className="report-preview"><iframe title="Preview of the report" sandbox="" srcDoc={html} tabIndex={-1} /></div>
+          <ReportPreview html={html} />
         </DialogSurfaceBody>
         <DialogSurfaceFooter className="items-center">
           <p className="person-dialog-load">Saves as {fileName}</p>
@@ -71,4 +70,9 @@ export function ReportDialog({ setup, initialCovers = 'all', onClose }: { setup:
       </DialogSurface>
     </Dialog>
   );
+}
+
+/** Shown at half size. Without permissions it runs no scripts and opens nothing. */
+export function ReportPreview({ html }: { html: string }) {
+  return <div className="report-preview"><iframe title="Preview of the report" sandbox="" srcDoc={html} tabIndex={-1} /></div>;
 }

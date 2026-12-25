@@ -8,9 +8,9 @@ import { useTaskContextHistory, type TaskContextSourceResult } from '../hooks/us
 interface TaskContextHistorySectionProps { taskId?: string; expectedRevision?: number; }
 
 const provenanceLabels = {
-  'system-derived': 'System generated',
-  'human-authored': 'Human authored',
-  'agent-authored': 'Agent authored',
+  'system-derived': 'Written by Omvra',
+  'human-authored': 'Written by a person',
+  'agent-authored': 'Written by an agent',
 } as const;
 
 function formatDate(value: string): string {
@@ -50,7 +50,7 @@ export function TaskContextHistorySection({ taskId, expectedRevision = 0 }: Task
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-4">
           <h3 id="task-context-history-title" className="text-sm font-semibold leading-5 text-[var(--omvra-color-text-secondary)]">
-            Context History
+            Task history
           </h3>
           <Button
             type="button"
@@ -59,22 +59,22 @@ export function TaskContextHistorySection({ taskId, expectedRevision = 0 }: Task
             aria-expanded={isComposerOpen}
             aria-controls="task-context-checkpoint-composer"
           >
-            Add Checkpoint
+            Add a note
           </Button>
         </div>
         <p className="text-xs leading-4 text-[var(--omvra-color-text-secondary)]">
-          Meaningful history is summarized here. Current task fields and acceptance gates remain authoritative.
+          Decisions, handovers and other important moments. The task itself always has the latest details.
         </p>
       </div>
 
       {isComposerOpen && (
         <div id="task-context-checkpoint-composer" className="omvra-surface overflow-hidden">
-          <label htmlFor="task-context-summary" className="sr-only">Decision or handoff summary</label>
+          <label htmlFor="task-context-summary" className="sr-only">What was decided or handed over</label>
           <Textarea
             id="task-context-summary"
             value={summary}
             onChange={event => setSummary(event.target.value)}
-            placeholder="Decision or handoff summary"
+            placeholder="What was decided or handed over"
             className="min-h-[76px] resize-none rounded-none border-0 bg-card px-4 py-4 text-sm leading-5 shadow-none focus-visible:border-transparent focus-visible:ring-0"
           />
           <div className="flex min-h-[52px] items-center justify-end border-t border-[#71717a]/10 px-4 py-3">
@@ -85,14 +85,14 @@ export function TaskContextHistorySection({ taskId, expectedRevision = 0 }: Task
             onClick={handleAppend}
             disabled={!summary.trim() || history.isAppending}
           >
-              {history.isAppending ? 'Saving…' : 'Save checkpoint'}
+              {history.isAppending ? 'Saving…' : 'Save note'}
             </Button>
           </div>
         </div>
       )}
 
       <div aria-live="polite">
-        {history.state === 'loading' && history.entries.length === 0 && <div className="omvra-surface px-4 py-5 text-sm text-[var(--omvra-color-text-secondary)]">Loading context history…</div>}
+        {history.state === 'loading' && history.entries.length === 0 && <div className="omvra-surface px-4 py-5 text-sm text-[var(--omvra-color-text-secondary)]">Loading history…</div>}
         {history.state === 'unavailable' && <EmptyStateCard compact {...EMPTY_STATES.taskHistoryUnavailable} />}
         {history.state === 'error' && <div className="rounded-smooth-[14px] border border-[#dc2626]/20 bg-[#dc2626]/[0.03] px-4 py-4 text-sm text-[light-dark(#991b1b,var(--omvra-color-feedback-danger))]">{history.error}<Button variant="link" className="ml-2" type="button" onClick={() => void history.refresh()}>Retry</Button></div>}
         {history.state === 'ready' && history.entries.length === 0 && <EmptyStateCard compact {...EMPTY_STATES.taskHistory} />}
@@ -115,9 +115,9 @@ export function TaskContextHistorySection({ taskId, expectedRevision = 0 }: Task
                   </button>
                   {expanded && (
                     <div id={detailId} className="border-t border-ink/[0.05] px-4 py-3">
-                      {history.detailState === 'loading' && <p className="text-xs text-[var(--omvra-color-text-secondary)]">Loading supporting sources…</p>}
+                      {history.detailState === 'loading' && <p className="text-xs text-[var(--omvra-color-text-secondary)]">Loading details…</p>}
                       {history.detailState === 'error' && <p className="text-xs text-[light-dark(#991b1b,var(--omvra-color-feedback-danger))]">{history.error}</p>}
-                      {history.detailState === 'unavailable' && <p className="text-xs text-[var(--omvra-color-text-secondary)]">Source details are unavailable in this environment.</p>}
+                      {history.detailState === 'unavailable' && <p className="text-xs text-[var(--omvra-color-text-secondary)]">Open the Omvra desktop app to see the details.</p>}
                       {history.detailState === 'ready' && history.detail && (
                         <div className="space-y-2">
                           {history.detail.sources.length > 0 ? history.detail.sources.map(source => (
@@ -125,7 +125,7 @@ export function TaskContextHistorySection({ taskId, expectedRevision = 0 }: Task
                               <div className="text-[11px] font-medium text-[var(--omvra-color-text-muted)]">{source.ref.type} · {source.status}</div>
                               <p className="mt-0.5 whitespace-pre-wrap break-words text-xs leading-4 text-[var(--omvra-color-text-secondary)] [overflow-wrap:anywhere]">{sourceLabel(source)}</p>
                             </div>
-                          )) : <p className="text-xs text-[var(--omvra-color-text-secondary)]">This checkpoint was saved without links to tasks, files or comments.</p>}
+                          )) : <p className="text-xs text-[var(--omvra-color-text-secondary)]">This note isn’t linked to any tasks, files or comments.</p>}
                         </div>
                       )}
                     </div>

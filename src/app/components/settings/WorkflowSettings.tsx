@@ -28,11 +28,11 @@ export interface WorkflowSettingsProps {
 }
 
 const LIMITS: Array<[dimension: GoalPolicyDimension, label: string]> = [
-  ['financial', 'Financial cost'],
-  ['tokens', 'Token count'],
-  ['concurrency', 'Concurrent loops'],
-  ['attempts', 'Total loop attempts'],
-  ['retries', 'Retries / rework'],
+  ['financial', 'Cost'],
+  ['tokens', 'Tokens'],
+  ['concurrency', 'Runs at the same time'],
+  ['attempts', 'Total tries'],
+  ['retries', 'Retries'],
 ];
 
 export function WorkflowSettings({
@@ -42,14 +42,14 @@ export function WorkflowSettings({
 }: WorkflowSettingsProps) {
   const hasLimit = LIMITS.some(([dimension]) => goalPolicy.dimensions[dimension].constrained);
   return (
-    <SettingsPage title="Workflows" description="Configure how completed Goals retain their working artefacts.">
+    <SettingsPage title="Workflows" description="Limits, approval and files for every workflow.">
       <SettingsCard tone="plain">
-        <SettingsSwitch title="Clean up goal artefacts" description="Remove project.md and roster.md from completed goals after durable evidence is verified. Off keeps them for inspection." checked={cleanupGoalArtifacts} onChange={onCleanupGoalArtifactsChange} />
+        <SettingsSwitch title="Tidy up finished workflows" description="Remove the working files (project.md and roster.md) once the results are checked and saved. When off, the files stay." checked={cleanupGoalArtifacts} onChange={onCleanupGoalArtifactsChange} />
       </SettingsCard>
 
-      <SettingsCard title="Audit history location" description="Retain Goal cleanup audit history indefinitely in an external folder.">
+      <SettingsCard title="Where to keep records" description="Omvra keeps a record in this folder each time it tidies up a workflow.">
         <div className="settings-line">
-          <Input value={goalAuditArchiveDirectory} readOnly placeholder="Not configured" title={goalAuditArchiveDirectory || undefined} aria-label="Audit history location" />
+          <Input value={goalAuditArchiveDirectory} readOnly placeholder="No folder chosen" title={goalAuditArchiveDirectory || undefined} aria-label="Where to keep records" />
           <Button type="button" variant="tertiary" onClick={async () => {
             const directory = await window.electron?.goalAudit?.pickDirectory?.();
             if (directory) onGoalAuditArchiveDirectoryChange(directory);
@@ -59,7 +59,7 @@ export function WorkflowSettings({
 
       <SkillFoldersSettings skillRoots={skillRoots} skillFallback={skillFallback} onSkillRootsChange={onSkillRootsChange} onSkillFallbackChange={onSkillFallbackChange} />
 
-      <SettingsIntro title="Goals / Loops policy" description="Bounded execution defaults for every Goal. Goal and subgoal overrides may narrow these limits, but cannot weaken safety or required human review." />
+      <SettingsIntro title="Limits for every workflow" description="A workflow can set stricter limits of its own, but never looser ones." />
       <SettingsCard>
         <div className="settings-fields">
           <SettingsField label="Currency" htmlFor="goal-policy-currency">
@@ -68,13 +68,13 @@ export function WorkflowSettings({
               <SelectContent>{['USD', 'EUR', 'GBP', 'RON'].map(currency => <SelectItem key={currency} value={currency}>{currency}</SelectItem>)}</SelectContent>
             </Select>
           </SettingsField>
-          <SettingsField label="Default acceptance" htmlFor="goal-policy-acceptance">
+          <SettingsField label="Who accepts the result" htmlFor="goal-policy-acceptance">
             <Select value={goalPolicy.acceptance.actor} onValueChange={actor => onGoalPolicyChange({ acceptance: { actor: actor as GoalPolicyV1['acceptance']['actor'] } })}>
               <SelectTrigger id="goal-policy-acceptance"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="human">Human review</SelectItem>
-                <SelectItem value="agentic">Agent evidence</SelectItem>
-                <SelectItem value="both">Human + agent evidence</SelectItem>
+                <SelectItem value="human">A person</SelectItem>
+                <SelectItem value="agentic">An agent, with proof</SelectItem>
+                <SelectItem value="both">Both</SelectItem>
               </SelectContent>
             </Select>
           </SettingsField>
@@ -92,7 +92,7 @@ export function WorkflowSettings({
               })} />
               {limit.constrained && (
                 <div className="settings-fields" role="group" aria-label={label}>
-                  <SettingsField label={unit ? `Value (${unit})` : 'Value'} htmlFor={`goal-limit-${dimension}`}>
+                  <SettingsField label={unit ? `Limit (${unit})` : 'Limit'} htmlFor={`goal-limit-${dimension}`}>
                     <NumberField
                       id={`goal-limit-${dimension}`}
                       min={dimension === 'financial' ? '0.01' : '1'}
@@ -103,13 +103,13 @@ export function WorkflowSettings({
                       onChange={value => onGoalPolicyChange({ dimensions: { [dimension]: { ...limit, value } } })}
                     />
                   </SettingsField>
-                  <SettingsField label="Allocation mode" htmlFor={`goal-mode-${dimension}`}>
+                  <SettingsField label="When it’s reached" htmlFor={`goal-mode-${dimension}`}>
                     <Select value={limit.mode} onValueChange={mode => onGoalPolicyChange({ dimensions: { [dimension]: { ...limit, mode: mode as GoalPolicyBudgetMode } } })}>
                       <SelectTrigger id={`goal-mode-${dimension}`}><SelectValue /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="hard-cap">Hard cap</SelectItem>
-                        <SelectItem value="goal-pool">Goal pool</SelectItem>
-                        <SelectItem value="approval-required">Approval required</SelectItem>
+                        <SelectItem value="hard-cap">Stop at the limit</SelectItem>
+                        <SelectItem value="goal-pool">Share across the workflow</SelectItem>
+                        <SelectItem value="approval-required">Ask before going over</SelectItem>
                       </SelectContent>
                     </Select>
                   </SettingsField>
@@ -123,17 +123,17 @@ export function WorkflowSettings({
       <SettingsCard tone="plain" actions={(
         <>
           <Button type="button" variant="tertiary" onClick={() => { void onExportGoalPolicyBackup(); }}>Back up</Button>
-          <FileButton label="Policy backup" onFile={onImportGoalPolicyBackup}>Restore</FileButton>
+          <FileButton label="Limits backup" onFile={onImportGoalPolicyBackup}>Restore</FileButton>
           <Button type="button" variant="tertiary" onClick={onResetGoalPolicy}>Reset to defaults</Button>
         </>
       )}>
         <SettingsSwitch
-          title="Agent graph mutation"
-          description="Require confirmation before an agent changes the Goal graph."
+          title="Ask before an agent changes a workflow"
+          description="You confirm each change an agent makes to the steps."
           checked={goalPolicy.agentMutationConfirmation === 'required'}
           onChange={required => onGoalPolicyChange({ agentMutationConfirmation: required ? 'required' : 'allowed' })}
         />
-        <p className="omvra-hint">Dynamic rollover returns unused cycle budget to the parent Goal pool. The buttons below back up, restore or reset this whole policy.</p>
+        <p className="omvra-hint">What one step doesn’t use goes back to the workflow. The buttons below back up, restore or reset all these limits.</p>
       </SettingsCard>
     </SettingsPage>
   );

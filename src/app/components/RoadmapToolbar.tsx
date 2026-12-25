@@ -79,7 +79,7 @@ export function RoadmapToolbar({
           value={archiveVisibility}
           active={archiveVisibility !== 'active'}
           label="Archive"
-          clearLabel="Show active work"
+          clearLabel="Show active or archived work"
           onValueChange={(value) => onArchiveVisibilityChange(value as ArchiveVisibility)}
           onClear={() => onArchiveVisibilityChange('active')}
         >

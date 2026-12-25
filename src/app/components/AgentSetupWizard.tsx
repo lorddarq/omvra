@@ -15,7 +15,7 @@ const SCREENS: Screen[] = ['choose', 'setup', 'check'];
 const AGENTS = {
   codex: { name: 'Codex', maker: 'From OpenAI', mode: 'codex-app-server-stdio' },
   claude: { name: 'Claude Code', maker: 'From Anthropic', mode: 'claude-stream-json-stdio' },
-  other: { name: '', maker: 'OpenCode, or any app that supports ACP', mode: 'acp-local-stdio' },
+  other: { name: '', maker: 'OpenCode, or any app that supports ACP (Agent Client Protocol)', mode: 'acp-local-stdio' },
 } as const;
 /** The short names Claude Code accepts for its current models. It does not list them itself. */
 const CLAUDE_MODELS = [{ id: 'opus', label: 'Opus' }, { id: 'sonnet', label: 'Sonnet' }, { id: 'haiku', label: 'Haiku' }];
@@ -85,7 +85,7 @@ function OpenWizard({ task, defaultFolder = '', onClose, onConnected }: AgentSet
     const answer = await setup?.findApps();
     if (current !== run.current) return;
     const found = answer?.value || [];
-    if (answer && !answer.ok) toast.error('Omvra could not look for agent apps', { description: answer.error });
+    if (answer && !answer.ok) toast.error('Omvra couldn’t look for agent apps', { description: answer.error });
     setApps(found);
     const first = found.find(item => item.found && item.id !== 'opencode');
     if (first) pick(first.id as Choice, found);
@@ -123,7 +123,7 @@ function OpenWizard({ task, defaultFolder = '', onClose, onConnected }: AgentSet
     const answered = (answer?: Awaited<ReturnType<NonNullable<typeof setup>['check']>>) => {
       if (current !== run.current) return false;
       if (answer?.ok && answer.value) { setResult(answer.value); return answer.value.ok; }
-      setResult({ ok: false, headline: 'The check could not run', checks: [{ id: 'app', status: 'failed', title: 'Something in the setup is not accepted', detail: answer?.error || 'Open the Omvra desktop app to check a connection.', fix: 'location' }] });
+      setResult({ ok: false, headline: 'The check could not run', checks: [{ id: 'app', status: 'failed', title: 'Something in the setup doesn’t work', detail: answer?.error || 'Open the Omvra desktop app to check a connection.', fix: 'location' }] });
       return false;
     };
     if (answered(await setup?.check({ ...payload(), stage: 'location' }))) {
@@ -148,7 +148,7 @@ function OpenWizard({ task, defaultFolder = '', onClose, onConnected }: AgentSet
     if (!answer?.ok || !answer.value?.saved || !answer.value.profile) {
       setFinishing(false);
       if (answer?.value?.result) setResult(answer.value.result);
-      else toast.error('The connection could not be saved', { description: answer?.error });
+      else toast.error('Omvra couldn’t save the connection', { description: answer?.error });
       return;
     }
     if (allowChanges) {
@@ -175,11 +175,11 @@ function OpenWizard({ task, defaultFolder = '', onClose, onConnected }: AgentSet
   }));
   if (result?.ok && !checking && readOnly) checks.push(allowChanges
     ? { id: 'access', status: 'passed', title: `${agentName} will be able to update tasks`, detail: `This is saved when you choose ${task ? 'Start task' : 'Done'}.`, action: <Button type="button" variant="tertiary" onClick={() => setAllowChanges(false)}>Undo</Button> }
-    : { id: 'access', status: 'attention', title: `${agentName} can read ${task ? 'this task' : 'tasks'} but not update ${task ? 'it' : 'them'}`, detail: 'Task access is set to Read Only.', action: <Button type="button" variant="tertiary" onClick={() => setAllowChanges(true)}>Allow changes</Button> });
+    : { id: 'access', status: 'attention', title: `${agentName} can read ${task ? 'this task' : 'tasks'} but not update ${task ? 'it' : 'them'}`, detail: 'Connected apps can only read right now.', action: <Button type="button" variant="tertiary" onClick={() => setAllowChanges(true)}>Allow changes</Button> });
 
   const titles: Record<Screen, string> = {
     choose: 'Choose an agent',
-    setup: choice === 'other' ? 'Set up another ACP agent' : `Set up ${agentName}`,
+    setup: choice === 'other' ? 'Set up another agent app' : `Set up ${agentName}`,
     check: checking || !result ? `Checking ${agentName}` : result.headline || `Checking ${agentName}`,
   };
   const finishLabel = task ? 'Start task' : 'Done';
@@ -223,7 +223,7 @@ function OpenWizard({ task, defaultFolder = '', onClose, onConnected }: AgentSet
               checked={choice === id}
               onSelect={() => pick(id)}
               icon={<ProviderIcon provider={id} />}
-              title={id === 'other' ? 'Another ACP agent' : AGENTS[id].name}
+              title={id === 'other' ? 'Another agent app' : AGENTS[id].name}
               detail={app?.path || AGENTS[id].maker}
               status={app && <span className={`omvra-pill ${app.found ? 'omvra-tone-positive' : 'omvra-tone-neutral'}`}>{app.found ? 'Found' : 'Not found'}</span>}
             />;
@@ -233,16 +233,16 @@ function OpenWizard({ task, defaultFolder = '', onClose, onConnected }: AgentSet
 
       {screen === 'setup' && <form id="agent-setup-form" className="space-y-4" onSubmit={event => { event.preventDefault(); if (setupReady) void check(); }}>
         <p className="text-[13px] leading-5 text-[var(--omvra-color-text-body)]">{choice === 'other'
-          ? 'Omvra can start any app that supports ACP.'
+          ? 'Omvra can start any app that supports ACP (Agent Client Protocol). The app’s own help says if it does.'
           : draft.location || models.length ? 'These are filled in for you. Change anything that looks wrong.' : `Enter where ${agentName} is on this computer.`}</p>
         {choice === 'other' && <div className="space-y-2"><label className="omvra-label block" htmlFor="agent-setup-name">Name</label><Input id="agent-setup-name" value={draft.name} onChange={event => change({ name: event.target.value })} /></div>}
         <div className="space-y-2">
           <label className="omvra-label block" htmlFor="agent-setup-location">App location</label>
           <Input id="agent-setup-location" value={draft.location} spellCheck={false} aria-describedby="agent-setup-location-hint" onChange={event => change({ location: event.target.value })} />
-          {(choice === 'other' || !draft.location) && <DialogHint id="agent-setup-location-hint">The full path to the app’s command.</DialogHint>}
+          {(choice === 'other' || !draft.location) && <DialogHint id="agent-setup-location-hint">The full path of the app’s command on this computer. For example, /usr/local/bin/opencode.</DialogHint>}
         </div>
         {choice === 'other' && <div className="space-y-2">
-          <label className="omvra-label block" htmlFor="agent-setup-args">Arguments</label>
+          <label className="omvra-label block" htmlFor="agent-setup-args">Extra start options</label>
           <Input id="agent-setup-args" value={draft.args} spellCheck={false} aria-describedby="agent-setup-args-hint" onChange={event => change({ args: event.target.value })} />
           <DialogHint id="agent-setup-args-hint">OpenCode needs acp here.</DialogHint>
         </div>}
@@ -255,11 +255,11 @@ function OpenWizard({ task, defaultFolder = '', onClose, onConnected }: AgentSet
             </NativeSelect>
           </div>
           <div className="space-y-2">
-            <label className="omvra-label block" htmlFor="agent-setup-prompts">Approval prompts</label>
+            <label className="omvra-label block" htmlFor="agent-setup-prompts">When the agent asks you</label>
             <NativeSelect id="agent-setup-prompts" value={draft.prompts} onChange={event => change({ prompts: event.target.value })}>
               {choice === 'codex' ? <>
                 <option value="on-request">Ask when needed</option>
-                <option value="untrusted">Ask for untrusted actions</option>
+                <option value="untrusted">Ask for anything not known to be safe</option>
                 <option value="never">Never ask</option>
                 <option value="">Codex default</option>
               </> : <>

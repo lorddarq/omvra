@@ -35,19 +35,18 @@ export function AppStatusBar({
   const { sessionDock, openSession } = useAgentSessionSupervisor();
   const mcp = getMcpStatusSummary({ mcpAgentAccessEnabled, mcpListenerStatus, mcpRestartPending });
   const recentMcpActivity = getRecentMcpActivitySignal({ mcpAuditLog, tasks });
-  const mcpValue = getMcpBadgeValue(mcp.label);
 
   return (
     <div
       className="flex min-h-8 items-center gap-3 pl-4 pr-2 py-2 text-xs text-[var(--omvra-color-text-body)]"
-      aria-label={`Agent tasks status: ${getSessionDockLabel(sessionDock)}. ${mcp.label}.`}
+      aria-label={`Agent tasks: ${getSessionDockLabel(sessionDock)}. Connected apps: ${mcp.label}.`}
     >
       <StatusPill
         icon={<FiltersIcon className="size-3.5" aria-hidden="true" />}
-        label="MCP:"
-        value={mcpValue}
+        label="Connected apps:"
+        value={mcp.label}
         tone={mcp.tone}
-        title={recentMcpActivity.title ? `${mcp.label} • ${recentMcpActivity.title}` : mcp.label}
+        title={recentMcpActivity.title ? `Connected apps: ${mcp.label} • ${recentMcpActivity.title}` : `Connected apps: ${mcp.label}`}
       />
       <div data-focus-home tabIndex={-1} className="outline-none"><DataFolderStatus /></div>
       <div className="ml-auto min-w-0">
@@ -90,11 +89,11 @@ function SessionDockStatus({ sessionDock, onOpen }: { sessionDock: ReturnType<ty
   const detail = sessionDock.task?.title
     ? sessionDock.task.title
     : (sessionDock.historyCount > 0 ? `${sessionDock.historyCount} session${sessionDock.historyCount === 1 ? '' : 's'} in history` : 'No session selected');
-  const buttonLabel = sessionDock.binding && sessionDock.task ? `Open supervision: ${label} for ${sessionDock.task.title}` : undefined;
+  const buttonLabel = sessionDock.binding && sessionDock.task ? `Open session: ${label} for ${sessionDock.task.title}` : undefined;
   const hasSessions = sessionDock.items.length > 0;
   // Attention is resolved once by the supervisor; this area only presents it.
   const attention = sessionDock.attention || null;
-  const accessibleLabel = `${buttonLabel || `Agent tasks status: ${label}`}. ${attention ? `${attention.description} Next action: ${attention.nextStep}` : 'No attention action is pending.'}`;
+  const accessibleLabel = `${buttonLabel || `Agent tasks: ${label}`}. ${attention ? `${attention.description} Next step: ${attention.nextStep}` : 'Nothing needs you.'}`;
   const statusLabel = attention?.kind === 'active' ? 'Working' : attention?.label || label;
   return (
     <Popover open={expanded && hasSessions} onOpenChange={setExpanded}>
@@ -131,8 +130,8 @@ function SessionDockStatus({ sessionDock, onOpen }: { sessionDock: ReturnType<ty
               const title = task?.title || 'Untitled task';
               return (
                 <button key={binding.id} type="button" onClick={() => { setExpanded(false); onOpen(binding); }}
-                  aria-label={`${title}. ${state?.label || 'Session status unavailable'}. Open supervision`}
-                  title={`${title}. ${state?.description || 'Session status unavailable'}`}
+                  aria-label={`${title}. ${state?.label || 'Status unknown'}. Open session`}
+                  title={`${title}. ${state?.description || 'Status unknown'}`}
                   className="relative flex min-h-[46px] w-full items-center gap-3 py-3.5 pl-5 pr-3.5 text-left hover:bg-ink/5 focus-visible:bg-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--omvra-color-focus)]">
                   <SessionStatusIcon attention={state} className={`size-4 shrink-0 ${state?.tone === 'danger' ? 'text-red-500' : state?.tone === 'warning' && state.kind !== 'batch-finished' ? 'text-amber-500' : 'text-[var(--omvra-color-text-secondary)]'}`} strokeWidth={1.25} />
                   <span className="min-w-0 flex-1 truncate text-xs font-medium text-[var(--omvra-color-text-body)]">{title}</span>
@@ -169,20 +168,15 @@ function getStatusLedClass(attention: AttentionState | null | undefined) {
 
 function getSessionDockLabel(sessionDock: ReturnType<typeof useAgentSessionSupervisor>['sessionDock']): string {
   const attention = sessionDock.attention;
-  if (!attention) return sessionDock.state === 'none' ? 'No active work' : 'Session status unavailable';
-  if (attention.kind === 'blocked') return `${attention.label} · ${sessionDock.state === 'blocked' ? 'Another session is active' : 'New work paused'}`;
-  if (attention.kind === 'active') return `${attention.label} · Open to monitor`;
-  if (attention.kind === 'needs-input' || attention.kind === 'permission-required') return `${attention.label} · Review request`;
-  if (attention.kind === 'failed') return `${attention.label} · Review needed`;
+  if (!attention) return sessionDock.state === 'none' ? 'No active work' : 'Status unknown';
+  if (attention.kind === 'blocked') return `${attention.label} · ${sessionDock.state === 'blocked' ? 'Another agent is working' : 'New work is paused'}`;
+  if (attention.kind === 'active') return `${attention.label} · Open to follow`;
+  if (attention.kind === 'needs-input' || attention.kind === 'permission-required') return `${attention.label} · Open to answer`;
+  if (attention.kind === 'failed') return `${attention.label} · Open to check`;
   if (['review', 'outcome-review'].includes(attention.kind)) return `${attention.label} · Review task`;
-  if (attention.kind === 'interrupted') return `${attention.label} · Resume available`;
-  if (['batch-finished', 'ready', 'closed', 'cancelled'].includes(attention.kind)) return `${attention.label} · Continue available`;
+  if (attention.kind === 'interrupted') return `${attention.label} · You can resume`;
+  if (['batch-finished', 'ready', 'closed', 'cancelled'].includes(attention.kind)) return `${attention.label} · You can continue`;
   return attention.label;
-}
-
-function getMcpBadgeValue(label: string): string {
-  const state = label.replace(/^MCP\s+/i, '');
-  return state.toLowerCase() === 'offline' ? 'Off' : state.charAt(0).toUpperCase() + state.slice(1);
 }
 
 interface StatusPillProps {

@@ -12,11 +12,11 @@ interface TasksSettingsProps {
 
 export function TasksSettings({ statusColumns, showCompletedTimelineTasks, onShowCompletedTimelineTasksChange, onUpdateStatusColumn }: TasksSettingsProps) {
   return (
-    <SettingsPage title="Tasks" description="Configure workload and roadmap behavior for your tasks.">
+    <SettingsPage title="Tasks" description="Choose what your views show and what each column means.">
       <SettingsCard tone="plain">
-        <SettingsSwitch title="Completed work on Timeline and Roadmap" description="Show tasks and milestones classified as complete." checked={showCompletedTimelineTasks} onChange={onShowCompletedTimelineTasksChange} />
+        <SettingsSwitch title="Completed work on Timeline and Milestones" description="Keep showing tasks and milestones after they are done." checked={showCompletedTimelineTasks} onChange={onShowCompletedTimelineTasksChange} />
       </SettingsCard>
-      <SettingsCard title="Kanban workflow categories" description="Define what each column means. Names can stay completely custom.">
+      <SettingsCard title="What each Kanban column means" description="Omvra uses this to work out progress and load. You can name your columns anything.">
         {statusColumns.map(column => (
           <div key={column.id} className="settings-row">
             <span>{column.title}</span>
@@ -24,13 +24,13 @@ export function TasksSettings({ statusColumns, showCompletedTimelineTasks, onSho
               value={column.roadmapStage ?? getDefaultColumnSemantics(column.id).roadmapStage}
               onValueChange={value => onUpdateStatusColumn(column.id, { roadmapStage: value as RoadmapStage })}
             >
-              <SelectTrigger aria-label={`${column.title} workflow category`}><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label={`What ${column.title} means`}><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="not-started">Backlog</SelectItem>
+                <SelectItem value="not-started">Not started</SelectItem>
                 <SelectItem value="in-progress">In progress</SelectItem>
                 <SelectItem value="in-review">In review</SelectItem>
                 <SelectItem value="complete">Done</SelectItem>
-                <SelectItem value="excluded">Excluded</SelectItem>
+                <SelectItem value="excluded">Don’t count</SelectItem>
               </SelectContent>
             </Select>
           </div>

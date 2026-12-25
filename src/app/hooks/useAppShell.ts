@@ -232,7 +232,7 @@ export function useAppShell(): AppShellState {
   const handleArchiveTask = useCallback((taskId: string) => {
     const blockedTaskIds = archiveTasks([taskId]);
     if (blockedTaskIds.includes(taskId)) {
-      toast.error('This task cannot be archived while it has active dependencies.');
+      toast.error('This task can’t be archived yet, because another task depends on it or it is waiting for one.');
     }
   }, [archiveTasks]);
   const handleRestoreTask = useCallback((taskId: string) => {
@@ -439,7 +439,7 @@ export function useAppShell(): AppShellState {
       buildArchiveBackup({ tasks, milestones, projects: timelineSwimlanes, people, statusColumns }),
       { fileNamePrefix: 'omvra-archive' },
     );
-    notifyDataOperation({ type: exported ? 'success' : 'error', message: exported ? 'Archive exported as JSON.' : 'Could not export archive.' });
+    notifyDataOperation({ type: exported ? 'success' : 'error', message: exported ? 'Archive saved.' : 'Omvra couldn’t save the archive. Try again.' });
     return exported;
   }, [tasks, milestones, timelineSwimlanes, people, statusColumns]);
 
@@ -449,9 +449,9 @@ export function useAppShell(): AppShellState {
       const current = archiveWorkspaceRef.current;
       const imported = mergeArchiveBackup(payload, current);
       mergeWorkspaceSnapshot({ tasks: imported.tasks, milestones: imported.milestones, timelineSwimlanes: imported.projects, people: imported.people, statusColumns: imported.statusColumns, preferences: current.preferences, goalPolicy: current.goalPolicy });
-      notifyDataOperation({ type: 'success', message: `Imported ${imported.tasks.length - current.tasks.length} archived tasks and ${imported.milestones.length - current.milestones.length} archived milestones. Existing records were kept.` });
+      notifyDataOperation({ type: 'success', message: `Imported ${imported.tasks.length - current.tasks.length} archived tasks and ${imported.milestones.length - current.milestones.length} archived milestones. Everything you already had was kept.` });
     } catch (error) {
-      notifyDataOperation({ type: 'error', message: error instanceof Error ? error.message : 'Could not import archive.' });
+      notifyDataOperation({ type: 'error', message: error instanceof Error ? error.message : 'Omvra couldn’t read this archive.' });
     }
   }, [tasks, milestones, timelineSwimlanes, people, statusColumns, preferences, goalPolicy, mergeWorkspaceSnapshot]);
 
@@ -466,13 +466,13 @@ export function useAppShell(): AppShellState {
     try {
       const parsed = parseWorkspaceBackupJson(await file.text());
       if (!parsed.ok || !parsed.payload) {
-        notifyDataOperation({ type: 'error', message: parsed.error || 'Could not import policy backup.' });
+        notifyDataOperation({ type: 'error', message: parsed.error || 'Omvra couldn’t read this backup of your limits.' });
         return;
       }
 
       const repaired = repairGoalPolicyBackupPayload(parsed.payload, goalPolicy);
       if (!repaired.ok) {
-        notifyDataOperation({ type: 'error', message: repaired.error || 'Could not import policy backup.' });
+        notifyDataOperation({ type: 'error', message: repaired.error || 'Omvra couldn’t read this backup of your limits.' });
         return;
       }
 
@@ -480,11 +480,11 @@ export function useAppShell(): AppShellState {
       notifyDataOperation({
         type: 'success',
         message: repaired.warnings.length > 0
-          ? `Policy restored with warnings: ${repaired.warnings.join(' ')}`
-          : `Policy restored (revision ${repaired.policy.policyRevision}).`,
+          ? `Limits restored. Please check: ${repaired.warnings.join(' ')}`
+          : `Limits restored.`,
       });
     } catch {
-      notifyDataOperation({ type: 'error', message: 'Could not import policy backup.' });
+      notifyDataOperation({ type: 'error', message: 'Omvra couldn’t read this backup of your limits.' });
     }
   }, [goalPolicy, setGoalPolicy]);
 
@@ -495,21 +495,21 @@ export function useAppShell(): AppShellState {
       if (!parsed.ok || !parsed.payload) {
         notifyDataOperation({
           type: 'error',
-          message: parsed.error || 'Could not import backup. Please select a valid JSON export file.',
+          message: parsed.error || 'Omvra couldn’t read this backup. Choose a file you saved with Back up data.',
         });
         return;
       }
 
       const parsedPayload = parsed.payload as Record<string, unknown>;
       if (parsedPayload.kind === 'omvra-archive') {
-        notifyDataOperation({ type: 'error', message: 'Use Import archive JSON to merge this archive into your workspace.' });
+        notifyDataOperation({ type: 'error', message: 'This file is an archive. Use Import archive instead.' });
         return;
       }
 
       if (!Array.isArray(parsedPayload.tasks) || !Array.isArray(parsedPayload.projects)) {
         notifyDataOperation({
           type: 'error',
-          message: 'Invalid backup format. Expected "tasks" and "projects" arrays.',
+          message: 'This isn’t an Omvra backup. Choose a file you saved with Back up data.',
         });
         return;
       }
@@ -528,7 +528,7 @@ export function useAppShell(): AppShellState {
       if (!repaired.ok) {
         notifyDataOperation({
           type: 'error',
-          message: repaired.error || 'Could not import backup. Please select a valid JSON export file.',
+          message: repaired.error || 'Omvra couldn’t read this backup. Choose a file you saved with Back up data.',
         });
         return;
       }
@@ -558,14 +558,14 @@ export function useAppShell(): AppShellState {
       notifyDataOperation({
         type: 'success',
         message: repaired.warnings.length > 0
-          ? `Restored workspace with warnings: ${repaired.warnings.join(' ')}`
+          ? `Workspace restored. Please check: ${repaired.warnings.join(' ')}`
           : `Restored ${repaired.tasks.length} tasks, ${repaired.projects.length} projects, ${repaired.people.length} people, and ${repaired.milestones.length} milestones from backup.`,
       });
       bumpViewRefreshKey();
     } catch {
       notifyDataOperation({
         type: 'error',
-        message: 'Could not import backup. Please select a valid JSON export file.',
+        message: 'Omvra couldn’t read this backup. Choose a file you saved with Back up data.',
       });
     }
   }, [
@@ -857,9 +857,9 @@ export function useAppShell(): AppShellState {
     },
     deleteConfirmProps: {
       isOpen: resetLocalDataConfirmOpen,
-      title: 'Erase local storage?',
-      description: 'This clears local workspace data stored by the app and resets your workspace. This cannot be undone.',
-      confirmLabel: 'Erase local storage',
+      title: 'Erase everything on this computer?',
+      description: 'This deletes all your tasks, projects, people and settings from this computer. It can’t be undone, so save a backup first.',
+      confirmLabel: 'Erase everything on this computer',
       onOpenChange: setResetLocalDataConfirmOpen,
       onCancel: () => setResetLocalDataConfirmOpen(false),
       onConfirm: handleConfirmNukeLocalData,

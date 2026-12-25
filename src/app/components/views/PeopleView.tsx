@@ -109,7 +109,7 @@ export function PeopleView({
                           <span className="people-person-role">{entry.person.role || DEFAULT_PERSON_ROLE}</span>
                         </span>
                         <span className="people-pill" data-tone={isOverCapacity(entry.load.execution) ? 'warning' : undefined}>
-                          {entry.load.execution}%<span className="sr-only"> execution load</span>
+                          {entry.load.execution}%<span className="sr-only"> load now</span>
                         </span>
                       </button>
                     </li>
@@ -289,8 +289,8 @@ function PersonProfile({
           {statusColumns.map(column => (
             <div key={column.id}><dt>{column.title}</dt><dd>{led.filter(task => task.status === column.id).length}</dd></div>
           ))}
-          <div data-over={isOverCapacity(load.execution) || undefined}><dt>Execution load</dt><dd>{load.execution}%</dd></div>
-          <div data-over={isOverCapacity(load.pipeline) || undefined}><dt>Pipeline load</dt><dd>{load.pipeline}%</dd></div>
+          <div data-over={isOverCapacity(load.execution) || undefined}><dt>Load now</dt><dd>{load.execution}%</dd></div>
+          <div data-over={isOverCapacity(load.pipeline) || undefined}><dt>Load coming up</dt><dd>{load.pipeline}%</dd></div>
         </dl>
 
         <div className="people-tasks">

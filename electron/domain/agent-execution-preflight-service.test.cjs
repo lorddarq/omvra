@@ -72,7 +72,7 @@ test('preflight fails closed for unfinished dependencies, active attempts, auth,
     'ACP_BUDGET_EXCEEDED', 'ACP_PERMISSION_DENIED',
   ]));
   const dependencyBlocker = result.blockers.find(item => item.code === 'TASK_DEPENDENCY_INELIGIBLE');
-  assert.equal(dependencyBlocker.message, 'Dependency "Design review" is not complete.');
+  assert.equal(dependencyBlocker.message, 'This task waits for “Design review”, which isn’t done yet.');
   assert.equal(dependencyBlocker.dependencyId, 'dependency');
 });
 

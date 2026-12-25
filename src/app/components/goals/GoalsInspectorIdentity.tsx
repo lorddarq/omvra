@@ -23,21 +23,21 @@ export function GoalsInspectorIdentity({ element, activeGoal, people, selectedAg
       {element.type === 'agent' ? 'Name' : 'Title'}
       <Input
         value={element.type === 'agent' ? selectedAgent?.name ?? (selectedAgentConfiguration?.autoGenerateName ? '' : selectedAgentConfiguration?.requestedName ?? element.title) : element.title}
-        placeholder={element.type === 'agent' && selectedAgentConfiguration?.autoGenerateName ? 'Generated at spawn' : undefined}
+        placeholder={element.type === 'agent' && selectedAgentConfiguration?.autoGenerateName ? 'Chosen when it starts' : undefined}
         readOnly={element.type === 'agent' && (selectedAgentMode === 'existing' || selectedAgentConfiguration?.autoGenerateName === true)}
         onChange={element.type === 'agent' ? event => onUpdateAgentName(event.target.value) : event => onUpdateElement({ title: event.target.value })}
         className="mt-1"
       />
-      {element.type === 'agent' && selectedAgentMode === 'ephemeral' && <span className="mt-1 block text-[11px] font-normal text-[var(--omvra-color-text-muted)]">{selectedAgentConfiguration?.autoGenerateName ? 'The overseer will generate a name when this agent is spawned.' : 'Required task-focused name.'}</span>}
-      {selectedAgentMissing && <span role="alert" className="omvra-notice omvra-notice--sm omvra-tone-warning mt-2 flex items-start gap-1.5"><AlertTriangle className="mt-0.5 size-3.5 shrink-0" />Assign a canonical agent before this node can be started or dispatched.</span>}
+      {element.type === 'agent' && selectedAgentMode === 'ephemeral' && <span className="mt-1 block text-[11px] font-normal text-[var(--omvra-color-text-muted)]">{selectedAgentConfiguration?.autoGenerateName ? 'The lead agent chooses a name when it starts this agent.' : 'Give it a name that says what it does.'}</span>}
+      {selectedAgentMissing && <span role="alert" className="omvra-notice omvra-notice--sm omvra-tone-warning mt-2 flex items-start gap-1.5"><AlertTriangle className="mt-0.5 size-3.5 shrink-0" />Choose an agent before this step can start.</span>}
     </label>
     {element.type === 'goal' && <>
       <label className="mt-4 block text-xs font-medium text-[var(--omvra-color-text-body)]">
         Color
-        <input type="color" value={activeGoal?.color ?? '#2563eb'} onChange={event => onUpdateGoal({ color: event.target.value })} aria-label="Goal color" className="mt-1 block h-9 w-12 cursor-pointer rounded-md border border-slate-200 bg-card p-1" />
+        <input type="color" value={activeGoal?.color ?? '#2563eb'} onChange={event => onUpdateGoal({ color: event.target.value })} aria-label="Workflow color" className="mt-1 block h-9 w-12 cursor-pointer rounded-md border border-slate-200 bg-card p-1" />
       </label>
       <label className="mt-4 block text-xs font-medium text-[var(--omvra-color-text-body)]">
-        Overseer agent
+        Lead agent
         <Select value={activeGoal?.overseerAgentId ?? '__none__'} onValueChange={value => onUpdateGoal({ overseerAgentId: value === '__none__' ? undefined : value })}>
           <SelectTrigger className="mt-1"><SelectValue placeholder="Select an agent" /></SelectTrigger>
           <SelectContent>
@@ -45,7 +45,7 @@ export function GoalsInspectorIdentity({ element, activeGoal, people, selectedAg
             {people.filter(person => person.kind === 'agentic').map(person => <SelectItem key={person.id} value={person.id}>{person.name} · {person.role}</SelectItem>)}
           </SelectContent>
         </Select>
-        <span className="mt-1 block text-[11px] font-normal text-[var(--omvra-color-text-muted)]">This agent derives subgoal status toward the goal.</span>
+        <span className="mt-1 block text-[11px] font-normal text-[var(--omvra-color-text-muted)]">This agent runs the workflow and keeps track of its steps.</span>
       </label>
     </>}
     {element.type !== 'agent' && <label className="mt-4 flex flex-wrap items-center gap-x-1 gap-y-1 text-xs font-medium text-[var(--omvra-color-text-body)]">

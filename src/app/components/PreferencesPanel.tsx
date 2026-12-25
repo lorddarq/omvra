@@ -136,7 +136,7 @@ export function PreferencesPanel({ isOpen, onClose, page, onPageChange, ...props
           statusText={statusText}
           restartPending={props.mcpRestartPending}
           remoteTokenWarning={props.mcpAgentAccessEnabled && !props.mcpAccessToken.trim() && isRemoteAddress(props.mcpAddress)
-            ? 'The public URL is reachable from other computers. Add a token before sharing it.'
+            ? 'Other computers can reach the public address. Add an access token before you share it.'
             : null}
           healthResult={props.mcpHealthResult}
           healthRunning={props.mcpHealthCheckRunning}
@@ -164,7 +164,7 @@ export function PreferencesPanel({ isOpen, onClose, page, onPageChange, ...props
       case 'data': return <DataSettings {...props} />;
       case 'about': return <AboutSettings />;
       case 'updates': return <UpdatesSettings {...props} />;
-      case 'help': return <HelpSettings onReplayOnboarding={() => { window.dispatchEvent(new CustomEvent('omvra:replay-onboarding')); }} />;
+      case 'help': return <HelpSettings onReplayOnboarding={() => { window.dispatchEvent(new CustomEvent('omvra:replay-onboarding')); }} onShowWhatsNew={() => { window.dispatchEvent(new CustomEvent('omvra:show-whats-new')); }} />;
     }
   };
 

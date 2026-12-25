@@ -58,7 +58,7 @@ export function AcpSettings({ projects, tasks }: { projects: TimelineSwimlane[];
       setState(result.value);
       setGlobalWorkspacePath(result.value.defaults.globalWorkspacePath || '');
     }
-    else toast.error(result.error || 'Unable to load runtime profiles.');
+    else toast.error(result.error || 'Omvra couldn’t load your agent apps.');
   };
 
   useEffect(() => { void load(); }, []);
@@ -81,18 +81,18 @@ export function AcpSettings({ projects, tasks }: { projects: TimelineSwimlane[];
   };
 
   const saveProfile = async (profile: AgentRuntimeProfile) => {
-    if (!runtimeBridge) return toast.error('Agent runtime profiles can be saved in the Omvra desktop app.');
+    if (!runtimeBridge) return toast.error('Open the Omvra desktop app to save this.');
     setBusy(true);
     const result = await runtimeBridge.saveProfile({ ...profile, id: profile.id || crypto.randomUUID() });
     setBusy(false);
-    if (!result.ok) return toast.error(result.error || 'Unable to save runtime profile.');
+    if (!result.ok) return toast.error(result.error || 'Omvra couldn’t save this agent app. Try again.');
     closeDraft();
-    toast.success('Runtime profile saved.');
+    toast.success('Agent app saved.');
     await load();
   };
 
   const saveDefault = async (scope: 'global' | 'project', profileId: string) => {
-    if (!state || !runtimeBridge) return toast.error('Runtime defaults can be saved in the Omvra desktop app.');
+    if (!state || !runtimeBridge) return toast.error('Open the Omvra desktop app to save this.');
     const defaults = {
       ...state.defaults,
       globalProfileId: scope === 'global' ? (profileId || null) : state.defaults.globalProfileId,
@@ -102,31 +102,31 @@ export function AcpSettings({ projects, tasks }: { projects: TimelineSwimlane[];
     };
     if (scope === 'project' && selectedProjectId && !profileId) delete defaults.projectProfileIds[selectedProjectId];
     const result = await runtimeBridge.saveDefaults(defaults);
-    if (!result.ok) return toast.error(result.error || 'Unable to save runtime defaults.');
-    toast.success('Runtime default saved.');
+    if (!result.ok) return toast.error(result.error || 'Omvra couldn’t save this. Try again.');
+    toast.success('Saved.');
     await load();
   };
 
   const saveGlobalWorkspacePath = async () => {
-    if (!state || !runtimeBridge) return toast.error('Runtime defaults can be saved in the Omvra desktop app.');
+    if (!state || !runtimeBridge) return toast.error('Open the Omvra desktop app to save this.');
     setBusy(true);
     const result = await runtimeBridge.saveDefaults({
       ...state.defaults,
       globalWorkspacePath: globalWorkspacePath.trim() || null,
     });
     setBusy(false);
-    if (!result.ok) return toast.error(result.error || 'Unable to save the global working location.');
-    toast.success(globalWorkspacePath.trim() ? 'Global working location saved.' : 'Global working location cleared. Tasks now need a folder of their own or on their project.');
+    if (!result.ok) return toast.error(result.error || 'Omvra couldn’t save the folder. Try again.');
+    toast.success(globalWorkspacePath.trim() ? 'Folder saved.' : 'Folder removed. Tasks now need a folder of their own or on their project.');
     await load();
   };
 
   const toggleAcpRuntimeAccess = async (enabled: boolean) => {
-    if (!state || !runtimeBridge) return toast.error('ACP runtime access can be changed in the Omvra desktop app.');
+    if (!state || !runtimeBridge) return toast.error('Open the Omvra desktop app to change this.');
     setBusy(true);
     const result = await runtimeBridge.saveDefaults({ ...state.defaults, acpRuntimeAccessEnabled: enabled });
     setBusy(false);
-    if (!result.ok) return toast.error(result.error || 'Unable to change ACP runtime access.');
-    toast.success(enabled ? 'ACP enabled.' : 'ACP disabled; MCP access remains available.');
+    if (!result.ok) return toast.error(result.error || 'Omvra couldn’t change this. Try again.');
+    toast.success(enabled ? 'Omvra can now start agents.' : 'Omvra no longer starts agents. Connected apps still work.');
     await load();
   };
 
@@ -137,7 +137,7 @@ export function AcpSettings({ projects, tasks }: { projects: TimelineSwimlane[];
     const stopped = result.value?.checks.find(item => item.status === 'failed' || item.status === 'attention');
     setBusy(false);
     if (result.ok && result.value?.ok) toast.success(`${profile.name} is ready`);
-    else toast.error(stopped?.title || `${profile.name} could not be checked`, { description: stopped?.detail || result.error });
+    else toast.error(stopped?.title || `Omvra couldn’t check ${profile.name}`, { description: stopped?.detail || result.error });
     await load();
   };
 
@@ -145,13 +145,13 @@ export function AcpSettings({ projects, tasks }: { projects: TimelineSwimlane[];
     if (!removing || !runtimeBridge) return;
     const result = await runtimeBridge.deleteProfile(removing.id);
     setRemoving(null);
-    if (!result.ok) return toast.error(result.error || 'The connection could not be removed.');
+    if (!result.ok) return toast.error(result.error || 'Omvra couldn’t remove this app. Try again.');
     toast.success(`${removing.name} removed`);
     await load();
   };
 
   const testResolvedConnection = async () => {
-    if (!runtimeBridge) return toast.error('Connection testing requires the Omvra desktop app.');
+    if (!runtimeBridge) return toast.error('Open the Omvra desktop app to test this.');
     setBusy(true);
     const result = await runtimeBridge.testConnection({
       workspacePath,
@@ -159,12 +159,12 @@ export function AcpSettings({ projects, tasks }: { projects: TimelineSwimlane[];
       executionProfileId: executionProfileId || undefined,
     });
     setBusy(false);
-    (result.ok ? toast.success : toast.error)(result.ok ? `Connection ready: ${result.observation?.implementationName || resolved?.name || 'agent runtime'}.` : result.error || `Connection state: ${result.state}.`);
+    (result.ok ? toast.success : toast.error)(result.ok ? `Ready: ${result.observation?.implementationName || resolved?.name || 'agent app'}.` : result.error || `Connection state: ${result.state}.`);
     await load();
   };
 
   const openExternal = async () => {
-    if (!selectedTask || !runtimeBridge) return toast.error('External handoff requires the Omvra desktop app.');
+    if (!selectedTask || !runtimeBridge) return toast.error('Open the Omvra desktop app to do this.');
     setBusy(true);
     const result = await runtimeBridge.openExternal({
       workspacePath,
@@ -175,7 +175,7 @@ export function AcpSettings({ projects, tasks }: { projects: TimelineSwimlane[];
       executionProfileId: executionProfileId || undefined,
     });
     setBusy(false);
-    (result.ok ? toast.success : toast.error)(result.ok ? 'External handoff opened. Omvra recorded intent only; task state was not changed.' : result.error || `Handoff state: ${result.state}.`);
+    (result.ok ? toast.success : toast.error)(result.ok ? 'The app was opened. The task itself hasn’t changed.' : result.error || `Result: ${result.state}.`);
   };
 
   if (draft) {
@@ -185,12 +185,12 @@ export function AcpSettings({ projects, tasks }: { projects: TimelineSwimlane[];
   const profileOptions = profiles.map(profile => <option key={profile.id} value={profile.id}>{profile.name}</option>);
   const isHandoff = resolved?.integrationMode === 'external-handoff';
   return (
-    <SettingsPage title="ACP" description="Choose which runtime and folder Omvra uses when work starts.">
-      {!runtimeBridge && <p className="omvra-notice omvra-notice--sm omvra-tone-neutral">Agent runtime execution is available in the Omvra desktop app.</p>}
+    <SettingsPage title="Agent apps" description="The AI apps Omvra starts on this computer when you choose Start work, like Claude Code or Codex.">
+      {!runtimeBridge && <p className="omvra-notice omvra-notice--sm omvra-tone-neutral">Open the Omvra desktop app to start agents.</p>}
       <SettingsCard tone="plain">
         <SettingsSwitch
-          title="Allow runtime connections"
-          description="When off, Omvra cannot start or hand off work to configured runtimes. Connected agent access and ordinary task and Goal behavior remain available."
+          title="Let Omvra start agents"
+          description="When off, you can’t start agents from a task. Everything else keeps working, including connected apps."
           checked={acpRuntimeAccessEnabled}
           disabled={busy}
           onChange={enabled => void toggleAcpRuntimeAccess(enabled)}
@@ -198,16 +198,16 @@ export function AcpSettings({ projects, tasks }: { projects: TimelineSwimlane[];
       </SettingsCard>
 
       {acpRuntimeAccessEnabled && <>
-        <SettingsCard title={profiles.length ? 'Connected agents' : undefined} actions={(
+        <SettingsCard title={profiles.length ? 'Your agent apps' : undefined} actions={(
           <>
             <Button type="button" variant="tertiary" disabled={!runtimeBridge || !state} onClick={() => setDraft(EMPTY_PROFILE)}>Set up by hand</Button>
-            <Button ref={connectButton} type="button" variant={profiles.length ? 'tertiary' : 'primary'} disabled={!runtimeBridge || !state} onClick={() => setWizardOpen(true)}>{profiles.length ? 'Connect another agent' : 'Connect an agent'}</Button>
+            <Button ref={connectButton} type="button" variant={profiles.length ? 'tertiary' : 'primary'} disabled={!runtimeBridge || !state} onClick={() => setWizardOpen(true)}>{profiles.length ? 'Add another agent app' : 'Add an agent app'}</Button>
           </>
         )}>
-          {!state ? <p className="omvra-hint" role="status">Looking for connected agents…</p> : profiles.length === 0 ? (
-            <SettingsEmpty icon={<Bot strokeWidth={1.25} aria-hidden="true" />} title="No agent connected" description="Connect one to start tasks from Omvra." />
+          {!state ? <p className="omvra-hint" role="status">Looking for your agent apps…</p> : profiles.length === 0 ? (
+            <SettingsEmpty icon={<Bot strokeWidth={1.25} aria-hidden="true" />} title="No agent app yet" description="Add one to start tasks from Omvra." />
           ) : (
-          <ul aria-label="Connected agents">
+          <ul aria-label="Your agent apps">
             {profiles.map(profile => {
               const status = connectionStatus(profile, state?.observations[profile.id]);
               const isDefault = state?.defaults.globalProfileId === profile.id;
@@ -235,13 +235,13 @@ export function AcpSettings({ projects, tasks }: { projects: TimelineSwimlane[];
           )}
         </SettingsCard>
 
-        <SettingsCard title="Defaults and resolution" description="Omvra uses exactly the runtime chosen here and never switches to another one by itself.">
-          <SettingsField label="Global default" htmlFor="runtime-global-default">
-            <NativeSelect id="runtime-global-default" value={state?.defaults.globalProfileId || ''} onChange={event => void saveDefault('global', event.target.value)}><option value="">Not configured</option>{profileOptions}</NativeSelect>
+        <SettingsCard title="What Omvra uses" description="Omvra only uses the app you choose here. It never switches to another one by itself.">
+          <SettingsField label="Usual agent app" htmlFor="runtime-global-default">
+            <NativeSelect id="runtime-global-default" value={state?.defaults.globalProfileId || ''} onChange={event => void saveDefault('global', event.target.value)}><option value="">None chosen</option>{profileOptions}</NativeSelect>
           </SettingsField>
-          <SettingsField label="Global working location" htmlFor="global-runtime-workspace" hint="Fallback for tasks in any project that have no task or project folder. Leave empty to require a folder on the task or its project.">
+          <SettingsField label="Shared folder" htmlFor="global-runtime-workspace" hint="Agents work here when a task and its project have no folder of their own. Leave it empty to always ask for one.">
             <div className="settings-line">
-              <Input id="global-runtime-workspace" value={globalWorkspacePath} placeholder="/absolute/path/to/shared-workspace" spellCheck={false} onChange={event => setGlobalWorkspacePath(event.target.value)} />
+              <Input id="global-runtime-workspace" value={globalWorkspacePath} placeholder="/Users/you/Documents/Agent work" spellCheck={false} onChange={event => setGlobalWorkspacePath(event.target.value)} />
               <Button type="button" variant="tertiary" onClick={() => void saveGlobalWorkspacePath()} disabled={busy}>Save</Button>
             </div>
           </SettingsField>
@@ -249,26 +249,26 @@ export function AcpSettings({ projects, tasks }: { projects: TimelineSwimlane[];
             <SettingsField label="Project" htmlFor="runtime-project">
               <NativeSelect id="runtime-project" value={selectedProjectId} onChange={event => setSelectedProjectId(event.target.value)}><option value="">No project</option>{projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}</NativeSelect>
             </SettingsField>
-            <SettingsField label="Project default" htmlFor="runtime-project-default">
-              <NativeSelect id="runtime-project-default" disabled={!selectedProjectId} value={selectedProjectId ? state?.defaults.projectProfileIds[selectedProjectId] || '' : ''} onChange={event => void saveDefault('project', event.target.value)}><option value="">Use global default</option>{profileOptions}</NativeSelect>
+            <SettingsField label="Agent app for this project" htmlFor="runtime-project-default">
+              <NativeSelect id="runtime-project-default" disabled={!selectedProjectId} value={selectedProjectId ? state?.defaults.projectProfileIds[selectedProjectId] || '' : ''} onChange={event => void saveDefault('project', event.target.value)}><option value="">Use the usual one</option>{profileOptions}</NativeSelect>
             </SettingsField>
           </div>
-          <SettingsField label="Execution override" htmlFor="runtime-override" hint={<>Resolved runtime: {resolved?.name || 'Missing'}{resolved && !resolved.enabled ? ' (off)' : ''}</>}>
-            <NativeSelect id="runtime-override" value={executionProfileId} onChange={event => setExecutionProfileId(event.target.value)}><option value="">Use configured default</option>{profileOptions}</NativeSelect>
+          <SettingsField label="Agent app to test" htmlFor="runtime-override" hint={<>Omvra will use: {resolved?.name || 'none chosen'}{resolved && !resolved.enabled ? ' (off)' : ''}</>}>
+            <NativeSelect id="runtime-override" value={executionProfileId} onChange={event => setExecutionProfileId(event.target.value)}><option value="">Use the one set above</option>{profileOptions}</NativeSelect>
           </SettingsField>
         </SettingsCard>
 
-        <SettingsCard title="Connection and handoff" description="Local folder used as the agent runtime’s working directory.">
+        <SettingsCard title="Test an agent app" description="Choose a folder and check that the app can start in it.">
           <div className="settings-line">
-            <Input aria-label="Project or repository folder" value={workspacePath} placeholder="/absolute/path/to/project" spellCheck={false} onChange={event => setWorkspacePath(event.target.value)} />
+            <Input aria-label="Folder to test in" value={workspacePath} placeholder="/Users/you/Projects/website" spellCheck={false} onChange={event => setWorkspacePath(event.target.value)} />
             {!isHandoff && <Button type="button" variant="tertiary" onClick={() => void testResolvedConnection()} disabled={busy || !resolved || !workspacePath.trim()}>Test connection</Button>}
           </div>
-          {!resolved && <p className="omvra-hint">Choose a default runtime before testing or handing off.</p>}
+          {!resolved && <p className="omvra-hint">Choose your usual agent app first.</p>}
         </SettingsCard>
 
         {isHandoff && (
-          <SettingsCard title="Work to hand off" description="Hand work to an agent that runs outside Omvra." actions={(
-            <Button type="button" variant="primary" onClick={() => void openExternal()} disabled={busy || !workspacePath.trim() || !selectedTask || !contextReference.trim() || !prompt.trim()}>Open externally</Button>
+          <SettingsCard title="Hand over a task" description="Open a task in an agent app that runs outside Omvra." actions={(
+            <Button type="button" variant="primary" onClick={() => void openExternal()} disabled={busy || !workspacePath.trim() || !selectedTask || !contextReference.trim() || !prompt.trim()}>Open in the app</Button>
           )}>
             <SettingsField label="Task" htmlFor="handoff-task">
               <NativeSelect id="handoff-task" value={selectedTaskId} onChange={event => {
@@ -278,8 +278,8 @@ export function AcpSettings({ projects, tasks }: { projects: TimelineSwimlane[];
                 setPrompt(task ? `Continue work on task: ${task.title}` : '');
               }}><option value="">Select task</option>{tasks.map(task => <option key={task.id} value={task.id}>{task.title}</option>)}</NativeSelect>
             </SettingsField>
-            <SettingsField label="Context reference" htmlFor="handoff-context"><Input id="handoff-context" value={contextReference} onChange={event => setContextReference(event.target.value)} /></SettingsField>
-            <SettingsField label="Bounded prompt" htmlFor="handoff-prompt"><Textarea id="handoff-prompt" className="min-h-20" maxLength={4000} value={prompt} onChange={event => setPrompt(event.target.value)} /></SettingsField>
+            <SettingsField label="Link to the task" htmlFor="handoff-context"><Input id="handoff-context" value={contextReference} onChange={event => setContextReference(event.target.value)} /></SettingsField>
+            <SettingsField label="Message to the agent" htmlFor="handoff-prompt"><Textarea id="handoff-prompt" className="min-h-20" maxLength={4000} value={prompt} onChange={event => setPrompt(event.target.value)} /></SettingsField>
           </SettingsCard>
         )}
       </>}
@@ -292,7 +292,7 @@ export function AcpSettings({ projects, tasks }: { projects: TimelineSwimlane[];
       <DeleteConfirmDialog
         isOpen={Boolean(removing)}
         title={`Remove ${removing?.name || 'connection'}?`}
-        description="Omvra forgets this connection and any project that uses it goes back to the default. The app, its sign-in and past work are kept."
+        description="Omvra forgets this app, and projects that use it go back to the usual one. The app, its sign-in and past work are kept."
         confirmLabel="Remove"
         onOpenChange={open => { if (!open) setRemoving(null); }}
         onCancel={() => setRemoving(null)}
@@ -303,9 +303,9 @@ export function AcpSettings({ projects, tasks }: { projects: TimelineSwimlane[];
 }
 
 const MODE_HINTS: Partial<Record<AgentRuntimeProfile['integrationMode'], string>> = {
-  'codex-app-server-stdio': 'Select the installed Codex executable. Omvra launches its native app-server protocol automatically; no ACP adapter is required.',
-  'claude-stream-json-stdio': 'Select the installed Claude executable. Omvra uses Claude’s native stream-json protocol; no ACP adapter is required.',
-  'acp-local-stdio': 'Works with any native ACP executable. Add required launch arguments one per line. For OpenCode, use acp.',
+  'codex-app-server-stdio': 'Where the Codex app’s command is on this computer. Omvra handles the rest.',
+  'claude-stream-json-stdio': 'Where the Claude Code command is on this computer. Omvra handles the rest.',
+  'acp-local-stdio': 'Works with any app that supports ACP (Agent Client Protocol). If it needs extra start options, add them below. For OpenCode, add acp.',
 };
 
 /** One runtime connection, on a page of its own until it is saved or cancelled. */
@@ -338,10 +338,10 @@ function RuntimeProfilePage({ profile, observation, busy, onSave, onCancel }: {
 
   return (
     <form onSubmit={event => { event.preventDefault(); save(); }}>
-      <SettingsPage title={profile.id ? `${profile.name} profile` : 'New profile'} description="Runtime profiles contain configuration only, never credentials.">
+      <SettingsPage title={profile.id ? profile.name : 'New agent app'} description="Omvra never stores your sign-in here. You sign in to the app itself.">
         <SettingsCard title="Connection">
           <SettingsField label="Name" htmlFor="profile-name"><Input ref={nameField} id="profile-name" value={draft.name} onChange={event => change({ name: event.target.value })} /></SettingsField>
-          <SettingsField label="Mode" htmlFor="profile-mode">
+          <SettingsField label="Kind of app" htmlFor="profile-mode">
             <NativeSelect id="profile-mode" value={mode} onChange={event => {
               const integrationMode = event.target.value as AgentRuntimeProfile['integrationMode'];
               change({
@@ -350,62 +350,62 @@ function RuntimeProfilePage({ profile, observation, busy, onSave, onCancel }: {
                 ...(integrationMode === 'claude-stream-json-stdio' ? {} : { permissionMode: undefined }),
               });
             }}>
-              <option value="codex-app-server-stdio">Codex app-server over stdio</option>
-              <option value="claude-stream-json-stdio">Claude stream-json over stdio</option>
-              <option value="acp-local-stdio">ACP agent over stdio</option>
-              <option value="external-handoff">External handoff</option>
+              <option value="codex-app-server-stdio">Codex</option>
+              <option value="claude-stream-json-stdio">Claude Code</option>
+              <option value="acp-local-stdio">Another app (ACP)</option>
+              <option value="external-handoff">An app that opens outside Omvra</option>
             </NativeSelect>
           </SettingsField>
-          <SettingsField label="Exact executable path" htmlFor="profile-path" hint={MODE_HINTS[mode]}><Input id="profile-path" value={draft.executablePath || ''} placeholder="/absolute/path/to/agent" spellCheck={false} onChange={event => change({ executablePath: event.target.value })} /></SettingsField>
-          {mode === 'external-handoff' && <SettingsField label="Approved URL scheme (optional)" htmlFor="profile-scheme"><Input id="profile-scheme" value={draft.externalUrlScheme || ''} placeholder="codex" onChange={event => change({ externalUrlScheme: event.target.value })} /></SettingsField>}
+          <SettingsField label="App location" htmlFor="profile-path" hint={MODE_HINTS[mode]}><Input id="profile-path" value={draft.executablePath || ''} placeholder="/usr/local/bin/claude" spellCheck={false} onChange={event => change({ executablePath: event.target.value })} /></SettingsField>
+          {mode === 'external-handoff' && <SettingsField label="App link name (optional)" htmlFor="profile-scheme"><Input id="profile-scheme" value={draft.externalUrlScheme || ''} placeholder="codex" onChange={event => change({ externalUrlScheme: event.target.value })} /></SettingsField>}
         </SettingsCard>
 
-        <SettingsCard title="Session options">
+        <SettingsCard title="How it works">
           {mode === 'codex-app-server-stdio' && (
-            <SettingsField label="Approval prompts" htmlFor="profile-approval" hint="Controls Codex’s own approval prompts for sessions started with this profile. Omvra lifecycle approval gates remain separate.">
+            <SettingsField label="When Codex asks you" htmlFor="profile-approval" hint="How often Codex asks before it does something. Approvals in Omvra workflows still apply.">
               <NativeSelect id="profile-approval" value={draft.approvalPolicy || ''} onChange={event => change({ approvalPolicy: (event.target.value || undefined) as AgentRuntimeProfile['approvalPolicy'] })}>
                 <option value="">Use Codex default</option>
                 <option value="on-request">Ask when needed</option>
-                <option value="untrusted">Ask for untrusted actions</option>
+                <option value="untrusted">Ask for anything not known to be safe</option>
                 <option value="never">Never ask</option>
               </NativeSelect>
             </SettingsField>
           )}
-          {draft.approvalPolicy === 'never' && <p className="omvra-notice omvra-notice--sm omvra-tone-warning">Codex will not ask before permitted actions. Sandbox, filesystem, network, and Omvra MCP access restrictions still apply.</p>}
+          {draft.approvalPolicy === 'never' && <p className="omvra-notice omvra-notice--sm omvra-tone-warning">Codex won’t ask you before it acts. Its own limits on files and internet use, and the access you set in Omvra, still apply.</p>}
           {mode === 'claude-stream-json-stdio' && (
-            <SettingsField label="Claude permission mode" htmlFor="profile-permission" hint="Uses Claude’s native --permission-mode flag. Omvra lifecycle approval gates remain separate.">
+            <SettingsField label="What Claude may do without asking" htmlFor="profile-permission" hint="This is Claude Code’s own permission setting. Approvals in Omvra workflows still apply.">
               <NativeSelect id="profile-permission" value={draft.permissionMode || ''} onChange={event => change({ permissionMode: (event.target.value || undefined) as AgentRuntimeProfile['permissionMode'] })}>
                 <option value="">Use Claude default</option>
-                <option value="default">Default</option>
-                <option value="acceptEdits">Accept edits</option>
+                <option value="default">Ask when needed</option>
+                <option value="acceptEdits">Edit files without asking</option>
                 <option value="plan">Plan only</option>
-                <option value="auto">Auto</option>
-                <option value="dontAsk">Don’t ask (deny unapproved tools)</option>
-                <option value="bypassPermissions">Bypass permissions</option>
+                <option value="auto">Let Claude decide when to ask</option>
+                <option value="dontAsk">Never ask, and refuse anything not allowed</option>
+                <option value="bypassPermissions">Allow everything</option>
               </NativeSelect>
             </SettingsField>
           )}
-          {draft.permissionMode === 'bypassPermissions' && <p className="omvra-notice omvra-notice--sm omvra-tone-danger">Bypass permissions disables Claude’s safety checks. Use only in an isolated workspace.</p>}
+          {draft.permissionMode === 'bypassPermissions' && <p className="omvra-notice omvra-notice--sm omvra-tone-danger">Claude won’t ask you about anything, even risky actions. Use this only on a computer or folder you can afford to lose.</p>}
           {mode !== 'external-handoff' && (
-            <SettingsField label="Preferred model (optional)" htmlFor="profile-model" hint={`${observation?.modelSelection === 'unsupported' ? 'This runtime does not advertise model selection.' : models?.length ? 'Choose one of the models advertised by this runtime.' : 'Check the connection to load advertised models. Claude uses its native --model option when configured.'} A missing model blocks the session instead of silently switching models.`}>
+            <SettingsField label="Preferred model (optional)" htmlFor="profile-model" hint={`${observation?.modelSelection === 'unsupported' ? 'This app doesn’t let Omvra choose a model.' : models?.length ? 'Choose one of the models this app offers.' : 'Check the connection to see which models this app offers.'} If the model isn’t available, the agent won’t start. Omvra never switches models without telling you.`}>
               {models?.length ? (
                 <NativeSelect id="profile-model" value={draft.modelPreference || ''} onChange={event => change({ modelPreference: event.target.value || undefined })}>
-                  <option value="">Use runtime default</option>
+                  <option value="">Use the app’s usual model</option>
                   {models.map(model => <option key={model.id} value={model.id}>{model.id}{model.isDefault ? ' (default)' : ''}</option>)}
                 </NativeSelect>
-              ) : <Input id="profile-model" value={draft.modelPreference || ''} placeholder="Use runtime default" disabled={draft.id !== '' && mode !== 'claude-stream-json-stdio' && observation?.modelSelection !== 'supported'} onChange={event => change({ modelPreference: event.target.value })} />}
+              ) : <Input id="profile-model" value={draft.modelPreference || ''} placeholder="Use the app’s usual model" disabled={draft.id !== '' && mode !== 'claude-stream-json-stdio' && observation?.modelSelection !== 'supported'} onChange={event => change({ modelPreference: event.target.value })} />}
             </SettingsField>
           )}
-          <SettingsField label="Fixed arguments (one per line)" htmlFor="profile-args"><Textarea id="profile-args" className="min-h-20" value={fixedArgs} placeholder="Enter fixed arguments…" spellCheck={false} onChange={event => setFixedArgs(event.target.value)} /></SettingsField>
+          <SettingsField label="Extra start options (one per line)" htmlFor="profile-args"><Textarea id="profile-args" className="min-h-20" value={fixedArgs} placeholder="Only if the app needs them" spellCheck={false} onChange={event => setFixedArgs(event.target.value)} /></SettingsField>
         </SettingsCard>
 
         <SettingsCard tone="plain" actions={(
           <>
             <Button type="button" variant="tertiary" onClick={onCancel}>Cancel</Button>
-            <Button type="submit" variant="primary" disabled={busy || !draft.name.trim()}>Save profile</Button>
+            <Button type="submit" variant="primary" disabled={busy || !draft.name.trim()}>Save</Button>
           </>
         )}>
-          <SettingsSwitch title="Enabled" description="Make this profile available when starting work." checked={draft.enabled} onChange={enabled => change({ enabled })} />
+          <SettingsSwitch title="Enabled" description="Offer this app when you start work." checked={draft.enabled} onChange={enabled => change({ enabled })} />
         </SettingsCard>
       </SettingsPage>
     </form>

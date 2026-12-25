@@ -210,7 +210,7 @@ test('getMcpStatusSummary preserves the running, restart-needed, and offline sta
       mcpListenerStatus: { status: 'running', listening: true } as McpListenerStatus,
       mcpRestartPending: false,
     }),
-    { label: 'MCP running', tone: 'success' }
+    { label: 'On', tone: 'success' }
   );
 
   assert.deepEqual(
@@ -219,7 +219,7 @@ test('getMcpStatusSummary preserves the running, restart-needed, and offline sta
       mcpListenerStatus: { status: 'running', listening: true, restartRequired: true } as McpListenerStatus,
       mcpRestartPending: false,
     }),
-    { label: 'MCP restart needed', tone: 'warning' }
+    { label: 'Need a restart', tone: 'warning' }
   );
 
   assert.deepEqual(
@@ -228,6 +228,6 @@ test('getMcpStatusSummary preserves the running, restart-needed, and offline sta
       mcpListenerStatus: null,
       mcpRestartPending: false,
     }),
-    { label: 'MCP offline', tone: 'muted' }
+    { label: 'Off', tone: 'muted' }
   );
 });

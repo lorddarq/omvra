@@ -141,6 +141,8 @@ The implementation must therefore:
 
 - The Electron/main-process runtime remains the authority for provider process, ACP transport, binding, session reference, events, cancellation, and termination.
 - The app-level supervisor owns the selected visible session and its renderer subscription.
+- The Agents view can show that session in place of the agent's profile. It only provides the element: the supervisor draws the same `TaskExecutionAction` into it, so a session has one set of controls. Going back, choosing another agent or leaving the view stops showing the session and nothing else.
+- A peek is read-only and borrows the one subscription, unless the open session is still running. Questions are answered in the session itself.
 - Task, milestone, Roadmap, Kanban, Timeline, and Goal surfaces are launch/request surfaces only.
 - A task dialog or milestone sheet may close after requesting supervision; the session must not depend on that component remaining mounted.
 

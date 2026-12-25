@@ -83,8 +83,8 @@ function BasePersonEditorCard({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="human">Human</SelectItem>
-            <SelectItem value="agentic">Agentic (sub-agent)</SelectItem>
+            <SelectItem value="human">Person</SelectItem>
+            <SelectItem value="agentic">Agent</SelectItem>
           </SelectContent>
         </Select>
       </div>

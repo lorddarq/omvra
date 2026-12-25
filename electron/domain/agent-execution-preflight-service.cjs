@@ -32,14 +32,14 @@ function createAgentExecutionPreflightService({
     const task = getTaskById(store, taskId);
     if (!task) return { ok: false, canStart: false, blockers: [issue('TASK_NOT_FOUND', `Task "${taskId}" was not found.`)], warnings };
     const taskRevision = Number(task.__mcpRevision || 0);
-    if (task.archived === true) blockers.push(issue('TASK_ARCHIVED', 'Archived work cannot start a runtime session.'));
+    if (task.archived === true) blockers.push(issue('TASK_ARCHIVED', 'This task is archived. Bring it back before you start work.'));
 
     const context = resolveTaskContext(store, taskId);
-    if (!context.canStart) blockers.push(issue(context.error || 'TASK_CONTEXT_UNAVAILABLE', context.message || 'Task context is unavailable.'));
-    else if (!context.ok) warnings.push(issue(context.error || 'TASK_CONTEXT_FALLBACK', context.message || 'Assigned persona context is unavailable; standard operation will be used.'));
+    if (!context.canStart) blockers.push(issue(context.error || 'TASK_CONTEXT_UNAVAILABLE', context.message || 'Omvra couldn’t read this task. Try again.'));
+    else if (!context.ok) warnings.push(issue(context.error || 'TASK_CONTEXT_FALLBACK', context.message || 'The agent’s profile isn’t available, so it will work without its own instructions.'));
 
     if (context.workspaceResolution?.status === 'link-again') {
-      blockers.push(issue('PROJECT_FOLDER_NOT_LINKED', 'This work uses a folder that was chosen on another computer. Edit the project or task and choose the folder on this one.'));
+      blockers.push(issue('PROJECT_FOLDER_NOT_LINKED', 'This folder was chosen on another computer. Edit the project or task and choose the folder on this one.'));
     }
 
     const allTasks = listTasks(store);
@@ -51,7 +51,7 @@ function createAgentExecutionPreflightService({
         const dependencyTitle = normalizeString(dependency?.title);
         const message = !dependency
           ? 'A dependency task no longer exists. Remove it from this task\'s dependencies.'
-          : `Dependency "${dependencyTitle || 'Untitled task'}" is not complete.`;
+          : `This task waits for “${dependencyTitle || 'Untitled task'}”, which isn’t done yet.`;
         blockers.push(issue('TASK_DEPENDENCY_INELIGIBLE', message, { dependencyId, ...(dependencyTitle ? { dependencyTitle } : {}) }));
       }
       return { taskId: dependencyId, status: dependency?.status || 'missing', eligible };
@@ -69,7 +69,7 @@ function createAgentExecutionPreflightService({
     const activeAttempt = contributionId
       ? readAttempts(store).find(item => item?.taskId === taskId && item.contributionId === contributionId && !TERMINAL_ATTEMPT_STATES.has(item.state))
       : null;
-    if (activeAttempt) blockers.push(issue('ACP_EXECUTION_ALREADY_ACTIVE', 'An execution attempt is already active for this contribution.', { executionAttemptId: activeAttempt.id }));
+    if (activeAttempt) blockers.push(issue('ACP_EXECUTION_ALREADY_ACTIVE', 'An agent is already working on this.', { executionAttemptId: activeAttempt.id }));
 
     const projectId = normalizeString(input.projectId)
       || (Array.isArray(task.projectIds) ? normalizeString(task.projectIds[0]) : '')
@@ -80,31 +80,31 @@ function createAgentExecutionPreflightService({
     });
     if (!runtime.ok) blockers.push(issue(
       runtime.state === 'missing' ? 'ACP_RUNTIME_NOT_CONFIGURED' : runtime.state === 'incompatible' ? 'ACP_PROTOCOL_INCOMPATIBLE' : 'ACP_RUNTIME_UNAVAILABLE',
-      runtime.error || 'The selected runtime is unavailable.'
+      runtime.error || 'The chosen agent app isn’t available. Check it in Settings → Agent apps.'
     ));
 
     const profile = runtime.profile || null;
     if (profile?.integrationMode === 'external-handoff') {
-      blockers.push(issue('ACP_CAPABILITY_UNSUPPORTED', 'The selected profile supports external handoff, not a managed runtime session.'));
+      blockers.push(issue('ACP_CAPABILITY_UNSUPPORTED', 'This agent app opens outside Omvra, so Omvra can’t start it here.'));
     }
     const observation = profile ? readObservations(store)[profile.id] || null : null;
-    if (profile && !observation && input.deferConnection !== true) blockers.push(issue('ACP_RUNTIME_UNVERIFIED', 'Test the selected runtime connection before starting work.'));
+    if (profile && !observation && input.deferConnection !== true) blockers.push(issue('ACP_RUNTIME_UNVERIFIED', 'Check the agent app in Settings → Agent apps before you start.'));
     if (input.deferConnection !== true && observation && observation.availability !== 'available') {
-      blockers.push(issue('ACP_RUNTIME_UNAVAILABLE', 'The selected runtime is not currently available.'));
+      blockers.push(issue('ACP_RUNTIME_UNAVAILABLE', 'The agent app isn’t available right now. Check it in Settings → Agent apps.'));
     }
     if (input.deferConnection !== true && observation?.authentication === 'required') {
-      blockers.push(issue('ACP_AUTHENTICATION_REQUIRED', 'The selected runtime requires provider-managed sign-in.'));
+      blockers.push(issue('ACP_AUTHENTICATION_REQUIRED', 'You need to sign in to the agent app first.'));
     }
 
     const requiredCapabilities = Array.from(new Set((Array.isArray(input.requiredCapabilities) ? input.requiredCapabilities : [])
       .map(normalizeString).filter(Boolean))).slice(0, MAX_REQUIRED_CAPABILITIES);
     for (const capability of requiredCapabilities) {
       if (input.deferConnection !== true && observation?.agentCapabilities?.[capability] !== true) {
-        blockers.push(issue('ACP_CAPABILITY_UNSUPPORTED', `Required capability "${capability}" is not supported.`, { capability }));
+        blockers.push(issue('ACP_CAPABILITY_UNSUPPORTED', `This agent app can’t do something the task needs: ${capability}.`, { capability }));
       }
     }
-    if (input.budgetAllowed === false) blockers.push(issue('ACP_BUDGET_EXCEEDED', 'The applicable execution budget does not permit this start.'));
-    if (input.permissionsAllowed === false) blockers.push(issue('ACP_PERMISSION_DENIED', 'The execution permission policy does not permit this start.'));
+    if (input.budgetAllowed === false) blockers.push(issue('ACP_BUDGET_EXCEEDED', 'The limits in Settings → Workflows don’t allow this start.'));
+    if (input.permissionsAllowed === false) blockers.push(issue('ACP_PERMISSION_DENIED', 'The permission settings don’t allow this start.'));
 
     const model = chooseModel({
       requestedModel: input.requestedModel,
@@ -164,7 +164,7 @@ function createAgentExecutionPreflightService({
 
   function confirmStart(store, input = {}) {
     if (input.confirmed !== true) {
-      return { ok: false, canStart: false, blockers: [issue('ACP_START_CONFIRMATION_REQUIRED', 'Explicit confirmation is required before creating an execution attempt.')], warnings: [] };
+      return { ok: false, canStart: false, blockers: [issue('ACP_START_CONFIRMATION_REQUIRED', 'Confirm first that you want to start.')], warnings: [] };
     }
     const expectedRevision = Number(input.expectedRevision);
     if (!Number.isFinite(expectedRevision)) {
@@ -173,10 +173,10 @@ function createAgentExecutionPreflightService({
     const prepared = prepare(store, input);
     if (!prepared.canStart) return prepared;
     if (prepared.contractSnapshot.taskRevision !== Math.max(0, Math.floor(expectedRevision))) {
-      return { ...prepared, ok: false, canStart: false, blockers: [issue('REVISION_MISMATCH', 'Task changed after execution preparation.')], stale: true };
+      return { ...prepared, ok: false, canStart: false, blockers: [issue('REVISION_MISMATCH', 'The task changed in the meantime. Try again.')], stale: true };
     }
     if (input.expectedContractDigest && input.expectedContractDigest !== prepared.contractDigest) {
-      return { ...prepared, ok: false, canStart: false, blockers: [issue('ACP_PREFLIGHT_STALE', 'Execution conditions changed after preparation.')], stale: true };
+      return { ...prepared, ok: false, canStart: false, blockers: [issue('ACP_PREFLIGHT_STALE', 'Something changed in the meantime. Try again.')], stale: true };
     }
     if (!prepared.contractSnapshot.contributionId) {
       return { ...prepared, ok: true, canStart: true, directExecution: true, attempt: null };
@@ -191,7 +191,7 @@ function createAgentExecutionPreflightService({
       executionContract: prepared.contractSnapshot,
       executionContractDigest: prepared.contractDigest,
     });
-    if (!started.ok) return { ...prepared, ok: false, canStart: false, blockers: [issue(started.error, started.message || 'The execution attempt could not be created.')], startResult: started };
+    if (!started.ok) return { ...prepared, ok: false, canStart: false, blockers: [issue(started.error, started.message || 'Omvra couldn’t start the work. Try again.')], startResult: started };
     return { ...prepared, ok: true, canStart: true, attempt: started.attempt, task: started.task, idempotent: started.idempotent };
   }
 

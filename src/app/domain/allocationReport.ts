@@ -78,7 +78,7 @@ export function formatTokens(usage: TokenFigure, history: HistoryState = 'ready'
 /** How many sessions the tokens come from. */
 export function describeTokenCoverage(usage: TokenFigure, history: HistoryState = 'ready'): string {
   if (history === 'loading') return 'Agent sessions are still being read.';
-  if (history === 'failed') return 'Agent sessions could not be read, so token use is unavailable.';
+  if (history === 'failed') return 'Omvra couldn’t read the agent sessions, so it can’t show token use.';
   if (usage.sessions === 0) return 'No agent sessions ran in Omvra for this work.';
   const missing = usage.sessions - usage.sessionsReporting;
   const reported = `${usage.sessionsReporting} of ${countOf(usage.sessions, 'agent session')} reported ${usage.sessions === 1 ? 'its' : 'their'} use.`;
@@ -138,7 +138,7 @@ function describeBasis({ basis, unattributedMinutes, usage }: AllocationFigure, 
     'Each started task counts by its size and complexity. The lead gets the full amount. When others helped, it is divided by logged time, or equally if someone logged none. Percentages are estimates of work done, not of quality or cost.',
     `${countOf(basis.countedTasks, 'task')} ${basis.countedTasks === 1 ? 'counts' : 'count'} here.${shared ? ` ${shared}.` : ''}${left ? ` ${left}, so nobody gets credit for ${basis.notStartedTasks + basis.unassignedTasks === 1 ? 'it' : 'them'}.` : ''}${
       unattributedMinutes > 0 ? ` ${formatMinutes(unattributedMinutes)} was logged on shared tasks without saying by whom, and is in nobody’s row.` : ''}`,
-    `Tokens add up what each agent’s provider reported, and are not a bill. ${describeTokenCoverage(usage, history)}`,
+    `Tokens are the amount of text an agent read and wrote, as its app reported it. This is not a bill. ${describeTokenCoverage(usage, history)}`,
   ];
 }
 

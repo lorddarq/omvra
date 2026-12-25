@@ -514,8 +514,8 @@ export function RoadmapView({
                                 top: ROW_PADDING_TOP + index * TASK_ROW_HEIGHT,
                                 width: Math.max(8, width - BAR_GAP * 2),
                               }}
-                              title={`${task.title} - ${attention?.label || statusVisual.label}${attention ? ` · ${attention.nextStep}` : ' · No attention action is pending.'}`}
-                              aria-label={`${task.title}. Status: ${attention?.label || statusVisual.label}.${attention ? ` ${attention.description} Next action: ${attention.nextStep}` : ' No attention action is pending.'}`}
+                              title={`${task.title} - ${attention?.label || statusVisual.label}${attention ? ` · ${attention.nextStep}` : ''}`}
+                              aria-label={`${task.title}. Status: ${attention?.label || statusVisual.label}.${attention ? ` ${attention.description} Next step: ${attention.nextStep}` : ''}`}
                             >
                               <span className="timeline-task-label">
                                 <span className="timeline-task-priority shrink-0">

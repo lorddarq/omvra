@@ -14,9 +14,9 @@ interface Props {
 export function OnboardingChecklist({ tasks, people, visible, onAddTask, onOpenPeople, onOpenAgents, onOpenWorkspace }: Props) {
   if (!visible || (tasks.length > 0 && people.length > 0 && tasks.some(task => task.status !== 'open'))) return null;
   const steps = [
-    { label: 'Create your first task', detail: 'Add a new task and assign it to yourself.', done: tasks.length > 0, action: onAddTask },
-    { label: 'Add a person or agent', detail: 'Create a new agent profile or a new person to assign tasks to.', done: people.length > 0, action: people.length > 0 ? onOpenAgents : onOpenPeople },
-    { label: 'Move work forward', detail: 'Move a task from one board to another by dragging and dropping it.', done: tasks.some(task => task.status !== 'open'), action: onOpenWorkspace },
+    { label: 'Create your first task', detail: 'Give it a name. You can add dates and people later.', done: tasks.length > 0, action: onAddTask },
+    { label: 'Add a person or agent', detail: 'Tasks can be assigned to people you work with or to AI agents.', done: people.length > 0, action: people.length > 0 ? onOpenAgents : onOpenPeople },
+    { label: 'Move work forward', detail: 'On the Kanban board, drag a task to the next column.', done: tasks.some(task => task.status !== 'open'), action: onOpenWorkspace },
   ];
   const completed = steps.filter(step => step.done).length;
   const next = steps.find(step => !step.done);

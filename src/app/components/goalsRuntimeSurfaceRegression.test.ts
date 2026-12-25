@@ -30,7 +30,7 @@ test('[Goals runtime status] blocked worker delegation is called out separately 
   const source = readComponent('goals/GoalsRuntimeStatus.tsx');
   assert.match(
     source,
-    /if \(status === 'blocked'\) return 'Subagent recruitment failed or was unavailable\. The working agent must report a recovery decision before execution can continue\.';/,
+    /if \(status === 'blocked'\) return 'The lead agent couldn’t start its helpers\. It needs to say how it will continue\.';/,
     'A blocked subagent delegation must have its own explanatory copy distinct from a generic "blocked" execution message',
   );
   assert.match(
@@ -43,11 +43,11 @@ test('[Goals runtime status] blocked worker delegation is called out separately 
 test('[Goals canvas] the empty canvas explains what to do next instead of showing a blank surface', () => {
   const source = readComponent('goals/GoalsCanvasEmptyState.tsx');
   assert.match(source, /role="status" aria-live="polite"/, 'The empty canvas must announce itself to assistive tech as a live status region');
-  assert.match(source, />Start with a Goal<\/h2>/, 'The empty canvas must name the concrete next action (starting a Goal)');
+  assert.match(source, />Start with a workflow<\/h2>/, 'The empty canvas must name the concrete next action (starting a workflow)');
   assert.match(
     source,
-    /<Button type="button" onClick=\{onNewGoal\} className="[^"]*"><Plus className="[^"]*" \/> New goal<\/Button>/,
-    'The empty canvas must offer a working "New goal" action rather than only descriptive text',
+    /<Button type="button" onClick=\{onNewGoal\} className="[^"]*"><Plus className="[^"]*" \/> New workflow<\/Button>/,
+    'The empty canvas must offer a working "New workflow" action rather than only descriptive text',
   );
 });
 
@@ -60,7 +60,7 @@ test('[Goals canvas] an active execution banner keeps the reset action beside it
   );
   assert.match(
     source,
-    /<Button [^>]*onClick=\{\(\) => setResetExecutionDialogOpen\(true\)\}[^>]*>Reset execution<\/Button>/,
+    /<Button [^>]*onClick=\{\(\) => setResetExecutionDialogOpen\(true\)\}[^>]*>Reset run<\/Button>/,
     'The banner must keep a working Reset execution action beside the next-step text so a blocked or failed run is always recoverable from the canvas',
   );
 });

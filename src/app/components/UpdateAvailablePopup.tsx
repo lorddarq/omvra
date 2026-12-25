@@ -43,10 +43,10 @@ export function UpdateAvailablePopup({ updateChannel, onUpdateChannelChange, onE
   }
   if (status === 'error' && downloading) {
     return (
-      <UpdateCard tint="warning" title="Unable to download update" icon={<TriangleAlert className="text-[var(--omvra-color-feedback-warning)]" />} onClose={() => void handleDismissUpdate()}>
-        <p>The download could not be completed.</p>
+      <UpdateCard tint="warning" title="The update didn’t download" icon={<TriangleAlert className="text-[var(--omvra-color-feedback-warning)]" />} onClose={() => void handleDismissUpdate()}>
+        <p>Check your internet connection, then try again.</p>
         {updateState.error && <p className="break-words [overflow-wrap:anywhere]">{updateState.error}</p>}
-        <p>Would you like to retry?</p>
+        <p>Then try again.</p>
         <div className="flex justify-end gap-2 pt-1">
           <Button variant="ghost" type="button" onClick={() => void handleDismissUpdate()}>Cancel</Button>
           <Button variant="secondary" type="button" onClick={() => void handleDownloadUpdate()}>Retry</Button>
@@ -57,8 +57,8 @@ export function UpdateAvailablePopup({ updateChannel, onUpdateChannelChange, onE
   if (installBlocked && (status === 'available' || status === 'downloaded')) {
     return (
       <UpdateCard tint="info" title="Data backup" icon={<FolderOpen className="text-[var(--omvra-color-feedback-info)]" />} action={closeButton} onClose={close}>
-        <p>Your current channel is the {updateChannel === 'rc' ? 'release candidate' : 'stable release'} channel.</p>
-        <p>Before each update you are asked to save a backup, so no data is lost.</p>
+        <p>You get updates from the {updateChannel === 'rc' ? 'early versions' : 'stable releases'} channel.</p>
+        <p>Save a backup before each update, so you can always go back.</p>
         <Button variant="secondary" type="button" className="w-full" onClick={() => void handleExportBackup()}>Export backup</Button>
       </UpdateCard>
     );

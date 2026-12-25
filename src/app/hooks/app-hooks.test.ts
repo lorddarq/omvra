@@ -837,7 +837,7 @@ test('useMcpPanelState keeps restart errors visible in an actionable toast', asy
     await harness.result().handleRestartMcpServer();
 
     assert.deepEqual(errorToast.mock.calls[0].arguments, [
-      'Could not restart the connection service',
+      'Omvra couldn’t restart the connection service',
       { description: 'Port 3456 is already in use.', duration: 10_000, closeButton: true },
     ]);
     await harness.unmount();

@@ -5,8 +5,8 @@ import { getLatestTaskAgentOutput, getTaskExecutionPresentation, taskNeedsProvid
 test('connection and work state stay independent and prior output survives a new turn', () => {
   const base = { taskStatus: 'in-progress', loading: false, authenticationRequired: false, blocked: false, mcpUnavailable: false, waitingForPermission: false };
   assert.deepEqual(getTaskExecutionPresentation({ ...base, binding: { state: 'ready', turn: { state: 'active' } } }), { connection: 'Connected', status: 'Working' });
-  assert.deepEqual(getTaskExecutionPresentation({ ...base, binding: { state: 'ready', turn: { state: 'waiting-input' } }, waitingForPermission: true }), { connection: 'Connected', status: 'Waiting for approval' });
-  assert.equal(getTaskExecutionPresentation({ ...base, authenticationRequired: true }).connection, 'Unauthorized');
+  assert.deepEqual(getTaskExecutionPresentation({ ...base, binding: { state: 'ready', turn: { state: 'waiting-input' } }, waitingForPermission: true }), { connection: 'Connected', status: 'Waiting for your permission' });
+  assert.equal(getTaskExecutionPresentation({ ...base, authenticationRequired: true }).connection, 'Sign-in needed');
   assert.equal(getTaskExecutionPresentation({ ...base, binding: { state: 'closed' } }).connection, 'Disconnected');
   assert.equal(getTaskExecutionPresentation({ ...base, taskStatus: 'done', binding: { state: 'ready' } }).status, 'Ended');
   assert.equal(getLatestTaskAgentOutput([

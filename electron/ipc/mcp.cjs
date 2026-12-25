@@ -12,7 +12,7 @@ function deniedResponse() {
     ok: false,
     error: {
       code: 'MCP_AGENT_ACCESS_DISABLED',
-      message: 'MCP agent access is disabled. Enable mcpAgentAccessEnabled in Preferences.',
+      message: 'Connected apps are turned off. Turn on “Let apps connect” in Settings → Connected apps.',
     },
   };
 }

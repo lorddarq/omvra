@@ -59,7 +59,7 @@ export function DataSettings({
       <SettingsCard
         tone="plain"
         title="Backup and restore"
-        description="A backup holds your tasks, projects, people, milestones, Goals and preferences, including the MCP access token, so keep it private. Attached files and agent sessions are not included."
+        description="A backup holds your tasks, projects, people, milestones, workflows and preferences. It also holds the access token for connected apps, so keep it private. Attached files and agent sessions are not included."
         actions={(
           <>
             <Button type="button" variant="tertiary" onClick={() => { void onExportWorkspaceBackup(); }}>Back up data</Button>
@@ -69,26 +69,26 @@ export function DataSettings({
       />
 
       <SettingsCard title="Archiving">
-        <SettingsField label="Auto-archive tasks" htmlFor="auto-archive-mode">
+        <SettingsField label="Archive finished tasks by itself" htmlFor="auto-archive-mode">
           <Select value={policy.mode} onValueChange={(mode: AutoArchivePolicy['mode']) => onAutoArchivePolicyChange({ ...policy, mode, enabledAt: new Date().toISOString() })}>
             <SelectTrigger id="auto-archive-mode"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="off">Off</SelectItem>
-              <SelectItem value="after-completion">After time spent Completed</SelectItem>
-              <SelectItem value="on-completion">On status change to Completed</SelectItem>
+              <SelectItem value="after-completion">Some days after they are done</SelectItem>
+              <SelectItem value="on-completion">As soon as they are done</SelectItem>
             </SelectContent>
           </Select>
         </SettingsField>
         {policy.mode === 'after-completion' && (
-          <SettingsField label="Days after completion" htmlFor="auto-archive-days" hint="Tasks without a recorded completion date are skipped.">
+          <SettingsField label="Days after completion" htmlFor="auto-archive-days" hint="Tasks with no known finish date are skipped.">
             <NumberField id="auto-archive-days" min={1} max={36500} step={1} value={policy.days} isValid={days => Number.isInteger(days) && days >= 1 && days <= 36500} error="Enter a whole number from 1 to 36500." onChange={days => onAutoArchivePolicyChange({ ...policy, days })} />
           </SettingsField>
         )}
-        {policy.mode === 'on-completion' && <p className="omvra-hint">Tasks that were already completed are archived too.</p>}
-        <p className="omvra-hint">Completed means a status in the Done workflow category. Active dependencies and running work prevent archiving. Unarchived tasks stay visible until they are reopened and completed again.</p>
+        {policy.mode === 'on-completion' && <p className="omvra-hint">Tasks that are already done are archived too.</p>}
+        <p className="omvra-hint">Done means any column you marked as Done in Settings → Tasks. A task stays if another one waits for it or an agent is working on it. A task you bring back stays until you finish it again.</p>
       </SettingsCard>
 
-      <SettingsCard title="Archived work" description="Unarchive tasks and milestones with their history and relationships." actions={(
+      <SettingsCard title="Archived work" description="Bring back tasks and milestones, with their history and links." actions={(
         <>
           <Button type="button" variant="tertiary" disabled={!visible.length} onClick={() => setSelectedIds(new Set(visible.map(item => item.key)))}>Select all matching</Button>
           <Button type="button" variant="tertiary" disabled={!selected.length} onClick={unarchive}>Unarchive selected</Button>
@@ -108,7 +108,7 @@ export function DataSettings({
         ) : <SettingsEmpty icon={<Archive strokeWidth={1.5} aria-hidden="true" />} title="No archived work" description={query ? 'No archived work matches this search.' : 'Tasks and milestones you archive show up here.'} />}
       </SettingsCard>
 
-      <SettingsCard tone="plain" title="Archive file" description="Imported records stay archived. Existing records are kept when IDs match." actions={(
+      <SettingsCard tone="plain" title="Archive file" description="What you import stays in the archive. Anything you already have is kept." actions={(
         <>
           <Button type="button" variant="tertiary" disabled={!archived.length} onClick={() => { void onExportArchive(); }}>Export archive</Button>
           <FileButton label="Archive file" onFile={file => { void onImportArchive(file); }}>Import archive</FileButton>
@@ -122,8 +122,8 @@ export function DataSettings({
         <p className="omvra-hint [overflow-wrap:anywhere]">Source: {storageMeter.sourceLabel}</p>
       </SettingsCard>
 
-      <SettingsCard tone="plain" title="Erase local storage" description="Deletes everything Omvra keeps on this computer. This cannot be undone." actions={(
-        <Button type="button" variant="destructive-subtle" onClick={onNukeLocalData}>Erase local storage</Button>
+      <SettingsCard tone="plain" title="Erase everything on this computer" description="Deletes everything Omvra keeps on this computer. This cannot be undone." actions={(
+        <Button type="button" variant="destructive-subtle" onClick={onNukeLocalData}>Erase everything on this computer</Button>
       )} />
     </SettingsPage>
   );

@@ -4,9 +4,9 @@ import type { McpPreferencesShape } from './mcpPreferences.ts';
 export type McpAccess = McpPreferencesShape['mcpCapabilityProfile'];
 
 export const MCP_ACCESS: Record<McpAccess, { name: string; detail: string; can: string }> = {
-  read_only: { name: 'Read Only', detail: 'Apps can see tasks, projects and goals, but not change them.', can: 'read your tasks' },
-  task_write: { name: 'Task Write', detail: 'Apps can also add and update tasks and roadmap items.', can: 'read and update your tasks' },
-  admin: { name: 'Admin', detail: 'The broadest access. Only for apps you fully trust.', can: 'read and update your tasks' },
+  read_only: { name: 'Read only', detail: 'Apps can see tasks, projects and workflows, but not change them.', can: 'read your tasks' },
+  task_write: { name: 'Read and update tasks', detail: 'Apps can also add and update tasks and milestones.', can: 'read and update your tasks' },
+  admin: { name: 'Full access', detail: 'Apps can change almost anything. Only for apps you fully trust.', can: 'read and update your tasks' },
 };
 
 export const MCP_NAME = 'omvra';
@@ -74,7 +74,7 @@ export function getMcpAppState(app: McpConnectedApp, status: McpListenerStatus |
   if (app.port !== status.port) return { label: 'Needs new address', tone: 'warning', fix: `Omvra moved to port ${status.port}.` };
   if (status.token.expired) return { label: 'Token expired', tone: 'warning', fix: 'Connect it again with a new token.' };
   if (status.token.issuedAt && app.lastUsedAt < status.token.issuedAt) return { label: 'Needs new token', tone: 'warning', fix: 'The token changed since it was used.' };
-  if (refusal?.id === app.id && refusal.at > app.lastUsedAt) return { label: 'Refused', tone: 'warning', fix: 'It sent the wrong token.' };
+  if (refusal?.id === app.id && refusal.at > app.lastUsedAt) return { label: 'Turned away', tone: 'warning', fix: 'It sent the wrong token.' };
   return { label: 'Connected', tone: 'positive' };
 }
 

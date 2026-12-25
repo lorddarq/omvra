@@ -14,14 +14,14 @@ test('formats Goal metadata for clipboard handoff', () => {
     nodeCount: 6,
     notes: 'Use the existing site as context.',
   }), [
-    'Goal: Prepare article',
+    'Workflow: Prepare article',
     'ID: goal-1',
     'Revision: 4',
     'Status: complete',
-    'Overseer: Editorial overseer',
+    'Lead agent: Editorial overseer',
     'Agents: Editorial strategist',
-    'Deliverables: Blog Article',
-    'Nodes: 6',
+    'Results: Blog Article',
+    'Steps: 6',
     'Notes: Use the existing site as context.',
   ].join('\n'));
 });

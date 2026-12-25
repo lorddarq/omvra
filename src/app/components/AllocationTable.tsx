@@ -5,7 +5,7 @@ import { ContributorAvatar } from './PersonAvatar';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { Button } from './ui/button';
 
-const COLUMNS = ['Contributor', 'Type', 'Estimated contribution', 'Tasks led', 'Helped on', 'Logged', 'Est. tokens'];
+const COLUMNS = ['Contributor', 'Type', 'Estimated share', 'Tasks led', 'Helped on', 'Logged', 'Est. tokens'];
 
 /** Agents dark, people light. Decorative: the shares are always next to it. */
 export function SplitBar({ allocation, className = '' }: { allocation: AllocationReport; className?: string }) {
@@ -49,7 +49,7 @@ export function AllocationSummary({ allocation }: { allocation: AllocationReport
       <Side side={allocation.people} rows={allocation.rows.filter(row => row.kind === 'human')} />
       <div className="allocation-summary-note">
         <SplitBar allocation={allocation} />
-        <p>Estimate from task size and complexity. Tokens as reported by providers.</p>
+        <p>Estimated from task size and complexity. Tokens are what each agent app reported.</p>
         <EstimateExplainer basis={allocation.basis} />
       </div>
     </div>

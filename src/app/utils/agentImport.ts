@@ -66,7 +66,7 @@ async function readExportFile(file: Pick<File, 'name' | 'size' | 'arrayBuffer'>)
   try {
     content = JSON.parse(new TextDecoder().decode(await file.arrayBuffer()));
   } catch {
-    return failed('That file could not be read as JSON.');
+    return failed('Omvra couldn’t read this file. It may be damaged.');
   }
   const result = parseAgentConfigurationFile(content);
   if (result.ok === false) return failed(result.error);
@@ -90,10 +90,10 @@ export function describeSetup(person: Pick<Person, 'role'> & Partial<Person>): s
   const { providerPreference, modelPreference, preferredSkills } = readAgentPreferences(person);
   return [
     person.role || `Role ${NOT_SET}`,
-    providerPreference ? AGENT_PROVIDER_LABELS[providerPreference] : `Provider ${NOT_SET}`,
+    providerPreference ? AGENT_PROVIDER_LABELS[providerPreference] : `Agent app ${NOT_SET}`,
     modelPreference || `Model ${NOT_SET}`,
     preferredSkills?.length ? `Skills: ${preferredSkills.join(', ')}` : 'No preferred skills',
-    person.availableForSubagentDelegation ? 'Available as a sub-agent' : 'Not available as a sub-agent',
+    person.availableForSubagentDelegation ? 'Can help other agents' : 'Works only on its own tasks',
   ].join(' · ');
 }
 

@@ -68,12 +68,12 @@ function describeWork<Session extends SupervisedSession>(session: Session, proje
   const running = isAgentRuntimeTurnInFlight(binding) && !waiting;
   const goal = binding.scope?.kind === 'goal-node' ? goals.find(item => item.id === binding.scope?.goalId) : undefined;
   const project = task && projects.find(item => getTaskProjectIds(task).includes(item.id));
-  const label = running && attention?.kind !== 'starting' && attention?.kind !== 'stopping' ? 'Active execution' : attention?.label ?? 'State unknown';
+  const label = running && attention?.kind !== 'starting' && attention?.kind !== 'stopping' ? 'Working' : attention?.label ?? 'State unknown';
   return {
     session,
     group: running ? 'now' : attention && NEEDS_YOU.has(attention.kind) ? 'needs-you' : 'recent',
-    title: task?.title ?? goal?.title ?? (goal || binding.scope?.kind === 'goal-node' ? 'A Goal that was removed' : 'A task that was removed'),
-    detail: [project?.name ?? (binding.scope?.kind === 'goal-node' ? 'Goal' : undefined), label].filter(Boolean).join(' · '),
+    title: task?.title ?? goal?.title ?? (goal || binding.scope?.kind === 'goal-node' ? 'A workflow that was removed' : 'A task that was removed'),
+    detail: [project?.name ?? (binding.scope?.kind === 'goal-node' ? 'Workflow' : undefined), label].filter(Boolean).join(' · '),
     label,
     kind: running ? 'active' : attention?.kind,
     at: (running ? binding.turn?.startedAt : undefined) ?? binding.updatedAt ?? '',
@@ -218,7 +218,7 @@ export function buildAgentsReport({ agentId, people, tasks, projects, milestones
       };
     }) : [])),
     basis: [
-      `Tokens add up what each agent’s provider reported, and are not a bill. ${describeTokenCoverage(usage, history)}`,
+      `Tokens are the amount of text an agent read and wrote, as its app reported it. This is not a bill. ${describeTokenCoverage(usage, history)}`,
       ...(history === 'ready' && elsewhere > 0 ? [`${countOf(elsewhere, 'session')} ${elsewhere === 1 ? 'is' : 'are'} in no row, because Omvra does not know which agent ran ${elsewhere === 1 ? 'it' : 'them'} or the task was set aside.`] : []),
       'An agent leads the tasks assigned to it. It helped where it did part of a task that someone else leads. Logged time is what was recorded on tasks.',
     ],

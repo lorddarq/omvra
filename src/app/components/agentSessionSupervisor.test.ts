@@ -62,13 +62,13 @@ test('the supervisor owns a live session registry and a reopenable active-sessio
   const execution = readComponent('TaskExecutionAction.tsx');
   assert.doesNotMatch(execution, /setInterval\(\(\) => void refreshSession/);
   assert.match(execution, /showClose=\{false\}/);
-  assert.match(execution, /Minimize supervision/);
-  assert.match(execution, /Preparing your work session/);
+  assert.match(execution, /Minimize session/);
+  assert.match(execution, /Getting the agent ready/);
   assert.ok(execution.indexOf('{error && <div') < execution.indexOf('<TaskSessionComposer'), 'Errors remain above the anchored composer');
   assert.match(execution, /TASK_ALREADY_COMPLETE/);
-  assert.match(execution, /Reopen it or move it back to In progress before starting new work/);
+  assert.match(execution, /Move it back to In progress before starting new work/);
   assert.match(execution, /new Set\(\[/);
-  assert.match(execution, /loading \? 'Resolving…' : 'Not configured'/);
+  assert.match(execution, /loading \? 'Checking…' : 'Not set'/);
   assert.match(execution, /if \(!listSessions\)/);
   assert.match(source, /workspacePath \|\| task\.repositoryFolder \|\| project\?\.repositoryFolder/);
   assert.match(execution, /result\.error === 'ACP_SESSION_NOT_FOUND'/);
@@ -96,7 +96,7 @@ test('the supervisor owns a live session registry and a reopenable active-sessio
   assert.match(statusBar, /h-\[30px\]/);
   assert.doesNotMatch(statusBar, /Latest and recent task sessions/);
   assert.match(statusBar, /attention\.kind === 'blocked'/);
-  assert.match(statusBar, /Open supervision:/);
+  assert.match(statusBar, /Open session:/);
   assert.match(statusBar, /ShieldAlert/);
   assert.match(statusBar, /CircleStop/);
   const activityIndex = execution.indexOf('<SessionTerminal');
@@ -150,7 +150,9 @@ test('supervision consumes one supervisor-owned bounded projection instead of ac
   const supervisor = readComponent('AgentSessionSupervisor.tsx');
   const execution = readComponent('TaskExecutionAction.tsx');
   assert.equal(supervisor.match(/useAgentRuntimeDelivery\(/g)?.length, 1, 'exactly one renderer delivery subscription');
-  assert.match(supervisor, /useAgentRuntimeDelivery\(supervisedBindingId, supervisionVisible && Boolean\(request\)\)/);
+  assert.match(supervisor, /useAgentRuntimeDelivery\(isPeeking \? peekedBindingId : supervisedBindingId, isSupervising \|\| isPeeking\)/);
+  assert.match(supervisor, /isPeeking = Boolean\(peekedBindingId\) && !isSupervisedRunning/, 'a peek never takes the lines from an open session that runs');
+  assert.doesNotMatch(readComponent('session/SessionPeek.tsx') + readComponent('views/AgentsView.tsx'), /useAgentRuntimeDelivery|TaskExecutionAction|sessions\?\.(cancel|close|respond)/, 'the Agents view shows the shared session and ends nothing');
   assert.match(supervisor, /delivery=\{delivery\}/);
   assert.match(supervisor, /onBindingChange=\{setSupervisedBindingId\}/);
   assert.doesNotMatch(execution, /useAgentRuntimeDelivery/, 'the modal never opens its own subscription');

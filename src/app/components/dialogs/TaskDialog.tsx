@@ -372,10 +372,10 @@ export function TaskDialog({
       {
         label: 'Task Details',
         items: [
-          { id: 'task-edit-basic', label: 'Basic Info', icon: BasicInfoIcon },
+          { id: 'task-edit-basic', label: 'Basics', icon: BasicInfoIcon },
           { id: 'task-edit-roadmap', label: 'Dependencies', icon: NodesIcon },
           { id: 'task-edit-description', label: 'Description', icon: DescriptionIcon },
-          ...(task ? [{ id: 'task-context-history', label: 'Context History', icon: FileText }] : []),
+          ...(task ? [{ id: 'task-context-history', label: 'Task history', icon: FileText }] : []),
           { id: 'task-edit-attachments', label: 'Attachments', icon: AttachmentIcon },
         ],
       },
@@ -395,15 +395,15 @@ export function TaskDialog({
         aria-describedby={undefined}
         className="flex h-[min(920px,calc(100vh-2rem))] min-h-0 w-[min(837px,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden rounded-smooth-[24px] border-0 bg-card p-2 shadow-[0_2px_8px_rgba(0,0,0,0.10),0_-6px_12px_rgba(0,0,0,0.10),0_14px_28px_rgba(0,0,0,0.10)] sm:max-w-none"
       >
-        <DialogTitle className="sr-only">{task ? 'Edit Task' : 'Create Task'}</DialogTitle>
+        <DialogTitle className="sr-only">{task ? 'Edit task' : 'New task'}</DialogTitle>
         <DialogDescription className="sr-only">
-          {task ? 'Edit the task details below.' : 'Enter the task details below.'}
+          {task ? 'Change anything you need, then update.' : 'Only the name is needed. You can add the rest later.'}
         </DialogDescription>
         <AnchoredPanel
           className="h-auto min-h-0 flex-1"
           contentClassName="space-y-8"
-          title={task ? 'Edit Task' : 'Create Task'}
-          description={task ? 'Edit the task details below.' : 'Enter the task details below.'}
+          title={task ? 'Edit task' : 'New task'}
+          description={task ? 'Change anything you need, then update.' : 'Only the name is needed. You can add the rest later.'}
           navGroups={editNavGroups}
           footer={(
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
@@ -449,7 +449,7 @@ export function TaskDialog({
         >
           <AnchoredPanelSection
             id="task-edit-basic"
-            title="Basic Information"
+            title="Basics"
           >
             <div className="space-y-5">
               <div className="grid grid-cols-1 gap-x-2 gap-y-5 md:grid-cols-[minmax(0,1fr)_208px]">
@@ -494,7 +494,7 @@ export function TaskDialog({
                 <div className="grid grid-cols-1 gap-x-2 gap-y-5 md:grid-cols-2">
                   <TaskDateSelectField
                     id="startDate"
-                    label="Start Date:"
+                    label="Start date"
                     value={startDate}
                     onChange={(nextStart) => {
                       setStartDate(nextStart);
@@ -507,7 +507,7 @@ export function TaskDialog({
                   <div>
                     <TaskDateSelectField
                       id="endDate"
-                      label="End Date:"
+                      label="End date"
                       value={endDate}
                       min={startDate || undefined}
                       onChange={(nextEnd) => {
@@ -519,7 +519,7 @@ export function TaskDialog({
                       }}
                     />
                     {hasInvalidDateRange && (
-                      <p className="mt-1 text-xs text-red-600">End date cannot be earlier than start date.</p>
+                      <p className="mt-1 text-xs text-red-600">The end date is before the start date.</p>
                     )}
                   </div>
                 </div>
@@ -640,7 +640,7 @@ export function TaskDialog({
 
               <div className="grid grid-cols-1 gap-x-2 gap-y-5 md:grid-cols-[minmax(0,1fr)_200px]">
                 <div className="space-y-1">
-                  <Label htmlFor="project-search">Search Project:</Label>
+                  <Label htmlFor="project-search">Find a project:</Label>
                   <div className="relative">
                     <MagnifierIcon className="pointer-events-none absolute left-2 top-1/2 z-10 size-[18px] -translate-y-1/2" />
                     <Input
@@ -655,7 +655,7 @@ export function TaskDialog({
                 </div>
 
                 <div className="space-y-1">
-                  <Label htmlFor="swimlane">Timeline Project</Label>
+                  <Label htmlFor="swimlane">Project on the Timeline</Label>
                   <Select value={swimlaneId} onValueChange={setSwimlaneId}>
                     <SelectTrigger
                       id="swimlane"
@@ -664,7 +664,7 @@ export function TaskDialog({
                       <SelectValue placeholder={projectIds.length ? 'Select project' : 'No project selected'} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value={NO_TIMELINE_VALUE}>No timeline project</SelectItem>
+                      <SelectItem value={NO_TIMELINE_VALUE}>Not on the Timeline</SelectItem>
                       {projectIds.map(projectId => {
                         const project = swimlanes.find(swimlane => swimlane.id === projectId);
                         if (!project) return null;
@@ -749,17 +749,17 @@ export function TaskDialog({
             </div>
           </AnchoredPanelSection>
 
-          <AnchoredPanelSection id="task-edit-execution" title="Execution">
+          <AnchoredPanelSection id="task-edit-execution" title="For agents">
             <div className="space-y-1">
-              <Label htmlFor="task-repository-folder">Repository folder override</Label>
+              <Label htmlFor="task-repository-folder">Folder for this task</Label>
               <Input
                 id="task-repository-folder"
                 value={repositoryFolder}
                 onChange={(event) => setRepositoryFolder(event.target.value)}
-                placeholder="Use the timeline project default"
+                placeholder="Use the project’s folder"
               />
               <LinkFolderAgain record={task} folder={repositoryFolder} />
-              <p className="text-xs leading-4 text-[var(--omvra-color-text-secondary)]">Used before the selected timeline project’s default working folder.</p>
+              <p className="text-xs leading-4 text-[var(--omvra-color-text-secondary)]">Agents work in this folder instead of the project’s own.</p>
             </div>
           </AnchoredPanelSection>
 
@@ -781,7 +781,7 @@ export function TaskDialog({
                       <SelectValue placeholder={availableMilestones.length ? 'Select milestone' : 'No matching milestones'} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value={NO_MILESTONE_VALUE}>No roadmap milestone</SelectItem>
+                      <SelectItem value={NO_MILESTONE_VALUE}>No milestone</SelectItem>
                       {availableMilestones.map(milestone => (
                         <SelectItem key={milestone.id} value={milestone.id}>
                           {milestone.title}
@@ -805,9 +805,9 @@ export function TaskDialog({
               const loadClassification = column?.loadClassification ?? defaults.loadClassification;
               return (
                 <div className="mt-3 rounded-xl border border-ink/5 bg-[light-dark(#f7f7f8,var(--omvra-color-surface-subtle))] px-3 py-2 text-xs leading-5 text-[var(--omvra-color-text-secondary)]">
-                  <div className="font-medium text-[var(--omvra-color-text-body)]">Derived from “{column?.title ?? status}”</div>
-                  <div>Roadmap: {ROADMAP_STAGES.find(item => item.value === roadmapStage)?.label}</div>
-                  <div>Workload: {LOAD_CLASSIFICATIONS.find(item => item.value === loadClassification)?.label}</div>
+                  <div className="font-medium text-[var(--omvra-color-text-body)]">From “{column?.title ?? status}”</div>
+                  <div>Milestones: {ROADMAP_STAGES.find(item => item.value === roadmapStage)?.label}</div>
+                  <div>Load: {LOAD_CLASSIFICATIONS.find(item => item.value === loadClassification)?.label}</div>
                 </div>
               );
             })()}
@@ -819,16 +819,16 @@ export function TaskDialog({
           >
             <div className="space-y-2">
               <div className="flex items-baseline justify-between">
-                <Label htmlFor="notes">Notes & Details</Label>
+                <Label htmlFor="notes">Notes and details</Label>
                 <p className="hidden text-xs text-[var(--omvra-color-text-muted)] md:block">
-                  {task ? 'Edit the task details below.' : 'Enter the task details below.'}
+                  {task ? 'Change anything you need, then update.' : 'Only the name is needed. You can add the rest later.'}
                 </p>
               </div>
               <Textarea className="min-h-[125px] resize-y"
                 id="notes"
                 value={notes}
                 onChange={(event) => setNotes(event.target.value)}
-                placeholder="Write notes in markdown..."
+                placeholder="Write anything that helps. Markdown works too."
               />
             </div>
           </AnchoredPanelSection>

@@ -1,38 +1,141 @@
 {
   "resources": [
-    { "id": "getting-started", "title": "Getting started with Omvra", "url": "https://github.com/lorddarq/omvra#readme" },
-    { "id": "first-task", "title": "Creating and assigning your first task", "url": "https://github.com/lorddarq/omvra#readme" },
-    { "id": "organizing-work", "title": "Organizing work with Kanban, projects, and milestones", "url": "https://github.com/lorddarq/omvra#readme" },
-    { "id": "task-details", "title": "Adding task details, dependencies, and context", "url": "https://github.com/lorddarq/omvra#readme" },
-    { "id": "backup-onboarding", "title": "Backing up your workspace and replaying onboarding", "url": "https://github.com/lorddarq/omvra#readme" },
-    { "id": "restore-updates", "title": "Restoring your workspace and managing updates", "url": "https://github.com/lorddarq/omvra#readme" },
-    { "id": "timeline-planning", "title": "Planning work on the timeline", "url": "https://github.com/lorddarq/omvra#readme" },
-    { "id": "timeline-resize", "title": "Moving and resizing timeline tasks", "url": "https://github.com/lorddarq/omvra#readme" },
-    { "id": "timeline-projects", "title": "Understanding timeline projects and visibility", "url": "https://github.com/lorddarq/omvra#readme" },
-    { "id": "timeline-missing-task", "title": "Fixing a task that is missing from the timeline", "url": "https://github.com/lorddarq/omvra#readme" },
-    { "id": "mcp-agents", "title": "Using MCP with coding agents", "url": "https://github.com/lorddarq/omvra#readme" },
-    { "id": "agent-profiles", "title": "Creating agent profiles and configuring instructions and skills", "url": "https://github.com/lorddarq/omvra#readme" },
-    { "id": "acp-runtimes", "title": "Connecting agent runtimes through ACP", "url": "https://github.com/lorddarq/omvra#readme" },
-    { "id": "agent-assignment", "title": "Assigning work to an agent", "url": "https://github.com/lorddarq/omvra#readme" },
-    { "id": "agent-supervision", "title": "Starting, supervising, and continuing agent work", "url": "https://github.com/lorddarq/omvra#readme" },
-    { "id": "agent-review", "title": "Submitting agent work, reviewing results, requesting revisions, and accepting work", "url": "https://github.com/lorddarq/omvra#readme" },
-    { "id": "workflows", "title": "Building and running Workflows", "url": "https://github.com/lorddarq/omvra#readme" },
-    { "id": "mcp-security", "title": "Securing and troubleshooting MCP access", "url": "https://github.com/lorddarq/omvra#readme" }
+    {
+      "id": "demo-videos",
+      "title": "Watch Omvra in action",
+      "url": "https://github.com/lorddarq/omvra#demo-videos"
+    },
+    {
+      "id": "first-task",
+      "title": "Your first task",
+      "url": "https://github.com/lorddarq/omvra#your-first-task"
+    },
+    {
+      "id": "planning-views",
+      "title": "Plan with the Timeline, Kanban and Milestones",
+      "url": "https://github.com/lorddarq/omvra#planning-views"
+    },
+    {
+      "id": "agents",
+      "title": "Set up agents",
+      "url": "https://github.com/lorddarq/omvra#agents-profiles-agent-apps-and-connected-apps"
+    },
+    {
+      "id": "agent-work",
+      "title": "Start and follow an agent’s work",
+      "url": "https://github.com/lorddarq/omvra#start-and-follow-work"
+    },
+    {
+      "id": "connected-apps",
+      "title": "Connect an AI app (technical)",
+      "url": "https://github.com/lorddarq/omvra#mcp-integration-desktop"
+    },
+    {
+      "id": "backup-updates",
+      "title": "Back up your work and get updates",
+      "url": "https://github.com/lorddarq/omvra#local-data-backup-and-updates"
+    }
   ],
   "faqs": [
-    { "id": "local-storage", "question": "How is my workspace data stored?", "answer": "Your workspace is stored locally on your computer, so Omvra works without an account or cloud connection.\n\nTasks, projects, people, boards, roadmap data, and preferences stay in Omvra’s local app storage. File attachments remain linked to their original files, so moving or deleting a file can break its link." },
-    { "id": "offline", "question": "Does Omvra work offline?", "answer": "Yes. You can plan, edit tasks, and manage your workspace without an internet connection.\n\nSome optional actions still need a connection, including checking for updates, opening online links, or using an agent that runs outside your computer." },
-    { "id": "network-data", "question": "Does Omvra send my workspace data anywhere?", "answer": "Omvra does not send your workspace to a cloud service as part of normal planning and task management.\n\nNetwork access can still happen when you check for updates, open an external link, or deliberately connect an MCP client. You control MCP access and can turn it off at any time." },
-    { "id": "agent-access", "question": "How do agents access Omvra?", "answer": "Agents connect through Omvra’s local MCP server, and only when you turn it on. Open Settings → MCP and choose Connect an app. Omvra gives you one command to copy and tells you when the app has connected.\n\nOnly apps on this computer can connect. You can require a token for extra protection, and turn access off at any time." },
-    { "id": "agent-permissions", "question": "What can an agent read or change?", "answer": "You choose the access level in Settings → MCP. Read Only lets agents inspect workspace data without changing it. Task Write adds safe task and roadmap actions. Admin provides the broadest available access.\n\nStart with Read Only and increase access only when the agent needs to make changes. Restart the MCP listener after changing the access level." },
-    { "id": "backup", "question": "Can I back up or restore my workspace?", "answer": "Yes. Open Settings → Data & backup, then choose Back up data to save your full workspace as a JSON file.\n\nThe backup includes tasks, people, projects, boards, roadmap data, preferences, and MCP settings. Choose Restore data on the same page to import a backup. Create a fresh backup before restoring another file or installing a release candidate." },
-    { "id": "move-computer", "question": "Can I move my workspace to another computer?", "answer": "Yes. Create a backup on the first computer, copy the JSON file to the new computer, then choose Settings → Data & backup → Restore data.\n\nAttached files are not stored inside the backup. Keep the originals, and attach them again on the new computer." },
-    { "id": "attachments", "question": "What happens to attached files?", "answer": "Omvra copies each file you attach into your workspace, so moving, changing or deleting the original does not affect it. For files above 25 MB, Omvra asks whether to copy or only link.\n\nFiles marked \"On this computer only\" are links. They stop working if the original moves. Files added by agents and files attached in earlier versions are links too. A backup keeps the list of attachments, not the files." },
-    { "id": "kanban-timeline", "question": "What is the difference between Kanban and Timeline?", "answer": "Kanban shows where work stands. Timeline shows when scheduled work happens. Both views use the same tasks, so a change in one view is reflected in the other.\n\nUse Kanban to move work through statuses. Use Timeline to plan dates, duration, projects, and ownership over time." },
-    { "id": "missing-timeline", "question": "Why is my task missing from the Timeline?", "answer": "First, check that the task has a Timeline Project. Tasks set to “No timeline project” do not have a project row where they can appear.\n\nIf the task is complete, turn on completed work in the Timeline. You can also switch between Projects and People: People mode only shows a task when it has an assignee." },
-    { "id": "updates", "question": "How do I update Omvra?", "answer": "Open Settings → Updates, choose Stable releases or Release candidates, then check for updates.\n\nStable releases are the safer default. Omvra requires a fresh backup before installing a release candidate so you have a recovery point if the preview build changes workspace data." },
-    { "id": "mcp-connection", "question": "Why can’t my agent connect to MCP?", "answer": "Open Settings → MCP. Each app in the list says what it needs, such as a new address or a new token. Choose Connect again in its menu to get a new command.\n\nIf another app uses the port, Omvra offers a free one. If the connection still fails, choose Check beside Connection health." },
-    { "id": "mcp-write-tools", "question": "Why are MCP write tools missing?", "answer": "Access is probably Read Only, which intentionally hides write tools.\n\nChoose Change access in Settings → MCP, then start a new session in your agent app. Use Task Write unless the workflow specifically requires broader access." },
-    { "id": "support", "question": "Where can I ask for help or report a problem?", "answer": "Open Settings → About and use the contact action under Suggestions & feedback.\n\nInclude your Omvra version, operating system, what you expected, and what happened. Remove access tokens, private task content, and sensitive file paths before sharing screenshots or logs." }
+    {
+      "id": "words",
+      "question": "What do the words in Omvra mean?",
+      "answer": "Task: one piece of work.\nProject: tasks that belong together.\nMilestone: a date your project works towards, like a launch.\nAgent: an AI helper you can give tasks to. Its profile says how it works.\nSession: one agent working on one task.\nWorkflow: a plan with steps that agents follow, with moments where you approve.\nAgent app: an AI app that Omvra starts for you, like Claude Code or Codex.\nConnected app: an AI app you open yourself, which can work with your Omvra tasks."
+    },
+    {
+      "id": "first-agent-task",
+      "question": "How do I give work to an agent?",
+      "answer": "1. Open Agents in the sidebar and choose Add an agent (the round orange button).\n2. Open a task and choose the agent as Assignee.\n3. Say in the description what you want and how you’ll know it’s done.\n4. Choose Start work. The first time, Omvra helps you set up an agent app.\n\nFollow along in the session. When the agent is ready, check the result before you move the task to Done."
+    },
+    {
+      "id": "stop-agent",
+      "question": "Can I stop an agent or change its mind?",
+      "answer": "Yes. Choose Stop in the session at any time. You can also send a message while the agent works, to answer a question or change direction.\n\nClosing the session window doesn’t stop the agent. Open the session again from Agent tasks at the bottom of the window."
+    },
+    {
+      "id": "local-storage",
+      "question": "Where is my work kept?",
+      "answer": "On your computer. You don’t need an Omvra account.\n\nFiles you attach are copied into your workspace too, unless you choose to only link to them."
+    },
+    {
+      "id": "offline",
+      "question": "Does Omvra work without the internet?",
+      "answer": "Yes, for planning. You can add and change tasks, projects and milestones without a connection.\n\nMost agents need the internet, because the AI runs online. So do updates and links to websites."
+    },
+    {
+      "id": "network-data",
+      "question": "Who can see my work?",
+      "answer": "Omvra doesn’t send your work to an online service of its own. Your work leaves this computer only when you choose one of these:\n\nAn agent works on a task. Its AI company, such as Anthropic or OpenAI, gets the task and the files the agent reads.\nYou connect an AI app. It can read your workspace.\nYou link a folder to use Omvra on two computers. Anyone who can open that folder can read your tasks and attachments.\nYou export or back up a file and share it."
+    },
+    {
+      "id": "two-computers",
+      "question": "How do I use Omvra on two computers?",
+      "answer": "This is in beta. It is made for iCloud Drive.\n\n1. On the first computer, open Settings → Data & backup and choose Link a folder. Pick a folder in iCloud Drive.\n2. Wait until the bar at the bottom says “Synced with iCloud”.\n3. On the second computer, link the same folder in the same place.\n\nWork on one computer at a time, and don’t leave an agent running on the other. Before you switch, wait for “Synced with iCloud” again. If you change things on both at the same moment, a change can be undone or logged time can add up wrong.\n\nWith folders from other services, Omvra can’t tell when the upload is finished. Check that service’s own app before you switch."
+    },
+    {
+      "id": "two-computers-shared",
+      "question": "What is shared between my computers, and who can read it?",
+      "answer": "Shared: tasks, projects, people, milestones, agent profiles, workflows and attachments. A few settings are shared too: archiving, what your columns mean, what to do about missing skills, and text formatting.\n\nNot shared: sign-ins, access tokens, what agents wrote in their sessions, skill files and all other settings.\n\nAnyone who can open the folder can read what is shared. If you share the folder with someone, they can read your work. Don’t write passwords in tasks."
+    },
+    {
+      "id": "backup",
+      "question": "How do I back up my work?",
+      "answer": "Open Settings → Data & backup and choose Back up data. Omvra saves one file with your tasks, projects, people, milestones, workflows and preferences.\n\nTo get it back, choose Restore data on the same page and pick the file. Back up what you have now first, because restoring replaces it.\n\nAttached files and agent sessions are not in the backup. The file does hold the access token for connected apps, so keep it private."
+    },
+    {
+      "id": "move-computer",
+      "question": "How do I move to a new computer?",
+      "answer": "1. On the old computer, open Settings → Data & backup and choose Back up data.\n2. Copy the file to the new computer.\n3. On the new computer, choose Restore data and pick the file.\n\nAttached files are not in the backup, so add them again. Agent apps need to be set up and signed in on the new computer."
+    },
+    {
+      "id": "attachments",
+      "question": "What happens to files I attach?",
+      "answer": "Omvra copies them into your workspace. You can move, change or delete the original and the copy stays as it is. For files over 25 MB, Omvra asks if you want a copy or a link.\n\nA file marked “On this computer only” is a link. It stops working if you move the original. Files that agents add are links too."
+    },
+    {
+      "id": "kanban-timeline",
+      "question": "Which view should I use?",
+      "answer": "They all show the same tasks, so a change in one shows in the others.\n\nKanban: what is waiting, in progress or done.\nTimeline: who works on what, and when, over weeks and months.\nCalendar: what is planned for a day, a week or a month.\nMilestones: whether you’ll make your important dates.\nProjects: how each project is doing."
+    },
+    {
+      "id": "missing-timeline",
+      "question": "Why can’t I see my task on the Timeline?",
+      "answer": "Check these in order:\n\n1. The task has a start and an end date.\n2. It has a Project on the Timeline. If the Timeline shows people, it needs an assignee.\n3. If the task is done, turn on “Completed work on Timeline and Milestones” in Settings → Tasks.\n4. The task isn’t archived."
+    },
+    {
+      "id": "estimates",
+      "question": "How does Omvra work out load and shares?",
+      "answer": "They are estimates. Load comes from the size, complexity and status of the tasks someone has. Shares in a project come from size and complexity, and from logged time when several people worked on a task.\n\nUse them to plan, not to judge how well someone works or what the work costs. Tokens are what the agent apps reported, and they are not a bill."
+    },
+    {
+      "id": "agent-access",
+      "question": "How do I connect an AI app I already use?",
+      "answer": "Open Settings → Connected apps and choose Connect an app. Omvra gives you one thing to copy, and tells you when the app has connected.\n\nOnly apps on this computer can connect. You can turn this off at any time."
+    },
+    {
+      "id": "agent-permissions",
+      "question": "What can a connected app read or change?",
+      "answer": "You choose this in Settings → Connected apps.\n\nRead only: the app can see your work but not change it. Start here.\nRead and update tasks: it can also add and update tasks and milestones.\nFull access: it can change almost anything. Only for apps you fully trust.\n\nA change applies right away, to every connected app. The app may need a new session to notice."
+    },
+    {
+      "id": "mcp-connection",
+      "question": "Why can’t my AI app connect?",
+      "answer": "Open Settings → Connected apps. The list says what each app needs, such as a new address or a new token. Choose Connect again in the app’s menu to get something new to copy.\n\nIf the port is taken, Omvra offers a free one. Still stuck? Choose Check next to “Test the connection”."
+    },
+    {
+      "id": "mcp-write-tools",
+      "question": "Why can’t my AI app change tasks?",
+      "answer": "It probably has read only access. Open Settings → Connected apps, choose Change access in the app’s menu and pick “Read and update tasks”. Then start a new session in the app."
+    },
+    {
+      "id": "updates",
+      "question": "How do I update Omvra?",
+      "answer": "Open Settings → Updates and choose Check now.\n\nStable releases are the safe choice. Early versions let you try new things sooner, but may have problems, so Omvra asks you to save a backup first."
+    },
+    {
+      "id": "support",
+      "question": "How do I get help or report a problem?",
+      "answer": "Open Settings → About and write an email from there.\n\nSay what you did, what you expected and what happened, and add your Omvra version. Take out anything private before you send a screenshot."
+    }
   ]
 }

@@ -3,7 +3,7 @@
 const {createHash}=require('node:crypto');
 const LIMITS = {workspace:32,task:8,seen:512,quiet:2000,maxWait:5000,slot:4000,ordinaryRate:5000,ordinaryTtl:30000,terminalTtl:300000};
 const priorities = {permission:0,input:0,failure:1,blocked:1,cancelled:1,completed:1,activity:2};
-const summaries = {permission:'Agent needs permission',input:'Agent needs input',failure:'Agent work needs attention',blocked:'Agent work is blocked',cancelled:'Agent run stopped',completed:'Agent run finished',activity:'Agent activity updated'};
+const summaries = {permission:'An agent needs your permission',input:'An agent has a question',failure:'An agent ran into a problem',blocked:'An agent can’t continue',cancelled:'An agent was stopped',completed:'An agent finished for now',activity:'News from an agent'};
 function createRuntimeNotificationScheduler({send,isTaskVisible=()=>false,now=Date.now,setTimer=setTimeout,clearTimer=clearTimeout}) {
   const queue=new Map(),seen=new Map(),versions=new Map();let timer=null,nextSlot=0,lastOrdinary=-Infinity,disposed=false;
   function expire() {

@@ -18,17 +18,17 @@ export function GoalsInspector({ selectedElement, selectedElementLocked, childre
       <div>
         <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--omvra-color-text-muted)]">Details</p>
         <h2 className="mt-1 text-sm font-semibold capitalize text-[var(--omvra-color-text-heading)]">{selectedElement.type.replaceAll('-', ' ')}</h2>
-        {selectedElement.type === 'goal' && <Button variant="tertiary" size="sm" className="mt-2" type="button" onClick={onCopyGoalDetails} aria-label="Copy goal details">
+        {selectedElement.type === 'goal' && <Button variant="tertiary" size="sm" className="mt-2" type="button" onClick={onCopyGoalDetails} aria-label="Copy workflow details">
           {goalCopyState === 'copied' ? <Check className="size-3.5 text-emerald-600" /> : goalCopyState === 'failed' ? <TriangleAlert className="size-3.5 text-red-600" /> : <Copy className="size-3.5" />}
-          {goalCopyState === 'copied' ? 'Copied' : goalCopyState === 'failed' ? 'Copy failed' : 'Copy goal details'}
+          {goalCopyState === 'copied' ? 'Copied' : goalCopyState === 'failed' ? 'Copy failed' : 'Copy workflow details'}
         </Button>}
       </div>
     </div>
-    {selectedElementLocked && <div className="omvra-notice omvra-notice--sm omvra-tone-warning mt-3 flex items-start gap-2"><LockKeyhole className="mt-0.5 size-3.5 shrink-0" /><span>{selectedElement.status === 'working' ? 'This node is already in progress. Its structure and execution contract are locked.' : 'This node is committed to execution and cannot be edited here.'}</span></div>}
+    {selectedElementLocked && <div className="omvra-notice omvra-notice--sm omvra-tone-warning mt-3 flex items-start gap-2"><LockKeyhole className="mt-0.5 size-3.5 shrink-0" /><span>{selectedElement.status === 'working' ? 'This step is in progress, so it can’t be changed.' : 'This step is part of the current run, so it can’t be edited now.'}</span></div>}
     <fieldset disabled={selectedElementLocked} className="contents">
       {children}
       <Button variant="destructive-subtle" size="sm" className="mt-6" type="button" disabled={selectedElementLocked} onClick={onDelete}>
-        <Trash2 className="size-3.5" /> Delete element
+        <Trash2 className="size-3.5" /> Delete step
       </Button>
     </fieldset>
   </aside>;

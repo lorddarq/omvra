@@ -57,7 +57,7 @@ export function RuntimePermissionCard({ requests, busy = false, getValue, isMiss
         <div className="min-w-0">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <div className="text-[11px] font-semibold text-[var(--omvra-color-text-secondary)]">Permission requested</div>
+                <div className="text-[11px] font-semibold text-[var(--omvra-color-text-secondary)]">Needs your permission</div>
                 <p className="mt-1 text-sm font-medium leading-5 text-[var(--omvra-color-text-heading)]">{request.message}</p>
               </div>
               {hasMultiple && <span className="shrink-0 text-[11px] font-medium text-[var(--omvra-color-text-muted)]">{selectedIndex + 1} / {requests.length}</span>}

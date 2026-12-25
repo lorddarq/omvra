@@ -28,10 +28,10 @@ test('runtime profiles validate executable paths, schemes, and credential-like a
   }), /Unsupported/);
   assert.throws(() => saveProfile(store, {
     id: 'local', name: 'Local', integrationMode: 'acp-local-stdio', executablePath: '/usr/bin/agent', fixedArgs: ['--api-key=secret'], enabled: true,
-  }), /Credentials/);
+  }), /passwords or keys/);
   assert.throws(() => saveProfile(store, {
     id: 'local', name: 'Local', integrationMode: 'acp-local-stdio', executablePath: '/usr/bin/agent', fixedArgs: ['--token', 'secret'], enabled: true,
-  }), /Credentials/);
+  }), /passwords or keys/);
   assert.equal(store.get(PROFILE_STORE_KEY), undefined);
   assert.equal(saveProfile(store, {
     id: 'codex', name: 'Codex', integrationMode: 'codex-app-server-stdio', executablePath: '/usr/bin/codex', approvalPolicy: 'never', enabled: true,
@@ -92,5 +92,5 @@ test('model preference is optional profile configuration and does not persist cr
   });
   assert.equal(profile.modelPreference, 'gpt-5');
   assert.equal(store.get(PROFILE_STORE_KEY).profiles[0].modelPreference, 'gpt-5');
-  assert.throws(() => saveProfile(store, { ...profile, modelPreference: 'token=secret' }), /modelPreference is invalid|Credentials/);
+  assert.throws(() => saveProfile(store, { ...profile, modelPreference: 'token=secret' }), /modelPreference is invalid|passwords or keys/);
 });

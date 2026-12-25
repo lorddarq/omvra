@@ -295,7 +295,7 @@ export function createMcpReadService(config: McpClientConfig): McpReadService {
           resourcesMissing: [...CORE_RESOURCE_URIS],
           countParity: false,
           requiredKeyParity: false,
-          errors: ['MCP access disabled in preferences.'],
+          errors: ['Connected apps are turned off in Settings.'],
         };
       }
 

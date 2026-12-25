@@ -122,7 +122,7 @@ export function MilestoneDetailsDialog({
         document.execCommand('copy');
         document.body.removeChild(textarea);
       } else {
-        throw new Error('Clipboard is unavailable');
+        throw new Error('Omvra couldn’t copy this. Try again.');
       }
 
       setCopyState('copied');
@@ -146,8 +146,8 @@ export function MilestoneDetailsDialog({
       summaryFields: [
         { label: 'Health', value: healthVisual?.label || '' },
         { label: 'Completion', value: `${summary.completionPercent}% (${summary.completedTasks} of ${summary.totalTasks} tasks)` },
-        { label: 'Date Range', value: getMilestoneDateRangeLabel(milestone) },
-        { label: 'Late Tasks', value: summary.lateTasks.length > 0 ? summary.lateTasks.length : 'None' },
+        { label: 'Dates', value: getMilestoneDateRangeLabel(milestone) },
+        { label: 'Late tasks', value: summary.lateTasks.length > 0 ? summary.lateTasks.length : 'None' },
       ],
       notes: milestone.notes,
       linkedTasks: sortedTasks.map(task => {
@@ -185,13 +185,13 @@ export function MilestoneDetailsDialog({
           className="h-[min(1600px,calc(100vh-2rem))] w-[min(837px,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] gap-0 overflow-hidden p-0 sm:max-w-none"
         >
           <div className="sr-only">
-            <DialogTitle>{milestone?.title || 'Roadmap milestone'}</DialogTitle>
-            <DialogDescription>Review milestone details, linked tasks, and dependency context.</DialogDescription>
+            <DialogTitle>{milestone?.title || 'Milestone'}</DialogTitle>
+            <DialogDescription>Dates, progress and tasks of this milestone.</DialogDescription>
           </div>
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-ink/6 px-8 py-5">
             <div className="min-w-0">
               <h2 className="break-words text-[18px] font-normal tracking-[-0.02em] text-[var(--omvra-color-text-secondary)] [overflow-wrap:anywhere]">
-                {milestone?.title || 'Roadmap milestone'}
+                {milestone?.title || 'Milestone'}
               </h2>
             </div>
             <div className="ml-0 shrink-0 sm:ml-4">

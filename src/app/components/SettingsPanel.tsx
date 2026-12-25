@@ -47,7 +47,7 @@ export function SettingsPanel({ isOpen, onClose, page, onPageChange, renderPage 
         }}
       >
         <SheetTitle className="sr-only">Settings</SheetTitle>
-        <SheetDescription className="sr-only">Preferences, agent connections, local data, updates and help.</SheetDescription>
+        <SheetDescription className="sr-only">Preferences, agents, your data, updates and help.</SheetDescription>
         <div className="settings-frame">
           <nav ref={nav} className="settings-nav" aria-label="Settings pages">
             {SETTINGS_PAGE_GROUPS.map(group => (

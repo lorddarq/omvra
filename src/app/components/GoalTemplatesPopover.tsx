@@ -25,20 +25,20 @@ export function GoalTemplatesPopover({ templates, disabled = false, onSelect }: 
               <Button variant="ghost" className="relative px-2"
                 type="button"
                 disabled={disabled}
-                aria-label="Add a goal template"
+                aria-label="Add a template"
               >
                 <span className="flex items-center justify-center"><AwardCertificateIcon className="size-3.5 text-[var(--omvra-color-text-secondary)]" /></span>
                 <DropdownChevron />
               </Button>
             </PopoverTrigger>
           </TooltipTrigger>
-          <TooltipContent side="bottom" sideOffset={4}>Start from a goal template</TooltipContent>
+          <TooltipContent side="bottom" sideOffset={4}>Start from a template</TooltipContent>
         </Tooltip>
       </div>
       <PopoverContent align="center" sideOffset={8} className="w-80 p-2">
         <div className="px-2.5 pb-2 pt-1">
           <p className="text-xs font-semibold text-[var(--omvra-color-text-heading)]">Start from a template</p>
-          <p className="mt-0.5 text-[11px] leading-4 text-[var(--omvra-color-text-secondary)]">Add a ready-to-shape workflow to the canvas.</p>
+          <p className="mt-0.5 text-[11px] leading-4 text-[var(--omvra-color-text-secondary)]">Pick a ready-made workflow, then change it to fit.</p>
         </div>
         <div className="max-h-[min(28rem,calc(100vh-10rem))] space-y-0.5 overflow-auto">
           {templates.map(template => (

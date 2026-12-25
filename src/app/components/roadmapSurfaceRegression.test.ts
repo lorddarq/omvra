@@ -31,7 +31,7 @@ test('[Roadmap] milestone start-work rows keep blocked tasks visible and disable
   );
   assert.match(
     source,
-    /aria-label=\{row\.active \? `Open supervision for \$\{row\.task\.title\}` : row\.attention\.kind === 'blocked' \? `Work blocked for \$\{row\.task\.title\}` : `\$\{row\.attention\.nextStep\} for \$\{row\.task\.title\}`\}/,
+    /aria-label=\{row\.active \? `Open session for \$\{row\.task\.title\}` : row\.attention\.kind === 'blocked' \? `Work blocked for \$\{row\.task\.title\}` : `\$\{row\.attention\.nextStep\} for \$\{row\.task\.title\}`\}/,
     'The accessible label for a blocked row must explicitly say the task is blocked (not just show a generic disabled button) and otherwise names the concrete next step',
   );
   assert.match(

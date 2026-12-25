@@ -85,7 +85,7 @@ export function CalendarView({
     if (items.some(item => item.task.id === added.id)) return;
     toast.info(allItems.some(item => item.task.id === added.id)
       ? 'Task added. The search or project filter hides it here.'
-      : 'Task added. It needs dates, and a timeline project or an assignee, to show here.');
+      : 'Task added. Give it dates, and a project or an assignee, to see it here.');
   }, [allItems, items, tasks]);
 
   const context: TaskContext = {

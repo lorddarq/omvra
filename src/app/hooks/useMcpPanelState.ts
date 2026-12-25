@@ -132,7 +132,7 @@ export function useMcpPanelState<TPreferences extends McpPreferencesShape>({
 
   const restart = useCallback(async (): Promise<McpServiceResult> => {
     const result = await window.electron?.mcp?.restartServer?.();
-    if (!result) return { success: false, error: 'The connection service runs in the Omvra desktop app.' };
+    if (!result) return { success: false, error: 'Open the Omvra desktop app to connect apps.' };
     if (result.listenerStatus) setMcpListenerStatus(result.listenerStatus);
     else await refreshMcpListenerStatus();
     setAppliedMcpSettingsSignature(getMcpSettingsSignature(latest.current.preferences));
@@ -154,7 +154,7 @@ export function useMcpPanelState<TPreferences extends McpPreferencesShape>({
         status = undefined;
         await new Promise(resolve => setTimeout(resolve, SAVE_WAIT_MS));
       }
-      if (!status) return { success: false, error: 'Omvra could not save the change. Try again.' };
+      if (!status) return { success: false, error: 'Omvra couldn’t save the change. Try again.' };
       const running = status.listening && status.boundAddress === `${status.host}:${status.port}`;
       if (next.mcpAgentAccessEnabled ? !running : status.listening) {
         const result = await restart();
@@ -163,7 +163,7 @@ export function useMcpPanelState<TPreferences extends McpPreferencesShape>({
       setMcpListenerStatus(status);
       return { success: true, listenerStatus: status };
     } catch (error) {
-      return { success: false, error: error instanceof Error ? error.message : 'Omvra could not apply the change.' };
+      return { success: false, error: error instanceof Error ? error.message : 'Omvra couldn’t apply the change.' };
     }
   }, [restart, setPreferences]);
 
@@ -175,8 +175,8 @@ export function useMcpPanelState<TPreferences extends McpPreferencesShape>({
       result = { success: false, error: error instanceof Error ? error.message : undefined };
     }
     if (!result.success) {
-      toast.error('Could not restart the connection service', {
-        description: result.error || 'Check the settings and try again.',
+      toast.error('Omvra couldn’t restart the connection service', {
+        description: result.error || 'Check the address and port, then try again.',
         duration: 10_000,
         closeButton: true,
       });

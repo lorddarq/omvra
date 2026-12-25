@@ -38,13 +38,15 @@ export const SESSION_BADGES: Record<SessionStateId, { label: string; tone: 'neut
   'needs-you': { label: 'Needs you', tone: 'warning' },
   stopping: { label: 'Stopping', tone: 'neutral' },
   ready: { label: 'Ready', tone: 'neutral' },
-  'batch-finished': { label: 'Batch finished', tone: 'info' },
+  'batch-finished': { label: 'Finished for now', tone: 'info' },
   interrupted: { label: 'Interrupted', tone: 'warning' },
   failed: { label: 'Failed', tone: 'danger' },
   closed: { label: 'Session closed', tone: 'neutral' },
   review: { label: 'Ready for review', tone: 'warning' },
   complete: { label: 'Complete', tone: 'positive' },
 };
+
+export const SESSION_BADGE_VARIANTS = { neutral: 'default', info: 'info', positive: 'positive', warning: 'warning', danger: 'destructive' } as const;
 
 /** The step being worked on: the active one, or the first that is not done. */
 export function currentStepIndex(steps: TerminalStep[]): number {
@@ -79,10 +81,10 @@ export function describeSession(state: SessionStateId, { agent, provider, bindin
     case 'needs-you': return { title: needsInput ? `${agent} has a question` : `${agent} needs your permission`, detail: paused, placeholder: 'Answer above to continue' };
     case 'stopping': return { title: 'Stopping', detail: `${provider} is finishing its current action`, placeholder: 'Stopping' };
     case 'ready': return { title: 'Connected', detail: 'Nothing is running', note: ['The session is open. Nothing is running.'], placeholder: `Continue, or tell ${agent} what to change` };
-    case 'batch-finished': return { title: total ? `Batch finished · ${done} of ${total} steps` : 'Batch finished', detail: index >= 0 ? `Next: ${steps[index].text}` : 'Nothing is running', note: [`Batch finished${ended}. Nothing is running.`], placeholder: `Continue, or tell ${agent} what to change` };
-    case 'interrupted': return { title: `Interrupted${at}`, detail: binding?.state === 'ready' ? 'Continue keeps the same session' : canResume ? 'Resume reconnects the session' : 'Restart uses the saved task context', note: [`The run was interrupted${ended ? ` at${ended}` : ''}.`], placeholder: binding?.state === 'ready' ? `Continue, or tell ${agent} what to change` : canResume ? 'Resume to send messages' : 'Restart to send messages' };
-    case 'failed': return { title: `${provider} stopped unexpectedly`, detail: 'Your task context is kept', note: ['The last run failed.', 'Restart opens a new session for this task.'], placeholder: binding?.state === 'ready' ? `Message ${agent}` : 'Restart to send messages' };
-    case 'closed': return { title: `Session closed${at}`, detail: 'Restart uses the saved task context', note: [`Session closed${clock(binding?.updatedAt)}.${taskStatus === 'in-progress' ? ' The task is still in progress.' : ''}`, 'Its live output wasn’t saved.'], placeholder: 'Restart to send messages' };
+    case 'batch-finished': return { title: total ? `Finished for now · ${done} of ${total} steps` : 'Finished for now', detail: index >= 0 ? `Next: ${steps[index].text}` : 'Nothing is running', note: [`Finished for now${ended}. Nothing is running.`], placeholder: `Continue, or tell ${agent} what to change` };
+    case 'interrupted': return { title: `Interrupted${at}`, detail: binding?.state === 'ready' ? 'Continue keeps the same session' : canResume ? 'Resume reconnects the session' : 'Restart keeps the task’s details', note: [`The work was interrupted${ended ? ` at${ended}` : ''}.`], placeholder: binding?.state === 'ready' ? `Continue, or tell ${agent} what to change` : canResume ? 'Resume to send messages' : 'Restart to send messages' };
+    case 'failed': return { title: `${provider} stopped unexpectedly`, detail: 'Your task is kept', note: ['Something went wrong.', 'Restart opens a new session for this task.'], placeholder: binding?.state === 'ready' ? `Message ${agent}` : 'Restart to send messages' };
+    case 'closed': return { title: `Session closed${at}`, detail: 'Restart keeps the task’s details', note: [`Session closed${clock(binding?.updatedAt)}.${taskStatus === 'in-progress' ? ' The task is still in progress.' : ''}`, 'Its live output wasn’t saved.'], placeholder: 'Restart to send messages' };
     case 'review': return { title: 'Ready for your review', detail: total ? `${done} of ${total} steps` : 'The agent asked for a review', note: ['Check the result, then mark the task complete.'], placeholder: binding?.state === 'ready' ? `Tell ${agent} what to change` : 'Restart to ask for changes' };
     case 'complete': return { title: 'Complete', detail: total ? `${done} of ${total} steps` : 'Nothing is running', note: ['Task complete.'], placeholder: 'This task is complete' };
   }

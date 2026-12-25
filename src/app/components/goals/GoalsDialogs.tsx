@@ -12,9 +12,9 @@ type ConfirmProps = { open: boolean; onCancel: () => void; onConfirm: () => void
 export function DeleteGoalDialog({ open, onCancel, onConfirm }: ConfirmProps) {
   return <DeleteConfirmDialog
     isOpen={open}
-    title="Delete this Goal?"
-    description="This removes the Goal and everything on its canvas. The history of its past runs is kept."
-    confirmLabel="Delete Goal"
+    title="Delete this workflow?"
+    description="This removes the workflow and all its steps. The history of its past runs is kept."
+    confirmLabel="Delete workflow"
     onOpenChange={next => { if (!next) onCancel(); }}
     onCancel={onCancel}
     onConfirm={onConfirm}
@@ -24,9 +24,9 @@ export function DeleteGoalDialog({ open, onCancel, onConfirm }: ConfirmProps) {
 export function ResetGoalExecutionDialog({ open, onCancel, onConfirm }: ConfirmProps) {
   return <DeleteConfirmDialog
     isOpen={open}
-    title="Reset this Goal execution?"
-    description="The Goal goes back to not started. The current attempt is kept in its history."
-    confirmLabel="Reset execution"
+    title="Reset this run?"
+    description="The workflow goes back to not started. This run stays in its history."
+    confirmLabel="Reset run"
     onOpenChange={next => { if (!next) onCancel(); }}
     onCancel={onCancel}
     onConfirm={onConfirm}
@@ -39,28 +39,28 @@ export function NewGoalDialog({ open, title, body, auditDirectory, existingGoalC
   return <Dialog open={open} onOpenChange={next => { if (!next) onCancel(); }}>
     <DialogSurface className="w-[444px]">
       <form className="contents" onSubmit={onSubmit}>
-        <DialogSurfaceHeader title="Create a Goal" description="Start with the outcome. You can shape the workflow on the canvas afterward." onClose={onCancel} />
+        <DialogSurfaceHeader title="New workflow" description="Start with the result you want. You add the steps next." onClose={onCancel} />
         <DialogSurfaceBody>
           <div className="space-y-2">
-            <Label htmlFor="new-goal-title">Goal title</Label>
+            <Label htmlFor="new-goal-title">Name</Label>
             <Input id="new-goal-title" autoFocus value={title} onChange={event => onTitleChange(event.target.value)} placeholder="e.g. Launch the workspace" />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="new-goal-body">Outcome and context</Label>
-            <Textarea id="new-goal-body" value={body} onChange={event => onBodyChange(event.target.value)} rows={4} placeholder="What should be true when this Goal is complete?" />
+            <Label htmlFor="new-goal-body">What you want to achieve</Label>
+            <Textarea id="new-goal-body" value={body} onChange={event => onBodyChange(event.target.value)} rows={4} placeholder="What should be true when this is done?" />
             <DialogHint>Supports Markdown</DialogHint>
           </div>
           {!auditDirectory && isFirstGoal && <div className="omvra-surface flex items-center gap-3 p-3">
             <div className="min-w-0 flex-1 space-y-1">
-              <p className="text-xs font-medium text-[var(--omvra-color-text-body)]">Choose an audit history location</p>
-              <DialogHint>Records of Goal clean-ups are kept there for good. You can also set this later in Settings → Workflows.</DialogHint>
+              <p className="text-xs font-medium text-[var(--omvra-color-text-body)]">Choose where to keep records</p>
+              <DialogHint>Omvra keeps a record there each time it tidies up a finished workflow. You can also set this later in Settings → Workflows.</DialogHint>
             </div>
             <Button variant="tertiary" size="sm" type="button" onClick={() => void onPickDirectory()}>Choose folder</Button>
           </div>}
         </DialogSurfaceBody>
         <DialogSurfaceFooter>
           <Button variant="tertiary" type="button" onClick={onCancel}>Cancel</Button>
-          <Button variant={isFirstGoal ? 'primary' : 'confirm'} type="submit">Create Goal</Button>
+          <Button variant={isFirstGoal ? 'primary' : 'confirm'} type="submit">Create workflow</Button>
         </DialogSurfaceFooter>
       </form>
     </DialogSurface>

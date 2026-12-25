@@ -72,7 +72,7 @@ export function MilestoneSummaryCard({
   return (
     <>
       <section className="space-y-4">
-        <h3 className="text-[14px] font-semibold text-[var(--omvra-color-text-secondary)]">Basic Information</h3>
+        <h3 className="text-[14px] font-semibold text-[var(--omvra-color-text-secondary)]">Basics</h3>
         <DialogSurfaceSection className="grid grid-cols-1 gap-3 rounded-smooth-[12px] border-0 bg-[rgba(113,113,122,0.05)] px-4 py-4 shadow-none sm:grid-cols-2 sm:gap-x-10 sm:gap-y-3">
           <div className="space-y-3">
             <div>
@@ -131,7 +131,7 @@ export function MilestoneSummaryCard({
       </section>
 
       <section className="space-y-4">
-        <h3 className="text-[14px] font-semibold text-[var(--omvra-color-text-secondary)]">Status Composition</h3>
+        <h3 className="text-[14px] font-semibold text-[var(--omvra-color-text-secondary)]">Tasks by status</h3>
         <DialogSurfaceSection className="rounded-smooth-[12px] border-0 bg-[rgba(113,113,122,0.05)] px-4 py-4 shadow-none">
           <MilestoneStatusComposition
             counts={summary.counts}
@@ -292,7 +292,7 @@ export function MilestoneDependencyEditor({
                 <span className="group relative shrink-0">
                   <span
                     tabIndex={0}
-                    aria-label="Why this dependency is blocked"
+                    aria-label="Why this can’t be added"
                     className="inline-flex min-h-5 items-center rounded-full border border-ink/10 bg-card px-2 py-0.5 text-[11px] font-semibold leading-none text-[var(--omvra-color-text-secondary)] outline-none transition-colors hover:bg-[light-dark(#f5f5f5,var(--omvra-color-surface-subtle))] focus-visible:ring-2 focus-visible:ring-[var(--omvra-color-focus)]"
                   >
                     Blocked
@@ -301,7 +301,7 @@ export function MilestoneDependencyEditor({
                     role="tooltip"
                     className="pointer-events-none absolute bottom-full right-0 z-50 mb-2 hidden w-max max-w-[260px] rounded-xl bg-[light-dark(#303038,#4a4a52)] px-3 py-2 text-[11px] leading-4 text-white shadow-lg group-hover:block group-focus-within:block"
                   >
-                    This dependency cannot be added because it would create a circular dependency chain where these tasks end up blocking each other.
+                    This can’t be added, because the two tasks would then wait for each other.
                   </span>
                 </span>
               )}

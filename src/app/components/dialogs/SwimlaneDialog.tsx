@@ -81,7 +81,7 @@ export function SwimlaneDialog({
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogSurface aria-describedby={undefined} className="w-[516px]">
         <form className="contents" onSubmit={event => { event.preventDefault(); handleSave(); }}>
-          <DialogSurfaceHeader title={swimlane ? 'Edit Project' : 'New Project'} onClose={onClose} />
+          <DialogSurfaceHeader title={swimlane ? 'Edit project' : 'New project'} onClose={onClose} />
           <DialogSurfaceBody>
             <div className="space-y-2">
               <Label htmlFor="project-name">Project name</Label>
@@ -92,10 +92,10 @@ export function SwimlaneDialog({
               <DialogHint>The color helps you spot this project's timeline row faster.</DialogHint>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="project-repository-folder">Repository folder</Label>
-              <Input id="project-repository-folder" value={repositoryFolder} onChange={event => setRepositoryFolder(event.target.value)} placeholder="/absolute/path/to/project" />
+              <Label htmlFor="project-repository-folder">Project folder</Label>
+              <Input id="project-repository-folder" value={repositoryFolder} onChange={event => setRepositoryFolder(event.target.value)} placeholder="/Users/you/Projects/website" />
               <LinkFolderAgain record={swimlane} folder={repositoryFolder} />
-              <DialogHint>Agents work in this folder unless a task names another one.</DialogHint>
+              <DialogHint>Agents work on the files in this folder, unless a task names another one. Leave it empty if no agent works here.</DialogHint>
             </div>
             <div className="space-y-2">
               <Label htmlFor="project-description">Description</Label>

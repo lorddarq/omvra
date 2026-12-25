@@ -49,9 +49,9 @@ export function getTaskAssignmentSummary(task: TaskAssignmentValue, people: Pers
     contributorCount,
     label: contributorCount > 0 ? `${orchestratorName} + ${contributorCount}` : orchestratorName,
     accessibleLabel: contributorCount > 0
-      ? `${orchestratorName}, orchestrator, plus ${contributorCount} ${contributorCount === 1 ? 'contributor' : 'contributors'}`
+      ? `${orchestratorName}, lead, plus ${contributorCount} ${contributorCount === 1 ? 'contributor' : 'contributors'}`
       : orchestratorId
-        ? `${orchestratorName}, orchestrator`
+        ? `${orchestratorName}, lead`
         : 'Unassigned',
   };
 }

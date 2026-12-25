@@ -89,7 +89,7 @@ export function TaskDetailsDialog({
   const enrichedTask = task ? readModel?.tasksById.get(task.id) : undefined;
   const primaryTimelineProject = enrichedTask?.primaryTimelineProject?.name
     ?? (task?.swimlaneId
-    ? swimlanes.find(s => s.id === task.swimlaneId)?.name ?? 'Unknown swimlane'
+    ? swimlanes.find(s => s.id === task.swimlaneId)?.name ?? 'Unknown project'
     : 'No timeline project');
   const projectLabels = enrichedTask
     ? enrichedTask.projects.map(project => project.name)
@@ -119,9 +119,9 @@ export function TaskDetailsDialog({
   const taskLoadContribution = task && task.assigneeId
     ? getTaskLoadContributionPercent(task)
     : null;
-  const assigneeLabel = `${personLabel}${assignee ? ` (${assignee.kind === 'agentic' ? 'Agentic' : 'Human'})` : ''}`;
+  const assigneeLabel = `${personLabel}${assignee ? ` (${assignee.kind === 'agentic' ? 'Agent' : 'Person'})` : ''}`;
   const timelineLabel = task ? formatDateRangeLabel(task.startDate, task.endDate) : '';
-  const milestoneLabel = milestone ? `${milestone.title} (${formatDate(milestone.endDate)})` : 'No roadmap milestone';
+  const milestoneLabel = milestone ? `${milestone.title} (${formatDate(milestone.endDate)})` : 'No milestone';
   const priorityLabel = task
     ? ({
         urgent: 'Urgent',
@@ -151,10 +151,10 @@ export function TaskDetailsDialog({
       {
         label: 'Task Details',
         items: [
-          { id: 'task-basic', label: 'Basic Info', icon: BasicInfoIcon },
+          { id: 'task-basic', label: 'Basics', icon: BasicInfoIcon },
           { id: 'task-description', label: 'Description', icon: DescriptionIcon },
           ...(hasLastRun ? [{ id: 'task-last-run', label: 'Last agent run', icon: MessagesIcon }] : []),
-          { id: 'task-context-history', label: 'Context History', icon: FileText },
+          { id: 'task-context-history', label: 'Task history', icon: FileText },
           { id: 'task-load', label: 'Load', icon: LoadIcon },
           { id: 'task-dependencies', label: 'Dependencies', icon: NodesIcon },
           { id: 'task-attachments', label: 'Attachments', icon: AttachmentIcon },
@@ -195,7 +195,7 @@ export function TaskDetailsDialog({
         document.execCommand('copy');
         document.body.removeChild(textarea);
       } else {
-        throw new Error('Clipboard is unavailable');
+        throw new Error('Omvra couldn’t copy this. Try again.');
       }
 
       setCopyState('copied');
@@ -218,19 +218,19 @@ export function TaskDetailsDialog({
       summaryFields: [
         { label: 'Status', value: statusLabel },
         { label: 'Assignee', value: assigneeLabel },
-        { label: 'Task Size', value: (task.size || 'm').toUpperCase() },
+        { label: 'Size', value: (task.size || 'm').toUpperCase() },
         { label: 'Complexity', value: task.complexity || 'medium' },
         { label: 'Priority', value: priorityLabel },
         { label: 'Blocked', value: task.blocked ? 'Yes' : 'No' },
-        { label: 'Primary Project', value: primaryTimelineProject },
+        { label: 'Main project', value: primaryTimelineProject },
         { label: 'Milestone', value: milestoneLabel },
         { label: 'Timeline', value: timelineLabel },
       ],
       projectLabels,
       description: task.notes,
       loadFields: [
-        { label: 'Load Points', value: `${taskLoadPoints.toFixed(1)} / ${PERSON_CAPACITY_POINTS}` },
-        { label: 'Load Contribution', value: taskLoadContribution !== null ? `${taskLoadContribution}%` : 'N/A' },
+        { label: 'Load points', value: `${taskLoadPoints.toFixed(1)} / ${PERSON_CAPACITY_POINTS}` },
+        { label: 'Share of capacity', value: taskLoadContribution !== null ? `${taskLoadContribution}%` : 'N/A' },
       ],
       dependencies: dependencyTasks.map(dependencyTask => ({
         title: dependencyTask.title,
@@ -290,13 +290,13 @@ export function TaskDetailsDialog({
       >
         <div className="sr-only">
           <DialogTitle>{task?.title || 'Task details'}</DialogTitle>
-          <DialogDescription>Review task details and markdown description.</DialogDescription>
+          <DialogDescription>Everything about this task.</DialogDescription>
         </div>
         <AnchoredPanel
           className="h-auto min-h-0 flex-1"
           contentClassName="space-y-8"
           title={task?.title || 'Task details'}
-          description="Review task details and markdown description."
+          description="Everything about this task."
           navGroups={detailsNavGroups}
           headerAction={task && (
             <TaskDetailsActionMenu
@@ -325,7 +325,7 @@ export function TaskDetailsDialog({
         >
           <AnchoredPanelSection
             id="task-basic"
-            title="Basic Information"
+            title="Basics"
           >
             {task && (
               <TaskSummarySection
@@ -339,7 +339,7 @@ export function TaskDetailsDialog({
                 priority={task.priority || 'normal'}
                 blockedLabel={task.blocked ? 'Yes' : 'No'}
                 blocked={Boolean(task.blocked)}
-                blockedNextStep={dependencyTasks.length > 0 ? 'Review the Dependencies section below and resolve the blocking reason.' : undefined}
+                blockedNextStep={dependencyTasks.length > 0 ? 'See Dependencies below for what this task is waiting for.' : undefined}
                 assigneeKind={assignee?.kind}
                 milestoneLabel={milestoneLabel}
               />

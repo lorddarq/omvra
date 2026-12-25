@@ -17,14 +17,14 @@ interface AgentInstructionFieldsProps {
 function BehaviorHint() {
   return (
     <div className="space-y-2">
-      <p className="font-medium">Suggested structure</p>
+      <p className="font-medium">What to write here</p>
       <ul className="list-disc space-y-1 pl-4">
-        <li>Tone and collaboration style</li>
-        <li>How the agent communicates progress</li>
-        <li>Decision heuristics and preferences</li>
-        <li>What to avoid behaviorally</li>
+        <li>The tone it uses with you</li>
+        <li>How and when it tells you about progress</li>
+        <li>How it makes decisions</li>
+        <li>What it should avoid</li>
       </ul>
-      <p>Keep this persona-level and reusable across tasks.</p>
+      <p>Write what is true for every task, not just one.</p>
     </div>
   );
 }
@@ -32,14 +32,14 @@ function BehaviorHint() {
 function OperationalHint() {
   return (
     <div className="space-y-2">
-      <p className="font-medium">Suggested structure</p>
+      <p className="font-medium">What to write here</p>
       <ul className="list-disc space-y-1 pl-4">
-        <li>Preferred workflow or sequence of checks</li>
-        <li>Tools, files, or surfaces to inspect first</li>
-        <li>Validation and handoff expectations</li>
-        <li>Reusable output or reporting format</li>
+        <li>The steps it follows, in order</li>
+        <li>The files or tools it looks at first</li>
+        <li>What it checks before it hands work back</li>
+        <li>How its results should look</li>
       </ul>
-      <p>Keep this procedural and task-execution oriented.</p>
+      <p>Write steps the agent can follow.</p>
     </div>
   );
 }
@@ -69,7 +69,7 @@ export function AgentInstructionFields({
           id={behaviorInputId}
           value={behaviorInstructions}
           onChange={(event) => onBehaviorChange(event.target.value)}
-          placeholder="Describe how this agent should generally behave across assigned tasks..."
+          placeholder="For example: Be brief. Ask before you change the plan."
           className={fieldClassName}
         />
       </div>
@@ -85,13 +85,13 @@ export function AgentInstructionFields({
           id={operationalInputId}
           value={operationalInstructions}
           onChange={(event) => onOperationalChange(event.target.value)}
-          placeholder="Describe reusable operational guidance such as workflow, checks, tools, or handoff expectations..."
+          placeholder="For example: Read the brief first. Check every link before you hand work back."
           className={fieldClassName}
         />
       </div>
 
       <p className={descriptionClassName}>
-        User-authored workspace context only. These fields do not override system, developer, tool, security, or task instructions.
+        The agent reads these with every task. If a task says something different, the task comes first.
       </p>
     </div>
   );

@@ -91,7 +91,7 @@ export function ImportAgentsDialog({ people, target, workingIds, onImport, onClo
         <DialogSurface className="w-[35rem]">
           <DialogSurfaceHeader
             title={target ? `Replace ${target.name} from Markdown` : 'Import agents'}
-            description={target ? 'Add a Markdown file. You review every change before anything is saved.' : 'Add Markdown files, or a JSON file from Export profiles. You review every profile before anything is saved.'}
+            description={target ? 'Add a Markdown file. You review every change before anything is saved.' : 'Add Markdown files, or the file you got from Export profiles. You review every profile before anything is saved.'}
             onClose={onClose}
           />
           <DialogSurfaceBody className="pb-6">

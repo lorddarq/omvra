@@ -57,15 +57,15 @@ export function statusChipClass(status: GoalElement['status']): string {
 }
 
 export function statusLabel(status: GoalElement['status']): string {
-  return status === 'evidence-required' ? 'Evidence required' : status === 'approval-required' ? 'Approval required' : status === 'permission-denied' ? 'Permission denied' : status === 'human-review' ? 'Human review' : status ?? 'Draft';
+  return status === 'evidence-required' ? 'Needs proof' : status === 'approval-required' ? 'Needs approval' : status === 'permission-denied' ? 'Not allowed' : status === 'human-review' ? 'Needs a person' : status ?? 'Draft';
 }
 
 export function statusDescription(status: GoalElement['status']): string {
-  return status === 'blocked' ? 'The overseer has stopped this node until its blocking reason is resolved.' : status === 'evidence-required' ? 'Attach the required evidence before this node can hand off.' : status === 'approval-required' ? 'Waiting for the configured approval gate.' : status === 'permission-denied' ? 'The requested action is not allowed by the current permissions.' : status === 'human-review' ? 'A human reviewer must inspect the evidence before continuing.' : 'Managed by the overseer after acceptance criteria are evaluated.';
+  return status === 'blocked' ? 'The lead agent stopped here because something is in the way.' : status === 'evidence-required' ? 'This step needs proof before it can hand over its work.' : status === 'approval-required' ? 'Waiting for someone to approve.' : status === 'permission-denied' ? 'The agent isn’t allowed to do this.' : status === 'human-review' ? 'A person needs to check the work before it continues.' : 'The lead agent updates this after it checks the work.';
 }
 
 export function statusNextStep(status: GoalElement['status']): string | undefined {
-  return status === 'blocked' ? 'Resolve the blocking reason, then ask the overseer to reassess this node.' : status === 'evidence-required' ? 'Attach the missing evidence before requesting handoff.' : status === 'approval-required' ? 'Request a decision from the configured approval actor.' : status === 'permission-denied' ? 'Ask an administrator to grant the required permission.' : status === 'human-review' ? 'Review the evidence and record an accept or reject decision.' : undefined;
+  return status === 'blocked' ? 'Fix what is in the way, then ask the lead agent to check again.' : status === 'evidence-required' ? 'Add the missing proof.' : status === 'approval-required' ? 'Ask the person or agent who approves.' : status === 'permission-denied' ? 'If you agree, allow it in the workflow’s limits or in Settings → Connected apps.' : status === 'human-review' ? 'Check the work, then accept or reject it.' : undefined;
 }
 
 export function runtimeStatusForElement(element: GoalElement, runtimeProjection?: GoalRuntimeProjection | null): GoalRuntimeNodeStatus | undefined {
@@ -115,21 +115,21 @@ export function ReadyIcon() {
 
 export function readinessDescription(element: GoalElement, readiness: GoalElementReadiness): string {
   if (element.readinessReason) return element.readinessReason;
-  if (readiness === 'ready') return 'Configured and available for use in the workflow.';
-  if (element.type === 'agent') return element.agentConfiguration?.mode === 'ephemeral' ? (element.agentConfiguration.instructions.trim() ? 'Temporary-agent recruitment is overseer-managed.' : 'Add task-specific instructions before this node can be dispatched.') : element.agentConfiguration?.spawnIfUnavailable ? 'The canonical agent is unavailable; the overseer may recruit a temporary agent.' : 'Select a canonical agent before this node can be dispatched.';
-  if (element.type === 'instructions') return 'Connect this node to a workflow step before it can be used.';
-  if (element.type === 'human-input') return 'Define the prompt and connect this node before it can pause the workflow.';
-  if (element.type === 'retry') return 'Set a retry limit and connect this node to an earlier workflow step.';
-  if (element.type === 'deliverable') return 'Define delivery instructions and connect this node to the Goal, Subgoal, or Agent that produces it.';
-  if (element.type === 'artifact') return 'Declare a supporting file, document, URL, or user-defined input and connect it to the workflow.';
-  if (element.type === 'condition') return 'Define both branch outcomes before this condition can be evaluated.';
-  if (element.type === 'approval-gate') return 'Configure the approval actor before this gate can be used.';
-  return 'This node is not ready for use in the workflow.';
+  if (readiness === 'ready') return 'This is set up.';
+  if (element.type === 'agent') return element.agentConfiguration?.mode === 'ephemeral' ? (element.agentConfiguration.instructions.trim() ? 'The lead agent starts this temporary agent.' : 'Write what this agent should do.') : element.agentConfiguration?.spawnIfUnavailable ? 'This agent isn’t available. The lead agent may use a temporary one.' : 'Choose an agent for this step.';
+  if (element.type === 'instructions') return 'Connect this to a step.';
+  if (element.type === 'human-input') return 'Write the question and connect this to a step.';
+  if (element.type === 'retry') return 'Set how many times to try, and connect this to an earlier step.';
+  if (element.type === 'deliverable') return 'Describe the result, and connect this to the step that makes it.';
+  if (element.type === 'artifact') return 'Add a file or link, and connect this to a step.';
+  if (element.type === 'condition') return 'Say what happens for each answer.';
+  if (element.type === 'approval-gate') return 'Choose who approves.';
+  return 'This isn’t set up yet.';
 }
 
 export function isCompletionElement(element: GoalElement): boolean { return element.type === 'goal' || element.type === 'subgoal'; }
-export function conditionPositiveLabel(element: GoalElement): string { return element.conditionPositiveLabel ?? element.conditionTrueLabel ?? 'True'; }
-export function conditionNegativeLabel(element: GoalElement): string { return element.conditionNegativeLabel ?? element.conditionFalseLabel ?? 'False'; }
+export function conditionPositiveLabel(element: GoalElement): string { return element.conditionPositiveLabel ?? element.conditionTrueLabel ?? 'Yes'; }
+export function conditionNegativeLabel(element: GoalElement): string { return element.conditionNegativeLabel ?? element.conditionFalseLabel ?? 'No'; }
 
 export function StatusIcon({ status, className = 'size-3' }: { status: GoalElement['status']; className?: string }) {
   if (status === 'blocked' || status === 'permission-denied') return status === 'permission-denied' ? <LockKeyhole className={className} /> : <AlertTriangle className={className} />;

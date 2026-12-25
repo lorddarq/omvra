@@ -11,7 +11,7 @@ interface UpdatesSettingsProps {
   onExportWorkspaceBackup: () => Promise<boolean>;
 }
 
-const CHANNELS: Array<[UpdateChannel, string]> = [['stable', 'Stable releases'], ['rc', 'Release candidates']];
+const CHANNELS: Array<[UpdateChannel, string]> = [['stable', 'Stable releases'], ['rc', 'Early versions']];
 
 export function UpdatesSettings({ updateChannel, onUpdateChannelChange, onExportWorkspaceBackup }: UpdatesSettingsProps) {
   const {
@@ -24,9 +24,9 @@ export function UpdatesSettings({ updateChannel, onUpdateChannelChange, onExport
   const notes = parseUpdateReleaseNotes(update?.releaseNotes, { maxItems: 4 });
 
   return (
-    <SettingsPage title="Updates" description="Check if there is a new version available to download.">
-      <SettingsCard title="Release channel">
-        <div className="settings-list" role="radiogroup" aria-label="Release channel">
+    <SettingsPage title="Updates" description="See if there is a new version of Omvra.">
+      <SettingsCard title="Which updates you get">
+        <div className="settings-list" role="radiogroup" aria-label="Which updates you get">
           {CHANNELS.map(([channel, label]) => (
             <label key={channel} className="settings-list-row">
               <input type="radio" name="update-channel" className="omvra-radio" checked={updateChannel === channel} onChange={() => handleUpdateChannelSelect(channel)} />
@@ -59,21 +59,21 @@ export function UpdatesSettings({ updateChannel, onUpdateChannelChange, onExport
           </div>
         )}
         {error && <p role="alert" className="settings-error">{error}</p>}
-        {installBlocked && <p className="omvra-notice omvra-notice--sm omvra-tone-warning">Export a backup before installing this release candidate.</p>}
-        {backupExportedAt && <p className="omvra-notice omvra-notice--sm omvra-tone-positive">Backup exported for this update.</p>}
+        {installBlocked && <p className="omvra-notice omvra-notice--sm omvra-tone-warning">Save a backup before you install this early version.</p>}
+        {backupExportedAt && <p className="omvra-notice omvra-notice--sm omvra-tone-positive">Backup saved for this update.</p>}
       </SettingsCard>
     </SettingsPage>
   );
 }
 
 function getUpdateTitle({ packaged, supported, unsupportedReason, status, progressPercent }: AppUpdateState) {
-  if (!packaged) return 'Packaged builds only';
-  if (!supported) return unsupportedReason === 'updater-unavailable' ? 'Updater failed to load' : 'Updater unavailable';
+  if (!packaged) return 'Not available here';
+  if (!supported) return unsupportedReason === 'updater-unavailable' ? 'Updates aren’t working' : 'Updates aren’t available';
   switch (status) {
     case 'downloaded': return 'Ready to install';
     case 'available': return 'Update available';
     case 'downloading': return progressPercent === null ? 'Downloading' : `Downloading ${progressPercent}%`;
-    case 'error': return 'Update issue';
+    case 'error': return 'Something went wrong';
     case 'checking': return 'Checking…';
     case 'not-available': return 'Up to date';
     default: return 'Not checked';
@@ -82,43 +82,43 @@ function getUpdateTitle({ packaged, supported, unsupportedReason, status, progre
 
 function getUpdateSummary(updateState: AppUpdateState) {
   if (!updateState.packaged) {
-    return 'Auto-update checks run only in packaged Omvra builds.';
+    return 'Updates work only in the installed Omvra app.';
   }
 
   if (!updateState.supported) {
     const details = updateState.unsupportedDetails?.trim();
     return updateState.unsupportedReason === 'updater-unavailable'
       ? details
-        ? `This packaged Omvra build could not load electron-updater: ${details}`
-        : 'This packaged Omvra build could not load electron-updater.'
-      : 'Auto-update checks are unavailable in this build.';
+        ? `Omvra couldn’t start its updater. Download the latest version from the Omvra website instead. Details: ${details}`
+        : 'Omvra couldn’t start its updater. Download the latest version from the Omvra website instead.'
+      : 'This version of Omvra can’t check for updates.';
   }
 
   switch (updateState.status) {
     case 'checking':
-      return 'Checking GitHub Releases for a newer Omvra build.';
+      return 'Looking for a newer version of Omvra.';
     case 'available':
       return updateState.requiresBackup
-        ? 'A release candidate is available. Export a backup before installing it.'
-        : 'A newer stable build is available to download.';
+        ? 'An early version is available. Save a backup before you install it.'
+        : 'A new version is ready to download.';
     case 'downloading':
-      return 'Downloading the update package in the background.';
+      return 'Downloading in the background. You can keep working.';
     case 'downloaded':
       return updateState.requiresBackup
-        ? 'The release candidate is ready. Export a backup, then restart to install.'
+        ? 'The early version is ready. Save a backup, then restart to install it.'
         : 'The update is ready. Restart Omvra to install it.';
     case 'not-available':
-      return 'This Omvra build is up to date for the selected channel.';
+      return 'You have the latest version.';
     case 'error':
       if (/code signature|did not pass validation|code requirement/i.test(updateState.error || '')) {
-        return 'The downloaded macOS build failed code-signature validation. Rebuild and republish the signed release artifact before retrying this update.';
+        return 'macOS couldn’t confirm that this download is genuine, so Omvra didn’t install it. Please report this from Settings → About.';
       }
       if (updateState.update) {
-        return 'The downloaded update could not be installed. You can retry the install after the release artifact or installer issue is fixed.';
+        return 'The update couldn’t be installed. Try again, or report it from Settings → About if it keeps happening.';
       }
-      return 'The update check hit an error. You can retry from here.';
+      return 'Omvra couldn’t check for updates. Check your internet connection and try again.';
     default:
-      return 'Choose stable releases or release candidates, then check for updates when needed.';
+      return 'Choose which updates you get, then check for a new version.';
   }
 }
 

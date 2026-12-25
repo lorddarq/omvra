@@ -73,7 +73,7 @@ test('buildPersonExport shows the load, the status names and the projects of the
     statusColumns: [{ id: 'open', title: 'Backlog' }, { id: 'in-progress', title: 'Doing' }] as StatusColumn[],
     loadStatuses: { execution: ['in-progress'], pipeline: ['open'] },
   }, '2026-06-30T12:00:00.000Z');
-  for (const expected of ['Ana', 'QA lead', 'Human', '50%', '12%', '7.4 / 12', 'Check the release', 'Doing', 'Backlog', 'Desktop']) {
+  for (const expected of ['Ana', 'QA lead', 'Person', '50%', '12%', '7.4 / 12', 'Check the release', 'Doing', 'Backlog', 'Desktop']) {
     assert.ok(html.includes(expected), expected);
   }
   assert.doesNotMatch(html, /Not hers/);

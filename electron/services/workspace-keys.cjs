@@ -49,6 +49,7 @@ const SETTINGS_KEYS = Object.freeze([
   'omvra.timelineShowCompleted.v1',
   'omvra.sidebarCollapsed.v1',
   'omvra.onboarding.v1',
+  'omvra.whatsNew.v1',
   'omvra.agentRuntimeProfiles.v1',
   'omvra.agentRuntimeDefaults.v1',
   'omvra.agentRuntimeObservations.v1',

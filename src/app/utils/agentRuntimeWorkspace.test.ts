@@ -18,7 +18,7 @@ test('working-directory resolution keeps project filtering independent', () => {
 test('task execution blocks instead of creating an empty scratch workspace', () => {
   assert.throws(
     () => resolveAgentRuntimeWorkspace(undefined, undefined, undefined),
-    /Configure a repository folder on the task or project/,
+    /Choose a folder for the agent on the task or its project/,
   );
 });
 
@@ -30,5 +30,5 @@ test('execution uses configured folder precedence and ignores blank overrides', 
   ]) {
     assert.deepEqual(resolveAgentRuntimeWorkspace(task, project, global), { workspacePath, source });
   }
-  assert.throws(() => resolveAgentRuntimeWorkspace(' ', ' ', ' '), /Configure a repository folder/);
+  assert.throws(() => resolveAgentRuntimeWorkspace(' ', ' ', ' '), /Choose a folder for the agent/);
 });

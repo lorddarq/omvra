@@ -7,9 +7,9 @@ import { TASK_PRIORITY_ICONS } from './taskPriorityIcons';
 import { Button } from './ui/button';
 
 /** Up and down go through the rows of the list, across its groups. */
-export function moveInList(event: KeyboardEvent<HTMLElement>) {
+export function moveInList(event: KeyboardEvent<HTMLElement>, rowClass = 'people-person') {
   if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-  const rows = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('.people-person'));
+  const rows = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>(`button.${rowClass}`));
   const index = rows.indexOf(document.activeElement as HTMLButtonElement);
   const next = rows[index + (event.key === 'ArrowDown' ? 1 : -1)];
   if (index === -1 || !next) return;

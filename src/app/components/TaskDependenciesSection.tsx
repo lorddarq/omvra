@@ -95,7 +95,7 @@ export function TaskDependenciesSection({
                       {candidate.title}
                     </span>
                     <span className="shrink-0 rounded-full border border-ink/10 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-[var(--omvra-color-text-secondary)]">
-                      {createsCycle ? 'Cycle' : getStatusLabel(statusColumns, candidate.status)}
+                      {createsCycle ? 'Would loop' : getStatusLabel(statusColumns, candidate.status)}
                     </span>
                   </span>
                 </label>

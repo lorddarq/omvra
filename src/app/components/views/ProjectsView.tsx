@@ -205,7 +205,7 @@ function ProjectDirectory({ entries, filters, headingRef, onFiltersChange, onSel
             <caption className="sr-only">Projects</caption>
             <thead>
               <tr>
-                <th scope="col">Project</th><th scope="col">Health</th><th scope="col">Progress</th><th scope="col" data-column="flight">In flight</th>
+                <th scope="col">Project</th><th scope="col">Health</th><th scope="col">Progress</th><th scope="col" data-column="flight">Under way</th>
                 <th scope="col" data-column="next">Next milestone</th><th scope="col" data-column="team">Team</th><th scope="col"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
@@ -323,7 +323,7 @@ interface ProjectPageProps extends ProjectActions {
   onOpenAgentSettings: () => void;
 }
 
-function ProjectPage({
+export function ProjectPage({
   report, history, tab, headingRef, onTabChange, onRetry, onAddMilestone, onMilestoneClick, onTaskClick, onOpenAgentSettings, onEdit, onAddTask, onDelete,
 }: ProjectPageProps) {
   const [isExporting, setIsExporting] = useState(false);
@@ -357,7 +357,7 @@ function ProjectPage({
           <TabList id="project" label="Project" className="projects-tabs" value={tab} tabs={TABS} onChange={onTabChange} />
           {history === 'failed' && (
             <p role="status" className="omvra-notice omvra-notice--sm omvra-tone-warning">
-              Agent sessions could not be read, so token use is unavailable and some contributions may be missing.
+              Omvra couldn’t read the agent sessions, so token use and some contributions may be missing.
               <Button type="button" variant="link" onClick={onRetry}>Try again</Button>
             </p>
           )}
@@ -459,7 +459,7 @@ function ProjectDetails({ report, onShowAllocation, onAddMilestone, onMilestoneC
         )}
       </section>
       <section>
-        <h3>Run defaults</h3>
+        <h3>For agents</h3>
         <dl className="projects-defaults">
           <div><dt>Folder</dt><dd title={project.repositoryFolder}>{project.repositoryFolder || (project.needsFolder ? 'Not on this computer' : 'Not set')}</dd><Button type="button" variant="link" onClick={onEdit} aria-label="Change the project folder">Change</Button></div>
           <div><dt>Agent app</dt><dd>{connection}</dd><Button type="button" variant="link" onClick={onOpenAgentSettings} aria-label="Change the agent app">Change</Button></div>

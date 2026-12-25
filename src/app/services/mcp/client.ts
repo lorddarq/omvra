@@ -32,7 +32,7 @@ type JsonRpcResponse<T> = JsonRpcSuccess<T> | JsonRpcFailure;
 
 export class McpClientDisabledError extends Error {
   constructor() {
-    super('MCP access is disabled in preferences.');
+    super('Connected apps are turned off in Settings.');
     this.name = 'McpClientDisabledError';
   }
 }
@@ -168,15 +168,15 @@ export class McpClient {
 
       if (!response.ok) {
         const responseError = payload && 'error' in payload ? payload.error : null;
-        throw new Error(responseError?.message || `MCP request failed (${response.status})`);
+        throw new Error(responseError?.message || `Omvra’s connection service answered with an error (${response.status})`);
       }
 
       if (!payload) {
-        throw new Error('MCP request failed');
+        throw new Error('Omvra didn’t get an answer from its connection service');
       }
 
       if ('error' in payload) {
-        throw new Error(payload.error.message || 'MCP request failed');
+        throw new Error(payload.error.message || 'Omvra didn’t get an answer from its connection service');
       }
 
       return payload.result;

@@ -7,13 +7,14 @@ import { SettingsCard, SettingsPage } from './SettingsLayout';
 
 const helpContent = helpContentJson as HelpContent;
 
-export function HelpSettings({ onReplayOnboarding }: { onReplayOnboarding: () => void }) {
+export function HelpSettings({ onReplayOnboarding, onShowWhatsNew }: { onReplayOnboarding: () => void; onShowWhatsNew: () => void }) {
   return (
-    <SettingsPage title="Help" description="Useful resources for learning and troubleshooting Omvra.">
-      <SettingsCard tone="plain" title="Onboarding" description="Restart the first-run guide and revisit the basics." control={<Button type="button" variant="tertiary" onClick={onReplayOnboarding}>Restart</Button>} />
+    <SettingsPage title="Help" description="Learn the basics and find answers.">
+      <SettingsCard tone="plain" title="Welcome tour" description="A two-minute walk through the basics." control={<Button type="button" variant="tertiary" onClick={onReplayOnboarding} aria-label="Start the welcome tour">Start tour</Button>} />
+      <SettingsCard tone="plain" title="What’s new" description="See the main features of this release again." control={<Button type="button" variant="tertiary" onClick={onShowWhatsNew} aria-label="Show what’s new">Show</Button>} />
 
-      <SettingsCard title="Tutorials">
-        {helpContent.resources.length === 0 ? <p className="omvra-hint">No tutorials are available yet.</p> : (
+      <SettingsCard title="Guides" description="Longer guides, on GitHub. Some parts are technical.">
+        {helpContent.resources.length === 0 ? <p className="omvra-hint">No guides here yet.</p> : (
           <div className="settings-list">
             {helpContent.resources.map(resource => (
               <button key={resource.id} type="button" className="settings-list-row" onClick={() => openExternal(resource.url)}>
@@ -25,8 +26,8 @@ export function HelpSettings({ onReplayOnboarding }: { onReplayOnboarding: () =>
         )}
       </SettingsCard>
 
-      <SettingsCard title="FAQs">
-        {helpContent.faqs.length === 0 ? <p className="omvra-hint">No FAQs are available yet.</p> : (
+      <SettingsCard title="Questions and answers">
+        {helpContent.faqs.length === 0 ? <p className="omvra-hint">No answers here yet.</p> : (
           <div className="settings-list">
             {helpContent.faqs.map(faq => (
               <details key={faq.id}>

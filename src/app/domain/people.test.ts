@@ -61,10 +61,10 @@ test('the load preview is the load after assigning', () => {
   const preview = previewLoad(tasks, 'p', [tasks[1], tasks[2]], statuses);
   const assigned = assignTasks(tasks, ['one', 'two'], 'p', [person('p')]);
   const after = Math.round(assigned.reduce((sum, item) => sum + getTaskLoadPoints(item), 0) / PERSON_CAPACITY_POINTS * 100);
-  assert.deepEqual(preview, { text: `Pipeline load goes from 12% to ${after}%`, overCapacity: false });
+  assert.deepEqual(preview, { text: `Load coming up goes from 12% to ${after}%`, overCapacity: false });
   assert.equal(previewLoad(tasks, 'p', [], statuses), null);
-  assert.equal(describeLoadChange({ execution: 0, pipeline: 0 }, { execution: 130, pipeline: 0 }, 'Ana')?.text, 'Ana’s execution load goes from 0% to 130%, which is over capacity.');
-  assert.equal(describeLoadChange({ execution: 0, pipeline: 0 }, { execution: 10, pipeline: 5 }, 'Ana')?.text, 'Ana’s execution load goes from 0% to 10%. Their pipeline load goes from 0% to 5%.');
+  assert.equal(describeLoadChange({ execution: 0, pipeline: 0 }, { execution: 130, pipeline: 0 }, 'Ana')?.text, 'Ana’s load now goes from 0% to 130%, which is over capacity.');
+  assert.equal(describeLoadChange({ execution: 0, pipeline: 0 }, { execution: 10, pipeline: 5 }, 'Ana')?.text, 'Ana’s load now goes from 0% to 10%. Their load coming up goes from 0% to 5%.');
 });
 
 test('only unfinished work without an owner can be assigned', () => {

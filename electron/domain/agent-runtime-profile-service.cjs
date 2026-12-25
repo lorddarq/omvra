@@ -24,7 +24,7 @@ function validateFixedArgs(value) {
     if (typeof argument !== 'string' || argument.length > 1024 || argument.includes('\0')) {
       throw new Error('Each fixed argument must be a valid string.');
     }
-    if (SENSITIVE_ARGUMENT.test(argument)) throw new Error('Credentials must not be stored in runtime arguments.');
+    if (SENSITIVE_ARGUMENT.test(argument)) throw new Error('Don’t put passwords or keys in the start options. Sign in to the agent app itself.');
     return argument;
   });
 }
@@ -61,7 +61,7 @@ function validateProfile(input, now = new Date().toISOString()) {
   const modelPreference = input.modelPreference === undefined || input.modelPreference === null || input.modelPreference === ''
     ? undefined
     : cleanString(input.modelPreference, 'modelPreference', 256);
-  if (modelPreference && SENSITIVE_ARGUMENT.test(modelPreference)) throw new Error('Credentials must not be stored as a model preference.');
+  if (modelPreference && SENSITIVE_ARGUMENT.test(modelPreference)) throw new Error('Don’t put passwords or keys in the model name.');
 
   return {
     schemaVersion: PROFILE_SCHEMA_VERSION,
@@ -161,13 +161,13 @@ function resolveProfile(store, { executionProfileId, projectId } = {}) {
       ok: false,
       state: 'disabled',
       source,
-      error: 'ACP runtime access is disabled. Enable it to use runtime profiles, connections, and handoffs.',
+      error: 'Omvra isn’t allowed to start agents. Turn on “Let Omvra start agents” in Settings → Agent apps.',
     };
   }
-  if (!selectedId) return { ok: false, state: 'missing', source, error: 'No runtime profile is configured for this execution.' };
+  if (!selectedId) return { ok: false, state: 'missing', source, error: 'No agent app is set up yet. Add one in Settings → Agent apps.' };
   const profile = profiles.find(item => item.id === selectedId);
-  if (!profile) return { ok: false, state: 'missing', source, profileId: selectedId, error: 'The selected runtime profile is missing.' };
-  if (!profile.enabled) return { ok: false, state: 'unavailable', source, profile, error: 'The selected runtime profile is disabled.' };
+  if (!profile) return { ok: false, state: 'missing', source, profileId: selectedId, error: 'The chosen agent app was removed. Choose another one in Settings → Agent apps.' };
+  if (!profile.enabled) return { ok: false, state: 'unavailable', source, profile, error: 'The chosen agent app is turned off. Turn it on in Settings → Agent apps.' };
   try {
     return { ok: true, state: 'resolved', source, profile: validateProfile(profile, profile.updatedAt) };
   } catch (error) {

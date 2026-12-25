@@ -148,7 +148,7 @@ export function deriveAgentStatuses({
           name: person.name,
           state: 'writing' as const,
           tone: 'warning' as const,
-          title: `${person.name} is writing to MCP`,
+          title: `${person.name} is updating tasks`,
           lastSignalAt: recentWriteAt,
           provenance: getAuditEntryProvenance(recentWriteEntry, person.name),
         };
@@ -160,7 +160,7 @@ export function deriveAgentStatuses({
           name: person.name,
           state: 'working' as const,
           tone: 'success' as const,
-          title: `${person.name} recently worked through MCP`,
+          title: `${person.name} recently updated tasks`,
           lastSignalAt: recentGenericTaskActivityAt,
           provenance: getAgentProvenanceBrand(recentGenericTaskActivity?.mcpLastActor, person.name),
         };
@@ -171,7 +171,7 @@ export function deriveAgentStatuses({
         name: person.name,
         state: 'unavailable' as const,
         tone: 'unknown' as const,
-        title: `${person.name} has no trustworthy status signal`,
+        title: `${person.name} hasn’t reported lately`,
         provenance: fallbackProvenance,
       };
     });
@@ -245,7 +245,7 @@ export function getRecentMcpActivitySignal({
   const recentAuditEntry = mcpAuditLog.find(entry => isRecent(entry.timestamp, MCP_ACTIVITY_PULSE_WINDOW_MS, now));
   if (recentAuditEntry) {
     const provenance = getAuditEntryProvenance(recentAuditEntry);
-    const activityLabel = recentAuditEntry.toolName || recentAuditEntry.method || recentAuditEntry.type || 'MCP activity';
+    const activityLabel = recentAuditEntry.toolName || recentAuditEntry.method || recentAuditEntry.type || 'Connected app activity';
     return {
       isActive: true,
       timestamp: recentAuditEntry.timestamp,
@@ -284,48 +284,48 @@ export function getMcpStatusSummary({
 }) {
   if (!mcpAgentAccessEnabled) {
     return {
-      label: 'MCP offline',
+      label: 'Off',
       tone: 'muted' as const,
     };
   }
 
   if (mcpRestartPending || mcpListenerStatus?.restartRequired) {
     return {
-      label: 'MCP restart needed',
+      label: 'Need a restart',
       tone: 'warning' as const,
     };
   }
 
   if (!mcpListenerStatus) {
     return {
-      label: 'MCP unknown',
+      label: 'Checking',
       tone: 'unknown' as const,
     };
   }
 
   if (mcpListenerStatus.status === 'running' && mcpListenerStatus.listening) {
     return {
-      label: 'MCP running',
+      label: 'On',
       tone: 'success' as const,
     };
   }
 
   if (mcpListenerStatus.status === 'starting') {
     return {
-      label: 'MCP starting',
+      label: 'Starting',
       tone: 'unknown' as const,
     };
   }
 
   if (mcpListenerStatus.status === 'error') {
     return {
-      label: 'MCP error',
+      label: 'Problem',
       tone: 'danger' as const,
     };
   }
 
   return {
-    label: 'MCP offline',
+    label: 'Off',
     tone: 'muted' as const,
   };
 }

@@ -137,7 +137,7 @@ export function GoalsView({ people = [], tasks = [], milestones = [], projects =
         textarea.select();
         document.execCommand('copy');
         document.body.removeChild(textarea);
-      } else throw new Error('Clipboard is unavailable');
+      } else throw new Error('Omvra couldn’t copy this. Try again.');
       setGoalCopyState('copied');
       window.setTimeout(() => setGoalCopyState('idle'), 1400);
     } catch {
@@ -442,7 +442,7 @@ export function GoalsView({ people = [], tasks = [], milestones = [], projects =
   }, [drag, selectedGoalId, zoom]);
 
   const updateElement = (updates: Partial<GoalElement>) => {
-    if (selectedElementLocked) { notifyEditNotice('This node is locked while execution is active. Pause or reconcile the lifecycle before editing it.'); return; }
+    if (selectedElementLocked) { notifyEditNotice('This step can’t be changed while the workflow is running. Pause it first.'); return; }
     setGoals(current => current.map(goal => goal.id !== selectedGoalId ? goal : ({ ...goal, revision: goalRevision(goal) + 1, updatedAt: new Date().toISOString(), elements: goal.elements.map(element => element.id === selectedElement?.id ? { ...element, ...updates } : element) })));
   };
   const updateArtifactReferences = async (nextReferences: GoalArtifactReference[]) => {
@@ -450,7 +450,7 @@ export function GoalsView({ people = [], tasks = [], milestones = [], projects =
     const submittedRevision = goalRevision(activeGoal);
     const result = await window.electron?.goals?.updateArtifacts?.({ goalId: activeGoal.id, elementId: selectedElement.id, artifactReferences: nextReferences, expectedRevision: submittedRevision, idempotencyKey: createStableId('artifact-mutation') });
     if (!result?.ok || !result.goal) {
-      notifyEditNotice(result?.message ?? 'Artifact links could not be updated. Refresh the Goal and try again.');
+      notifyEditNotice(result?.message ?? 'Omvra couldn’t update the links. Open the workflow again and retry.');
       return;
     }
     canonicalGoalsRef.current = canonicalGoalsRef.current.map(goal => goal.id === result.goal.id ? result.goal : goal);
@@ -486,7 +486,7 @@ export function GoalsView({ people = [], tasks = [], milestones = [], projects =
     updateElement({ title: name, agentConfiguration: { ...current, version: 1 as const, requestedName: name } });
   };
   const updateGoal = (updates: Partial<GoalRecord>) => {
-    if (selectedElementLocked) { notifyEditNotice('This Goal is locked while execution is active. Pause or reconcile the lifecycle before editing it.'); return; }
+    if (selectedElementLocked) { notifyEditNotice('This workflow can’t be changed while it is running. Pause it first.'); return; }
     setGoals(current => current.map(goal => goal.id === selectedGoalId ? { ...goal, ...updates, revision: goalRevision(goal) + 1, updatedAt: new Date().toISOString() } : goal));
   };
   const resetGoalExecution = async () => {
@@ -494,7 +494,7 @@ export function GoalsView({ people = [], tasks = [], milestones = [], projects =
     setResetExecutionDialogOpen(false);
     const result = await window.electron?.goals?.resetExecution?.({ goalId: activeGoal.id });
     if (!result?.ok) {
-      notifyEditNotice(result?.message ?? 'The execution could not be reset. Refresh the Goal and try again.');
+      notifyEditNotice(result?.message ?? 'Omvra couldn’t reset this run. Open the workflow again and retry.');
       return;
     }
     const refreshed = await window.electron?.goals?.getRuntime?.(activeGoal.id);
@@ -547,7 +547,7 @@ export function GoalsView({ people = [], tasks = [], milestones = [], projects =
   };
   const deleteElement = () => {
     if (!selectedElement) return;
-    if (selectedElementLocked) { notifyEditNotice('This node cannot be deleted during active execution.'); return; }
+    if (selectedElementLocked) { notifyEditNotice('This step can’t be deleted while the workflow is running.'); return; }
     if (selectedElement.type === 'goal') {
       setDeleteDialogOpen(true);
       return;
@@ -587,8 +587,8 @@ export function GoalsView({ people = [], tasks = [], milestones = [], projects =
     setNewGoalDialogOpen(true);
   };
   const createGoal = () => {
-    const title = newGoalTitle.trim() || 'Untitled goal';
-    const element: GoalElement = { id: createStableId('element'), type: 'goal', title, body: newGoalBody.trim() || 'Define the outcome', x: 420, y: 180, width: 250, height: 104, status: 'draft' };
+    const title = newGoalTitle.trim() || 'Untitled workflow';
+    const element: GoalElement = { id: createStableId('element'), type: 'goal', title, body: newGoalBody.trim() || 'Say what you want to achieve', x: 420, y: 180, width: 250, height: 104, status: 'draft' };
     const goal: GoalRecord = { id: createStableId('goal'), title, color: '#2563eb', updatedAt: new Date().toISOString(), elements: [element] };
     setGoals(current => [...current, goal]); setSelectedGoalId(goal.id); setSelectedElementId(element.id); setPan(goalCanvasPanToCenterElement(element, zoom)); setNewGoalDialogOpen(false);
   };
@@ -630,7 +630,7 @@ export function GoalsView({ people = [], tasks = [], milestones = [], projects =
     const connection = activeGoal?.elements.find(element => element.id === connectionId);
     const source = activeGoal?.elements.find(element => element.id === connection?.sourceId);
     const target = activeGoal?.elements.find(element => element.id === connection?.targetId);
-    if (isExecutionLocked(connection) || isExecutionLocked(source) || isExecutionLocked(target)) { notifyEditNotice('This connection participates in active execution and cannot be changed.'); return; }
+    if (isExecutionLocked(connection) || isExecutionLocked(source) || isExecutionLocked(target)) { notifyEditNotice('This line can’t be changed while the workflow is running.'); return; }
     setGoals(current => current.map(goal => goal.id === selectedGoalId
       ? { ...goal, revision: goalRevision(goal) + 1, updatedAt: new Date().toISOString(), elements: goal.elements.filter(element => element.id !== connectionId) }
       : goal));
@@ -640,36 +640,36 @@ export function GoalsView({ people = [], tasks = [], milestones = [], projects =
   const connectNodes = (targetId: string, targetSide: GoalConnectorSide = 'left') => {
     if (!connectorSourceId) return;
     if (connectorSourceId === targetId) {
-      notifyConnectorError('A connector needs two different nodes.');
+      notifyConnectorError('Connect two different steps.');
       return;
     }
     if (!activeGoal?.elements.some(element => element.id === connectorSourceId && element.type !== 'connector') || !activeGoal.elements.some(element => element.id === targetId && element.type !== 'connector')) {
-      notifyConnectorError('Both connector endpoints must be valid nodes.');
+      notifyConnectorError('Choose a step at both ends of the line.');
       return;
     }
     const source = activeGoal.elements.find(element => element.id === connectorSourceId);
     const target = activeGoal.elements.find(element => element.id === targetId);
     if (isExecutionLocked(source) || isExecutionLocked(target)) {
-      notifyConnectorError('Active or committed nodes cannot be rewired. Pause, cancel, or amend the lifecycle first.');
+      notifyConnectorError('These steps are part of the current run. Pause it before you change how they connect.');
       return;
     }
     if (source?.type === 'retry' && !isValidRetryTarget(activeGoal.elements, source.id, targetId, rewireConnectorId)) {
-      notifyConnectorError('A retry must target an earlier connected workflow step.');
+      notifyConnectorError('Try again must go back to an earlier step that is connected.');
       return;
     }
     if (source?.type === 'retry' && activeGoal.elements.some(element => element.type === 'connector' && element.id !== rewireConnectorId && element.sourceId === source.id)) {
-      notifyConnectorError('A retry node can target one earlier workflow step. Rewire its existing connector instead.');
+      notifyConnectorError('Try again can go back to only one step. Change the line it already has.');
       return;
     }
     if (source?.type !== 'retry' && wouldCreateGoalCycle(activeGoal.elements, connectorSourceId, targetId, rewireConnectorId)) {
-      notifyConnectorError('That connection would create a cycle.');
+      notifyConnectorError('That would make the workflow go round in circles. Use Try again to go back a step.');
       return;
     }
     setGoals(current => current.map(goal => {
       if (goal.id !== selectedGoalId) return goal;
       const elements = rewireConnectorId
         ? goal.elements.map(element => element.id === rewireConnectorId ? { ...element, sourceId: connectorSourceId, targetId, sourceSide: element.sourceSide ?? connectorSourceSide, targetSide, conditionBranch: connectorSourceBranch } : element)
-        : [...goal.elements, { id: createStableId('connector'), type: 'connector' as const, title: 'Node connection', x: 0, y: 0, sourceId: connectorSourceId, targetId, sourceSide: connectorSourceSide, targetSide, conditionBranch: connectorSourceBranch }];
+        : [...goal.elements, { id: createStableId('connector'), type: 'connector' as const, title: 'Connection', x: 0, y: 0, sourceId: connectorSourceId, targetId, sourceSide: connectorSourceSide, targetSide, conditionBranch: connectorSourceBranch }];
       return { ...goal, revision: goalRevision(goal) + 1, updatedAt: new Date().toISOString(), elements };
     }));
     setConnectorMode(false);
@@ -681,7 +681,7 @@ export function GoalsView({ people = [], tasks = [], milestones = [], projects =
 
   const beginConnection = (elementId: string, side: GoalConnectorSide, branch?: GoalConditionBranch) => {
     if (isExecutionLocked(activeGoal?.elements.find(element => element.id === elementId))) {
-      notifyConnectorError('Active or committed nodes cannot be rewired. Pause, cancel, or amend the lifecycle first.');
+      notifyConnectorError('These steps are part of the current run. Pause it before you change how they connect.');
       return;
     }
     setConnectorMode(true);
@@ -761,7 +761,7 @@ export function GoalsView({ people = [], tasks = [], milestones = [], projects =
       onStartConnector={() => { setConnectorMode(true); setConnectorSourceId(null); setConnectorSourceBranch(undefined); }}
     />
     <GoalsCanvasSurface canvasRef={canvasRef} spacePressed={spacePressed} panMode={panMode} pan={pan} zoom={zoom} emptyState={!activeGoal ? <GoalsCanvasEmptyState onNewGoal={openNewGoalDialog} /> : undefined} onPointerDown={beginCanvasPan} onPointerMove={moveCanvasPan} onPointerUp={endCanvasPan} onPointerCancel={endCanvasPan} onLostPointerCapture={event => { if (panSessionRef.current?.pointerId === event.pointerId) panSessionRef.current = null; }}>
-        {runtimeProjection?.execution?.state && (() => { const attention = goalExecutionAttention(runtimeProjection.execution.state); const toneClass = attention.tone === 'danger' ? 'border-red-200 bg-red-50' : attention.tone === 'warning' ? 'border-amber-200 bg-amber-50' : attention.tone === 'success' ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-card/95'; return <div role={attention.tone === 'danger' ? 'alert' : 'status'} className={`absolute left-4 top-4 z-10 max-w-[min(520px,calc(100%-2rem))] rounded-md border px-3 py-2 text-xs text-[var(--omvra-color-text-body)] shadow-sm ${toneClass}`}><div className="flex items-start gap-3"><span aria-hidden="true" className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border border-current text-[10px] font-bold">{attention.symbol}</span><span className="min-w-0"><span className="font-semibold text-[var(--omvra-color-text-heading)]">{attention.label}</span><span className="mt-0.5 block text-[11px] text-[var(--omvra-color-text-secondary)]">{attention.description}</span>{runtimeProjection.execution.state === 'working' && runtimeProjection.execution.workerDelegationStatus === 'required' && <span className="mt-1 block text-[11px] text-amber-700">Subagent recruitment required before dependent work proceeds.</span>}<span className="mt-1 block text-[11px] text-[var(--omvra-color-text-body)]"><span className="font-semibold text-[var(--omvra-color-text-body)]">Next step:</span> {attention.nextStep}</span></span><Button variant="tertiary" size="sm" type="button" onClick={() => setResetExecutionDialogOpen(true)}>Reset execution</Button></div></div>; })()}
+        {runtimeProjection?.execution?.state && (() => { const attention = goalExecutionAttention(runtimeProjection.execution.state); const toneClass = attention.tone === 'danger' ? 'border-red-200 bg-red-50' : attention.tone === 'warning' ? 'border-amber-200 bg-amber-50' : attention.tone === 'success' ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-card/95'; return <div role={attention.tone === 'danger' ? 'alert' : 'status'} className={`absolute left-4 top-4 z-10 max-w-[min(520px,calc(100%-2rem))] rounded-md border px-3 py-2 text-xs text-[var(--omvra-color-text-body)] shadow-sm ${toneClass}`}><div className="flex items-start gap-3"><span aria-hidden="true" className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border border-current text-[10px] font-bold">{attention.symbol}</span><span className="min-w-0"><span className="font-semibold text-[var(--omvra-color-text-heading)]">{attention.label}</span><span className="mt-0.5 block text-[11px] text-[var(--omvra-color-text-secondary)]">{attention.description}</span>{runtimeProjection.execution.state === 'working' && runtimeProjection.execution.workerDelegationStatus === 'required' && <span className="mt-1 block text-[11px] text-amber-700">The lead agent needs to start its helpers before the next steps can begin.</span>}<span className="mt-1 block text-[11px] text-[var(--omvra-color-text-body)]"><span className="font-semibold text-[var(--omvra-color-text-body)]">Next step:</span> {attention.nextStep}</span></span><Button variant="tertiary" size="sm" type="button" onClick={() => setResetExecutionDialogOpen(true)}>Reset run</Button></div></div>; })()}
         <GoalsConnectorLayer connections={connections} elements={activeGoal?.elements ?? []} selectedElementId={selectedElement?.id} connectorPath={connection => goalConnectorPath(activeGoal?.elements ?? [], connection, canvasElementHeights)} onSelectConnector={connectionId => { setSelectedElementId(connectionId); setConnectorMode(false); setConnectorSourceId(null); setConnectorSourceBranch(undefined); }} onMoveSelection={moveCanvasSelection} />
         <GoalsCanvasNodes elements={activeGoal?.elements ?? []} selectedElementId={selectedElement?.id} connectorMode={connectorMode} connectorSourceId={connectorSourceId} connectorSourceSide={connectorSourceSide} connectorSourceBranch={connectorSourceBranch} panMode={panMode} spaceHeld={spaceHeldRef.current} canvasElementHeight={element => goalCanvasElementHeight(element, canvasElementHeights)} getElementTitle={element => getElementTitle(element, people)} getElementBody={element => getElementBody(element, people)} isConnected={elementId => isGoalElementConnected(activeGoal?.elements ?? [], elementId)} isExecutionLocked={isRuntimeExecutionLocked} nodeClass={nodeClass} elementIcon={elementIcon} conditionPositiveLabel={conditionPositiveLabel} conditionNegativeLabel={conditionNegativeLabel} readinessForElement={readinessForElement} readinessLabel={readinessLabel} readinessChipClass={readinessChipClass} isCompletionElement={isCompletionElement} compactChipClass={compactChipClass} statusChipClass={statusChipClass} statusLabel={statusLabel} StatusIcon={StatusIcon} runtimeStatusForElement={element => runtimeStatusForElement(element, runtimeProjection)} onSelectElement={setSelectedElementId} onNodeClick={element => { if (connectorMode) { if (connectorSourceId) connectNodes(element.id); else beginConnection(element.id, 'right'); } else setSelectedElementId(element.id); }} onMoveSelection={moveCanvasSelection} onStartDrag={(element, event) => { if (spaceHeldRef.current || panMode || connectorMode || isRuntimeExecutionLocked(element)) return; setSelectedElementId(element.id); setDrag({ id: element.id, startX: event.clientX, startY: event.clientY, originX: element.x, originY: element.y }); }} onConnectNode={connectNodes} onBeginConnection={beginConnection} />
     </GoalsCanvasSurface>
@@ -773,46 +773,46 @@ export function GoalsView({ people = [], tasks = [], milestones = [], projects =
         <GoalsRequirementsSection goal={activeGoal} element={selectedElement} />
         {activeGoal && (selectedElement.type === 'goal' || selectedElement.type === 'subgoal' || selectedElement.type === 'agent') && <GoalsSkillsSection key={selectedElement.id} goalId={activeGoal.id} element={selectedElement} locked={selectedElementLocked} recorded={runtimeProjection?.execution?.contractPacket?.skillReferences} lookupKey={`${skillSettingsKey}${JSON.stringify([activeGoal.projectBindings, projects.map(project => project.repositoryFolder)])}`} onUpdateElement={updateElement} />}
         <GoalsAgentSection element={selectedElement} people={people} selectedAgent={selectedAgent} selectedAgentMissing={Boolean(selectedAgentMissing)} selectedAgentConfiguration={selectedAgentConfiguration} selectedAgentMode={selectedAgentMode} onUpdateConfiguration={updateAgentConfiguration} />
-        <GoalsControlFlowSection element={selectedElement} retryTargetTitle={selectedRetryTarget ? activeGoal?.elements.find(element => element.id === selectedRetryTarget)?.title ?? 'Missing node' : undefined} onUpdateElement={updateElement} />
+        <GoalsControlFlowSection element={selectedElement} retryTargetTitle={selectedRetryTarget ? activeGoal?.elements.find(element => element.id === selectedRetryTarget)?.title ?? 'Missing step' : undefined} onUpdateElement={updateElement} />
         {selectedElement.type === 'deliverable' && (
           <GoalsDeliverableSection>
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--omvra-color-text-muted)]">Delivery contract</p>
-            <p className="mt-1 text-[11px] text-[var(--omvra-color-text-muted)]">These instructions are authoritative for this Goal revision. Notes provide context only.</p>
-            <label className="mt-3 block text-xs font-medium text-[var(--omvra-color-text-body)]">Outcome kind
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--omvra-color-text-muted)]">The result</p>
+            <p className="mt-1 text-[11px] text-[var(--omvra-color-text-muted)]">Agents follow what you write here. Notes are only background.</p>
+            <label className="mt-3 block text-xs font-medium text-[var(--omvra-color-text-body)]">Kind of result
               <Select value={selectedElement.deliverySpec?.outcomeKind ?? 'other'} onValueChange={value => updateElement({ deliverySpec: { ...(selectedElement.deliverySpec ?? { instructions: '' }), outcomeKind: value as NonNullable<GoalElement['deliverySpec']>['outcomeKind'] } })}>
                 <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
                 <SelectContent><SelectItem value="file">File</SelectItem><SelectItem value="summary">Summary</SelectItem><SelectItem value="conclusion">Conclusion</SelectItem><SelectItem value="resolution">Resolution</SelectItem><SelectItem value="other">Other</SelectItem></SelectContent>
               </Select>
             </label>
-            <label className="mt-3 block text-xs font-medium text-[var(--omvra-color-text-body)]">Delivery instructions<Textarea className="mt-1 resize-y" value={selectedElement.deliverySpec?.instructions ?? ''} onChange={event => updateElement({ deliverySpec: { ...(selectedElement.deliverySpec ?? { outcomeKind: 'other' }), instructions: event.target.value } })} rows={5} placeholder="Describe how this outcome should be delivered, where, and in what form." /></label>
+            <label className="mt-3 block text-xs font-medium text-[var(--omvra-color-text-body)]">What it should be<Textarea className="mt-1 resize-y" value={selectedElement.deliverySpec?.instructions ?? ''} onChange={event => updateElement({ deliverySpec: { ...(selectedElement.deliverySpec ?? { outcomeKind: 'other' }), instructions: event.target.value } })} rows={5} placeholder="Describe the result, where it goes and in what form." /></label>
             <div className="mt-3 grid grid-cols-2 gap-2">
               <label className="block text-xs font-medium text-[var(--omvra-color-text-body)]">Format<Input value={selectedElement.deliverySpec?.format ?? ''} onChange={event => updateElement({ deliverySpec: { ...(selectedElement.deliverySpec ?? { outcomeKind: 'other', instructions: '' }), format: event.target.value || undefined } })} placeholder="e.g. PDF" className="mt-1" /></label>
               <label className="block text-xs font-medium text-[var(--omvra-color-text-body)]">Recipient<Input value={selectedElement.deliverySpec?.recipient ?? ''} onChange={event => updateElement({ deliverySpec: { ...(selectedElement.deliverySpec ?? { outcomeKind: 'other', instructions: '' }), recipient: event.target.value || undefined } })} placeholder="Person or team" className="mt-1" /></label>
             </div>
             <label className="mt-3 block text-xs font-medium text-[var(--omvra-color-text-body)]">Destination<Input value={selectedElement.deliverySpec?.destination ?? ''} onChange={event => updateElement({ deliverySpec: { ...(selectedElement.deliverySpec ?? { outcomeKind: 'other', instructions: '' }), destination: event.target.value || undefined } })} placeholder="Workspace, folder, URL, or channel" className="mt-1" /></label>
-            <label className="mt-3 block text-xs font-medium text-[var(--omvra-color-text-body)]">Acceptance criteria<Textarea className="mt-1 resize-y" value={(selectedElement.deliverySpec?.acceptanceCriteria ?? []).join('\n')} onChange={event => updateElement({ deliverySpec: { ...(selectedElement.deliverySpec ?? { outcomeKind: 'other', instructions: '' }), acceptanceCriteria: event.target.value.split(/\r?\n/).map(value => value.trim()).filter(Boolean) } })} rows={4} placeholder="One criterion per line" /></label>
-            <label className="mt-3 block text-xs font-medium text-[var(--omvra-color-text-body)]">Expected artifact count <span className="font-normal text-[var(--omvra-color-text-muted)]">(optional)</span><Input type="number" min={0} step={1} value={selectedElement.deliverySpec?.expectedArtifactCount ?? ''} onChange={event => updateElement({ deliverySpec: { ...(selectedElement.deliverySpec ?? { outcomeKind: 'other', instructions: '' }), expectedArtifactCount: event.target.value === '' ? undefined : Math.max(0, Math.floor(Number(event.target.value))) } })} className="mt-1" /></label>
-            <label className="mt-3 block text-xs font-medium text-[var(--omvra-color-text-body)]">Acceptance state
+            <label className="mt-3 block text-xs font-medium text-[var(--omvra-color-text-body)]">How you’ll know it’s good<Textarea className="mt-1 resize-y" value={(selectedElement.deliverySpec?.acceptanceCriteria ?? []).join('\n')} onChange={event => updateElement({ deliverySpec: { ...(selectedElement.deliverySpec ?? { outcomeKind: 'other', instructions: '' }), acceptanceCriteria: event.target.value.split(/\r?\n/).map(value => value.trim()).filter(Boolean) } })} rows={4} placeholder="One per line" /></label>
+            <label className="mt-3 block text-xs font-medium text-[var(--omvra-color-text-body)]">How many files <span className="font-normal text-[var(--omvra-color-text-muted)]">(optional)</span><Input type="number" min={0} step={1} value={selectedElement.deliverySpec?.expectedArtifactCount ?? ''} onChange={event => updateElement({ deliverySpec: { ...(selectedElement.deliverySpec ?? { outcomeKind: 'other', instructions: '' }), expectedArtifactCount: event.target.value === '' ? undefined : Math.max(0, Math.floor(Number(event.target.value))) } })} className="mt-1" /></label>
+            <label className="mt-3 block text-xs font-medium text-[var(--omvra-color-text-body)]">Status
               <Select value={selectedElement.deliverableStatus ?? 'planned'} onValueChange={value => updateElement({ deliverableStatus: value as GoalElement['deliverableStatus'] })}>
                 <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
                 <SelectContent><SelectItem value="planned">Planned</SelectItem><SelectItem value="in-progress">In progress</SelectItem><SelectItem value="ready-for-review">Ready for review</SelectItem><SelectItem value="accepted">Accepted</SelectItem><SelectItem value="rejected">Rejected</SelectItem></SelectContent>
               </Select>
             </label>
             <div className="mt-4 rounded-md border border-slate-200 bg-zinc-50 p-2.5">
-              <p className="text-[11px] font-semibold text-[var(--omvra-color-text-body)]">Delivered outputs</p>
-              <p className="mt-1 text-[11px] text-[var(--omvra-color-text-secondary)]">Runtime handoff records appear here after execution. Supporting artifacts are kept on separate nodes.</p>
+              <p className="text-[11px] font-semibold text-[var(--omvra-color-text-body)]">What was delivered</p>
+              <p className="mt-1 text-[11px] text-[var(--omvra-color-text-secondary)]">Results show up here after the workflow runs.</p>
               {(runtimeProjection?.handoffs ?? []).filter(handoff => !handoff.deliverableId || handoff.deliverableId === selectedElement.id).length === 0
-                ? <p className="mt-2 text-[11px] text-[var(--omvra-color-text-muted)]">No terminal handoff recorded yet.</p>
-                : <div className="mt-2 space-y-2">{(runtimeProjection?.handoffs ?? []).filter(handoff => !handoff.deliverableId || handoff.deliverableId === selectedElement.id).map(handoff => <div key={handoff.id} className="rounded-md border border-slate-200 bg-card px-2.5 py-2"><p className="text-[10px] text-[var(--omvra-color-text-muted)]">{handoff.deliveredAt ? new Date(handoff.deliveredAt).toLocaleString() : 'Recorded handoff'}</p>{(handoff.producedArtifactReferences ?? []).map((reference, index) => <p key={`${handoff.id}-${index}`} className="mt-1 truncate text-xs font-medium text-[var(--omvra-color-text-body)]">{reference.label ?? reference.locator ?? 'Produced output'}{reference.format ? ` · ${reference.format}` : ''}</p>)}</div>)}</div>}
+                ? <p className="mt-2 text-[11px] text-[var(--omvra-color-text-muted)]">Nothing delivered yet.</p>
+                : <div className="mt-2 space-y-2">{(runtimeProjection?.handoffs ?? []).filter(handoff => !handoff.deliverableId || handoff.deliverableId === selectedElement.id).map(handoff => <div key={handoff.id} className="rounded-md border border-slate-200 bg-card px-2.5 py-2"><p className="text-[10px] text-[var(--omvra-color-text-muted)]">{handoff.deliveredAt ? new Date(handoff.deliveredAt).toLocaleString() : 'Handed over'}</p>{(handoff.producedArtifactReferences ?? []).map((reference, index) => <p key={`${handoff.id}-${index}`} className="mt-1 truncate text-xs font-medium text-[var(--omvra-color-text-body)]">{reference.label ?? reference.locator ?? 'Result'}{reference.format ? ` · ${reference.format}` : ''}</p>)}</div>)}</div>}
             </div>
           </GoalsDeliverableSection>
         )}
         <GoalsConditionSection element={selectedElement} positiveLabel={conditionPositiveLabel(selectedElement)} negativeLabel={conditionNegativeLabel(selectedElement)} onUpdateElement={updateElement} />
         {selectedElement.type === 'subgoal' && (
           <section className="mt-5 border-t border-slate-100 pt-4">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--omvra-color-text-muted)]">Handoff</p>
-            <label className="mt-3 flex items-center gap-2 text-xs font-medium text-[var(--omvra-color-text-body)]"><NativeCheckbox checked={selectedElement.handoffRequired === true} onChange={event => updateElement({ handoffRequired: event.target.checked })} /> Require handoff before the next step</label>
-            <label className="mt-3 block text-xs font-medium text-[var(--omvra-color-text-body)]">Handoff notes<Textarea className="mt-1" value={selectedElement.handoffNotes ?? ''} onChange={event => updateElement({ handoffNotes: event.target.value })} rows={3} placeholder="What must be passed to the next step?" /></label>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--omvra-color-text-muted)]">Handover</p>
+            <label className="mt-3 flex items-center gap-2 text-xs font-medium text-[var(--omvra-color-text-body)]"><NativeCheckbox checked={selectedElement.handoffRequired === true} onChange={event => updateElement({ handoffRequired: event.target.checked })} /> Hand this over before the next step starts</label>
+            <label className="mt-3 block text-xs font-medium text-[var(--omvra-color-text-body)]">Handover notes<Textarea className="mt-1" value={selectedElement.handoffNotes ?? ''} onChange={event => updateElement({ handoffNotes: event.target.value })} rows={3} placeholder="What does the next step need to know?" /></label>
           </section>
         )}
         {selectedElement.type === 'goal' && <GoalsScheduleSection schedule={activeSchedule} latestOccurrence={runtimeProjection?.scheduleOccurrences?.slice().reverse().find(occurrence => occurrence.scheduleId === activeSchedule?.id)} onCreate={createSchedule} onUpdate={updateSchedule} onDelete={deleteSchedule} />}

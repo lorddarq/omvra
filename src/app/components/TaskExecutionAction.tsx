@@ -1,14 +1,15 @@
 import { Button } from './ui/button';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Play } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { ChevronLeft, Play } from 'lucide-react';
 import { Badge } from './ui/badge';
 import { TabList, TabPanel } from './ui/tabs';
 import { MarkdownContent } from './MarkdownContent';
-import { agentProviderOf } from './icons/ProviderIcons';
+import { agentProviderName, agentProviderOf } from './icons/ProviderIcons';
 import { SessionBar } from './session/SessionBar';
 import { SessionTerminal } from './session/SessionTerminal';
 import { TerminalRequest } from './session/TerminalRequest';
-import { SESSION_BADGES, describeSession, getSessionState } from '../utils/sessionView.ts';
+import { SESSION_BADGES, SESSION_BADGE_VARIANTS, describeSession, getSessionState } from '../utils/sessionView.ts';
 import { toast } from 'sonner';
 import type { Task } from '../types';
 import { agentRuntimeTurnState, isAgentRuntimeTurnInFlight, projectAgentRuntimeSession, projectDeliveryActivity, type AgentRuntimeTurnProjection } from '../utils/agentRuntimeActivity';
@@ -52,7 +53,6 @@ const NO_ROWS: TerminalRow[] = [];
 const NO_STEPS: TerminalStep[] = [];
 const TABS = [{ value: 'session', label: 'Session' }, { value: 'details', label: 'Details' }, { value: 'history', label: 'History' }] as const;
 type SessionTab = (typeof TABS)[number]['value'];
-const BADGE_VARIANTS = { neutral: 'default', info: 'info', positive: 'positive', warning: 'warning', danger: 'destructive' } as const;
 
 const MODEL_SOURCE_LABELS = { task: 'chosen for this task', agent: 'from the agent', connection: 'from the connection' };
 // The agent's own model will not be used, so the person decides before anything starts.
@@ -124,14 +124,20 @@ interface TaskExecutionActionProps {
   startOnTrigger?: boolean;
   startOnOpenRequest?: boolean;
   onOpen?: () => void;
+  /** Draws the session here instead of in its own window. Null while that place is not ready. */
+  inPlaceHost?: HTMLElement | null;
+  onCloseInPlace?: () => void;
 }
 
+// Below a certain width the view scrolls as one, and the row that opened this is further down.
+const focusWhenShown = (node: HTMLElement | null) => { node?.focus({ preventScroll: true }); node?.scrollIntoView({ block: 'nearest' }); };
+
 function runtimeLabel(mode?: string) {
-  if (mode === 'acp-local-stdio') return 'Native ACP';
-  if (mode === 'codex-app-server-stdio') return 'Native Codex app-server';
-  if (mode === 'claude-stream-json-stdio') return 'Native Claude stream-json';
-  if (mode === 'external-handoff') return 'External handoff';
-  return 'Not resolved';
+  if (mode === 'acp-local-stdio') return 'Agent app (ACP)';
+  if (mode === 'codex-app-server-stdio') return 'Codex';
+  if (mode === 'claude-stream-json-stdio') return 'Claude Code';
+  if (mode === 'external-handoff') return 'Opens outside Omvra';
+  return 'Not set up';
 }
 
 function taskStatusLabel(status: Task['status']) {
@@ -141,7 +147,7 @@ function taskStatusLabel(status: Task['status']) {
   return 'Open';
 }
 
-export function TaskExecutionAction({ task, agentName, taskPlace, repositoryFolder, trigger, openRequest, onOpenRequestHandled, onVisibilityChange, onOpenMcpSettings, onBindingChange, delivery, onBlockedByBinding, startOnTrigger = false, startOnOpenRequest = true, onOpen }: TaskExecutionActionProps) {
+export function TaskExecutionAction({ task, agentName, taskPlace, repositoryFolder, trigger, openRequest, onOpenRequestHandled, onVisibilityChange, onOpenMcpSettings, onBindingChange, delivery, onBlockedByBinding, startOnTrigger = false, startOnOpenRequest = true, onOpen, inPlaceHost, onCloseInPlace }: TaskExecutionActionProps) {
   const [open, setOpen] = useState(false);
   const [startRequested, setStartRequested] = useState(false);
   const [modelDifference, setModelDifference] = useState<{ expected: string; actual: string } | null>(null);
@@ -155,7 +161,11 @@ export function TaskExecutionAction({ task, agentName, taskPlace, repositoryFold
   const [binding, setBinding] = useState<SessionBinding | null>(null);
   // Only the projection for this task's binding applies; a stale one from a previous request is ignored.
   const deliveryControl = binding && delivery?.bindingId === binding.id ? delivery.control : null;
-  const deliveredOutput = deliveryControl ? delivery?.output ?? null : null;
+  // A peek at another session borrows the subscription. What a finished run showed stays until it is back.
+  const lastOutput = useRef<{ bindingId?: string; output: TaskSupervisionDelivery['output'] } | null>(null);
+  if (deliveryControl) lastOutput.current = { bindingId: binding?.id, output: delivery?.output ?? null };
+  const keptOutput = !isAgentRuntimeTurnInFlight(binding || undefined) && lastOutput.current?.bindingId === binding?.id ? lastOutput.current?.output ?? null : null;
+  const deliveredOutput = deliveryControl ? delivery?.output ?? null : keptOutput;
   const deliveryAttention = primaryDeliveryAttention(deliveryControl);
   // A safe failure classification, not an event log; ordinary output never accumulates here.
   const [latestFailureClass, setLatestFailureClass] = useState<string | undefined>();
@@ -164,6 +174,7 @@ export function TaskExecutionAction({ task, agentName, taskPlace, repositoryFold
   const [mcpReadOnly, setMcpReadOnly] = useState<boolean | null>(null);
   const [operationBusy, setOperationBusy] = useState(false);
   const [requestBusy, setRequestBusy] = useState(false);
+  const respondingRef = useRef(false);
   const [steerText, setSteerTextState] = useState(() => drafts.get(task.id) || '');
   const setSteerText = (text: string) => { if (text) drafts.set(task.id, text); else drafts.delete(task.id); setSteerTextState(text); };
   const [tab, setTab] = useState<SessionTab>('session');
@@ -188,7 +199,7 @@ export function TaskExecutionAction({ task, agentName, taskPlace, repositoryFold
   ));
   const executionContributionId = preflight?.contractSnapshot?.contributionId || startableContribution?.id || activeContribution?.id;
   const resolvedRepositoryFolder = workspace?.workspacePath || '';
-  const repositorySource = workspace ? agentRuntimeWorkspaceSourceLabel(workspace.source) : loading ? 'Resolving' : 'Not configured';
+  const repositorySource = workspace ? agentRuntimeWorkspaceSourceLabel(workspace.source) : loading ? 'Checking' : 'Not set';
   const reportRuntimeError = (operation: string, caught: unknown, fallback: string) => {
     const message = caught instanceof Error ? caught.message : fallback;
     console.error(`[agent-runtime:ui] ${operation}.failed`, { taskId: task.id, bindingId: binding?.id || null, message, error: caught });
@@ -224,12 +235,12 @@ export function TaskExecutionAction({ task, agentName, taskPlace, repositoryFold
     void (async () => {
       try {
         if (taskAlreadyComplete) {
-          setPreflight({ ok: false, blockers: [{ code: 'TASK_ALREADY_COMPLETE', message: 'This task is already complete. Reopen it or move it back to In progress before starting new work.' }] });
+          setPreflight({ ok: false, blockers: [{ code: 'TASK_ALREADY_COMPLETE', message: 'This task is already done. Move it back to In progress before starting new work.' }] });
           return;
         }
         const stateResult = await window.electron.agentRuntime.getState();
         if (cancelled) return;
-        if (!stateResult.ok || !stateResult.value) throw new Error(stateResult.error || 'Agent connections could not be loaded.');
+        if (!stateResult.ok || !stateResult.value) throw new Error(stateResult.error || 'Omvra couldn’t load your agent apps. Try again.');
         const state = stateResult.value as RuntimeState;
         setRuntimeState(state);
         const mcpCapabilities = await window.electron.mcp.getCapabilities();
@@ -254,7 +265,7 @@ export function TaskExecutionAction({ task, agentName, taskPlace, repositoryFold
           state.defaults?.globalWorkspacePath,
         );
         if (!cancelled) setWorkspace(resolvedWorkspace);
-        if (!resolutionResult.ok || !resolutionResult.value) throw new Error(resolutionResult.error || 'The selected agent connection is unavailable.');
+        if (!resolutionResult.ok || !resolutionResult.value) throw new Error(resolutionResult.error || 'The chosen agent app isn’t available. Check it in Settings → Agent apps.');
         const resolved = resolutionResult.value as RuntimeResolution;
         if (!cancelled) setResolution(resolved);
         const prepared = await window.electron.agentRuntime.prepareExecution({
@@ -267,7 +278,7 @@ export function TaskExecutionAction({ task, agentName, taskPlace, repositoryFold
         });
         if (!cancelled) setPreflight(prepared as ExecutionPreflight);
       } catch (caught) {
-        if (!cancelled) reportRuntimeError('preflight', caught, 'Checks before starting failed.');
+        if (!cancelled) reportRuntimeError('preflight', caught, 'Omvra couldn’t check if this task can start. Try again.');
       } finally {
         // Any other outcome, a failure included, is explained in the panel.
         if (!cancelled) { setLoading(false); setAgentSetup(current => current ?? false); }
@@ -315,16 +326,16 @@ export function TaskExecutionAction({ task, agentName, taskPlace, repositoryFold
 
   const observation = resolution?.profile ? runtimeState?.observations?.[resolution.profile.id] : undefined;
   const blockers = [...new Set([
-    ...(taskAlreadyComplete ? ['This task is already complete. Reopen it or move it back to In progress before starting new work.'] : []),
-    ...(!resolvedRepositoryFolder && !loading ? ['A working directory could not be resolved.'] : []),
-    ...(resolution?.profile?.integrationMode === 'external-handoff' ? ['The selected connection opens work externally and cannot be supervised in Omvra.'] : []),
-    ...(resolution && !resolution.ok ? [resolution.error || 'The selected agent connection is unavailable.'] : []),
-    ...(preflight?.connection?.ok === false ? [preflight.connection.error || `Agent connection is ${preflight.connection.state || 'unavailable'}.`] : []),
+    ...(taskAlreadyComplete ? ['This task is already done. Move it back to In progress before starting new work.'] : []),
+    ...(!resolvedRepositoryFolder && !loading ? ['No folder is set for the agent to work in. Choose one on the task or its project.'] : []),
+    ...(resolution?.profile?.integrationMode === 'external-handoff' ? ['This agent app opens outside Omvra, so you can’t follow the work here.'] : []),
+    ...(resolution && !resolution.ok ? [resolution.error || 'The chosen agent app isn’t available. Check it in Settings → Agent apps.'] : []),
+    ...(preflight?.connection?.ok === false ? [preflight.connection.error || 'The agent app isn’t ready. Check it in Settings → Agent apps.'] : []),
     ...(preflight?.blockers || []).map(blocker => blocker.message),
   ])];
   const warnings = preflight?.warnings || [];
   const modelFallbacks = warnings.filter(warning => MODEL_FALLBACK_CODES.includes(warning.code || ''));
-  const modelLabel = preflight?.model?.effective || 'The connection’s default model';
+  const modelLabel = preflight?.model?.effective || 'The app’s usual model';
   const hasCapability = (id: string) => binding?.capabilities?.some(capability => capability.id === id && capability.support === 'supported') ?? false;
   const taskExecutionState = binding?.taskExecution?.state;
   const latestTurnCompleted = deliveryAttention?.category === 'completed' || binding?.turn?.state === 'completed';
@@ -354,18 +365,18 @@ export function TaskExecutionAction({ task, agentName, taskPlace, repositoryFold
     if (!agentOutput) return;
     try {
       await navigator.clipboard.writeText(agentOutput);
-      toast.success('Agent output copied');
+      toast.success('Message copied');
     } catch {
-      toast.error('Could not copy agent output');
+      toast.error('Omvra couldn’t copy the message. Try again.');
     }
   };
   const executionDescription = binding
-    ? 'Follow the agent’s task progress, blockers, and outcome. Guidance is optional.'
+    ? 'Follow the agent’s work here. You can send it a message at any time.'
     : loading
-      ? 'Omvra is checking the assigned agent, working folder, model, and task instructions.'
+      ? 'Checking the agent, the folder, the model and the task.'
       : blockers.length > 0
-        ? taskAlreadyComplete ? 'Move the task back to In progress if more agent work is needed.' : 'Resolve the item below before Omvra can start the assigned work.'
-        : 'Omvra has checked the task context and will open supervision when work begins.';
+        ? taskAlreadyComplete ? 'Move the task back to In progress if there is more to do.' : 'Fix the item below, then start.'
+        : 'Everything is ready. You can follow the work here once it starts.';
 
   const refreshSession = async () => {
     const sequence = ++refreshSequence.current;
@@ -379,7 +390,7 @@ export function TaskExecutionAction({ task, agentName, taskPlace, repositoryFold
     ));
     if (sequence !== refreshSequence.current) return null;
     if (!index?.ok) {
-      console.warn('[agent-runtime:ui] session-refresh.rejected', { taskId: task.id, error: index?.error || 'Session list unavailable.' });
+      console.warn('[agent-runtime:ui] session-refresh.rejected', { taskId: task.id, error: index?.error || 'Omvra couldn’t load the sessions.' });
       setSessionLoaded(true);
       return null;
     }
@@ -416,7 +427,7 @@ export function TaskExecutionAction({ task, agentName, taskPlace, repositoryFold
 
   const resetTaskSessionCache = async () => {
     const reset = await window.electron?.agentRuntime?.sessions?.resetTaskCache?.(task.id);
-    if (!reset?.ok) throw new Error(reset?.message || reset?.error || 'The task session cache could not be reset.');
+    if (!reset?.ok) throw new Error(reset?.message || reset?.error || 'Omvra couldn’t clear the old session. Try again.');
     setBinding(null);
     setLatestFailureClass(undefined);
     setPendingRequests([]);
@@ -427,7 +438,7 @@ export function TaskExecutionAction({ task, agentName, taskPlace, repositoryFold
 
   const showBlockingTurn = (blocking: SessionBinding) => {
     onBlockedByBinding?.(blocking);
-    toast.info('Opened the blocking task turn', { description: 'Omvra switched supervision to the exact task turn that is using execution capacity.' });
+    toast.info('Another task is still running', { description: 'Only one agent can work at a time, so Omvra opened the task that is running now.' });
   };
 
   const startWork = async (replaceBinding = false) => {
@@ -452,10 +463,10 @@ export function TaskExecutionAction({ task, agentName, taskPlace, repositoryFold
           setPreflight(refreshed || null);
           const blocker = refreshed?.blockers?.[0];
           const nextStep = blocker?.code === 'CONTRIBUTION_NOT_STARTABLE'
-            ? 'The cache is clear; return to the task and choose Start task to refresh its contribution state.'
+            ? 'The old session is cleared. Go back to the task and choose Start task.'
             : '';
           throw new Error([blocker?.message, nextStep].filter(Boolean).join(' ')
-            || 'The task cache was cleared, but Omvra could not prepare a fresh attempt. Return to the task and choose Start task.');
+            || 'The old session is cleared, but a new one didn’t start. Go back to the task and choose Start task.');
         }
         currentPreflight = refreshed;
         setPreflight(refreshed);
@@ -481,18 +492,18 @@ export function TaskExecutionAction({ task, agentName, taskPlace, repositoryFold
           const current = await refreshSession();
           if (current && isAgentRuntimeTurnInFlight(current)) {
             setError(null);
-            toast.info('This task is already open', { description: 'The active runtime session is now shown in this supervision window.' });
+            toast.info('This task is already open', { description: 'Its session is shown here.' });
             return;
           }
         }
-        throw new Error(result?.message || result?.blockers?.[0]?.message || result?.error || 'The work session could not be started.');
+        throw new Error(result?.message || result?.blockers?.[0]?.message || result?.error || 'The agent couldn’t start. Try again.');
       }
       setBinding(result.binding as SessionBinding);
       setModelDifference(result.modelDifference || null);
       await refreshSession();
       console.info('[agent-runtime:ui] session-start.completed', { taskId: task.id, bindingId: result.binding?.id || null });
     } catch (caught) {
-      reportRuntimeError('session-start', caught, 'The work session could not be started.');
+      reportRuntimeError('session-start', caught, 'The agent couldn’t start. Try again.');
     } finally {
       setOperationBusy(false);
     }
@@ -505,7 +516,7 @@ export function TaskExecutionAction({ task, agentName, taskPlace, repositoryFold
     try {
       if (operation === 'close') {
         const result = await window.electron?.agentRuntime?.sessions?.close?.(binding.id);
-        if (!result?.ok) throw new Error(result?.message || result?.error || 'The session could not be closed.');
+        if (!result?.ok) throw new Error(result?.message || result?.error || 'The session didn’t close. Try again.');
       } else {
         const text = steerText.trim();
         if (operation !== 'cancel' && !text) return;
@@ -518,20 +529,22 @@ export function TaskExecutionAction({ task, agentName, taskPlace, repositoryFold
             await resetTaskSessionCache();
             return;
           }
-          throw new Error(result?.message || result?.error || 'The requested action failed.');
+          throw new Error(result?.message || result?.error || 'That didn’t work. Try again.');
         }
         setSteerText('');
       }
       await refreshSession();
     } catch (caught) {
-      reportRuntimeError(`session-${operation}`, caught, 'The requested action failed.');
+      reportRuntimeError(`session-${operation}`, caught, 'That didn’t work. Try again.');
     } finally {
       setOperationBusy(false);
     }
   };
 
   const respondToRequest = async (request: RuntimePermissionRequest, action: 'accept' | 'decline', optionId?: string) => {
-    if (!binding || requestBusy) return;
+    // Both clicks of a fast double click see the same render, so the state alone lets a second answer through.
+    if (!binding || respondingRef.current) return;
+    respondingRef.current = true;
     setRequestBusy(true);
     setError(null);
     try {
@@ -547,15 +560,16 @@ export function TaskExecutionAction({ task, agentName, taskPlace, repositoryFold
           await resetTaskSessionCache();
           return;
         }
-        throw new Error(result.message || result.error || 'Your response could not be submitted.');
+        throw new Error(result.message || result.error || 'Your answer didn’t reach the agent. Try again.');
       }
       setPendingRequests(current=>current.filter(item=>item.requestId!==request.requestId));
       setRequestValues({});
-      if (result.storageFailure) setError('Response sent. Agent history still needs reconciliation.');
+      if (result.storageFailure) setError('Your answer was sent, but Omvra couldn’t save it in the history.');
       await refreshSession();
     } catch (caught) {
-      reportRuntimeError('request-response', caught, 'Your response could not be submitted.');
+      reportRuntimeError('request-response', caught, 'Your answer didn’t reach the agent. Try again.');
     } finally {
+      respondingRef.current = false;
       setRequestBusy(false);
     }
   };
@@ -575,11 +589,11 @@ export function TaskExecutionAction({ task, agentName, taskPlace, repositoryFold
           showBlockingTurn(result.binding as SessionBinding);
           return;
         }
-        throw new Error(result?.message || result?.error || 'Work could not be resumed.');
+        throw new Error(result?.message || result?.error || 'The agent couldn’t pick up where it left off. Try again, or restart.');
       }
       await refreshSession();
     } catch (caught) {
-      reportRuntimeError('session-resume', caught, 'Work could not be resumed.');
+      reportRuntimeError('session-resume', caught, 'The agent couldn’t pick up where it left off. Try again, or restart.');
     } finally {
       setOperationBusy(false);
     }
@@ -600,11 +614,11 @@ export function TaskExecutionAction({ task, agentName, taskPlace, repositoryFold
           showBlockingTurn(result.binding as SessionBinding);
           return;
         }
-        throw new Error(result.message || result.error || 'Work could not be continued.');
+        throw new Error(result.message || result.error || 'The agent couldn’t continue. Try again, or restart.');
       }
       await refreshSession();
     } catch (caught) {
-      reportRuntimeError('session-continue-task', caught, 'Work could not be continued.');
+      reportRuntimeError('session-continue-task', caught, 'The agent couldn’t continue. Try again, or restart.');
     } finally {
       setOperationBusy(false);
     }
@@ -623,9 +637,9 @@ export function TaskExecutionAction({ task, agentName, taskPlace, repositoryFold
         contextReference: `omvra://task/${task.id}`,
         prompt: `Review task ${task.title} in Omvra before starting work.`,
       });
-      if (!result?.ok) throw new Error(result?.error || 'The external handoff could not be opened.');
+      if (!result?.ok) throw new Error(result?.error || 'The agent app didn’t open. Check that it is installed.');
     } catch (caught) {
-      reportRuntimeError('external-handoff', caught, 'The external handoff could not be opened.');
+      reportRuntimeError('external-handoff', caught, 'The agent app didn’t open. Check that it is installed.');
     } finally {
       setOperationBusy(false);
     }
@@ -656,7 +670,7 @@ export function TaskExecutionAction({ task, agentName, taskPlace, repositoryFold
   const authenticationRequired = observation?.authentication === 'required' || preflight?.connection?.state === 'signed-out' || !authenticationRechecked && taskNeedsProviderSignIn(binding, latestFailureClass, agentOutput);
   const currentProfile = runtimeState?.profiles?.find(profile => profile.id === binding?.runtimeProfileId) || resolution?.profile;
   const provider = currentProfile ? agentProviderOf(currentProfile.integrationMode as AgentRuntimeProfile['integrationMode']) : 'other';
-  const providerName = provider === 'claude' ? 'Claude' : provider === 'codex' ? 'Codex' : currentProfile?.name || 'the agent';
+  const providerName = agentProviderName(currentProfile) || 'the agent';
   const agent = agentName || providerName;
   const rows = deliveredOutput?.rows ?? NO_ROWS;
   const steps = deliveredOutput?.steps ?? NO_STEPS;
@@ -668,7 +682,7 @@ export function TaskExecutionAction({ task, agentName, taskPlace, repositoryFold
   const sessionText = describeSession(sessionState, {
     agent, provider: providerName, binding, steps, canResume, taskStatus: task.status,
     needsInput: openRequests.some(request => request.fields.length > 0),
-    setup: loading ? 'Preparing your work session…' : about,
+    setup: loading ? 'Getting the agent ready…' : about,
   });
   const canStop = !terminalBinding && turnState !== 'cancelling' && turnInFlight && hasCapability('cancel');
   const runningSince = turnInFlight ? binding?.turn?.startedAt || binding?.turn?.createdAt : undefined;
@@ -684,16 +698,142 @@ export function TaskExecutionAction({ task, agentName, taskPlace, repositoryFold
       const prepared = await window.electron.agentRuntime.prepareExecution({ taskId: task.id, contributionId: startableContribution?.id, executionProfileId: resolution.profile.id, workspacePath: resolvedRepositoryFolder, expectedRevision: task.__mcpRevision ?? 0 });
       setPreflight(prepared);
       if (result.ok) { setAuthenticationRechecked(true); setShowSignInHelp(false); setError(null); }
-      else setError(result.error || 'The provider still requires sign-in.');
-    } catch (caught) { reportRuntimeError('sign-in-check', caught, 'Could not check provider sign-in.'); }
+      else setError(result.error || 'You still need to sign in to the agent app.');
+    } catch (caught) { reportRuntimeError('sign-in-check', caught, 'Omvra couldn’t check the sign-in. Try again.'); }
     finally { setCheckingAuthentication(false); }
   };
+
+  const place = [taskPlace, agentName].filter(Boolean);
+  const badge = <Badge variant={SESSION_BADGE_VARIANTS[SESSION_BADGES[sessionState].tone]}>{SESSION_BADGES[sessionState].label}</Badge>;
+  // The same in its own window and inside the Agents view.
+  const sessionTabs = (
+    <>
+      <TabList label="Task session" id="task-session" value={tab} tabs={TABS} className="shrink-0 !gap-5 border-b border-[var(--omvra-color-border-subtle)]" onChange={value => setTab(value as SessionTab)} />
+      {tab === 'session' && <TabPanel id="task-session" value={tab} className="flex min-h-0 flex-1 flex-col gap-3">
+        <SessionBar state={sessionState} title={sessionText.title} detail={sessionText.detail} steps={steps} since={sessionState === 'working' ? runningSince : undefined}>
+          {resolution?.profile?.integrationMode === 'external-handoff' && <Button variant="tertiary" type="button" onClick={() => void openExternal()} disabled={operationBusy || !resolvedRepositoryFolder}>Open in the app</Button>}
+          {canStop && <Button variant="tertiary" type="button" onClick={() => void runSessionOperation('cancel')} disabled={operationBusy}>Stop</Button>}
+          {!inputRequestUnavailable && task.status !== 'done' && binding && !terminalBinding && !turnInFlight && <Button variant="tertiary" type="button" onClick={() => void startWork(true)} disabled={operationBusy || loading || blockers.length > 0 || !resolvedRepositoryFolder || isAgentRuntimeTurnInFlight(binding)} title="Start a new session. The task’s details are kept.">Restart</Button>}
+          {task.status !== 'done' && binding?.state === 'ready' && !turnInFlight && <Button variant="confirm" type="button" onClick={() => void continueTaskSession()} disabled={operationBusy}>{operationBusy ? 'Continuing…' : 'Continue'}</Button>}
+          {task.status !== 'done' && !authenticationRequired && (binding?.state === 'interrupted' || terminalBinding || !binding) && <Button variant="confirm" type="button" onClick={() => void (canResume ? resumeSession() : startWork(Boolean(binding && !terminalBinding)))} disabled={operationBusy || (binding?.state === 'interrupted' ? !resolvedRepositoryFolder : loading || blockers.length > 0 || activeAttempt)}>{canResume ? 'Resume' : binding ? 'Restart' : activeAttempt ? 'Work in progress' : operationBusy ? 'Starting…' : 'Start task'}</Button>}
+        </SessionBar>
+        <div className="flex max-h-[45%] shrink-0 flex-col gap-2 overflow-y-auto empty:hidden">
+          {error && <div><ExecutionNotice tone="danger" title={getAttentionState('failed').label} nextStep={getAttentionState('failed').nextStep}>{error}</ExecutionNotice></div>}
+          {!error && !authenticationRequired && blockers.length > 0 && !turnInFlight && <ExecutionNotice tone={taskAlreadyComplete ? 'warning' : 'danger'} title={taskAlreadyComplete ? 'This task is already done' : 'Something is needed before work can start'}>{`${blockers.join(' ')} ${taskAlreadyComplete ? '' : getAttentionState('blocked').nextStep}`}</ExecutionNotice>}
+          {authenticationRequired && <ExecutionNotice tone="warning" title={`Sign in to ${providerName}`} actionLabel={checkingAuthentication ? 'Checking…' : showSignInHelp ? 'Check connection' : 'How to sign in'} onAction={() => { if (checkingAuthentication) return; if (showSignInHelp) void checkAuthentication(); else setShowSignInHelp(true); }}>
+            {showSignInHelp ? 'Open the agent app on this computer and sign in there. Then choose Check connection.' : 'The agent can’t work on this task until you sign in.'}
+          </ExecutionNotice>}
+          {inputRequestUnavailable && <ExecutionNotice tone="warning" title="The agent’s question is gone" nextStep={!resolvedRepositoryFolder ? 'Check the folder set on this task or its project, and make sure it still exists.' : !resolution?.profile ? 'Choose an agent app first, then restart.' : 'Restart starts a new session. The task’s details are kept.'} assertive>
+            <div>The agent was waiting for an answer, but its question is no longer here, so it can’t continue.</div>
+            {resolvedRepositoryFolder && resolution?.profile && <Button variant="tertiary" size="sm" className="mt-3" type="button" onClick={() => void startWork(true)} disabled={operationBusy || loading}>Restart task</Button>}
+          </ExecutionNotice>}
+          {mcpReadOnly && <ExecutionNotice tone="warning" title="The agent can read this task but not update it" actionLabel="Change access" onAction={onOpenMcpSettings && (() => { setOpen(false); setStartRequested(false); onOpenMcpSettings(); })}>To let it change the description and status, choose “Read and update tasks” in Settings → Connected apps. It applies right away.</ExecutionNotice>}
+          {!binding && !loading && blockers.length === 0 && modelFallbacks.length > 0 && <ExecutionNotice tone="warning" title="The agent’s model is not available here" nextStep="Choose Start task to go ahead, or change the agent or its connection.">{modelFallbacks.map(warning => warning.message).join(' ')}</ExecutionNotice>}
+          {modelDifference && <ExecutionNotice tone="warning" title="A different model is running">The agent app started {modelDifference.actual} instead of {modelDifference.expected}.</ExecutionNotice>}
+        </div>
+        <SessionTerminal
+          state={sessionState}
+          provider={provider}
+          agent={agent}
+          about={about}
+          rows={rows}
+          steps={steps}
+          savedMessage={agentOutput || binding?.latestSummary || undefined}
+          since={runningSince}
+          canStop={canStop}
+          note={sessionText.note}
+          request={openRequests.length > 0 && <TerminalRequest
+            agent={agent}
+            requests={openRequests}
+            action={waitingAction}
+            busy={requestBusy}
+            getValue={(request, field) => requestFieldValue(request, field, requestValues)}
+            isMissing={(request, field) => requestFieldIsMissing(request, field, requestValues)}
+            onValueChange={(request, field, value) => setRequestValues(current => ({ ...current, [requestValueKey(request, field.name)]: value }))}
+            onRespond={(request, action, optionId) => void respondToRequest(request, action, optionId)}
+          />}
+        >
+          <TaskSessionComposer
+            value={steerText}
+            running={turnInFlight}
+            busy={operationBusy || requestBusy}
+            disabled={messagesOff}
+            canSubmit={!messagesOff && Boolean(steerText.trim()) && (isTurnActive ? hasCapability('steer') : hasCapability('prompt'))}
+            placeholder={sessionText.placeholder}
+            onChange={setSteerText}
+            onSubmit={() => void runSessionOperation(isTurnActive && hasCapability('steer') ? 'steer' : 'prompt')}
+          />
+        </SessionTerminal>
+        <p className="shrink-0 text-xs font-medium leading-[1.125rem] text-[var(--omvra-color-text-secondary)]">Live output. It isn’t saved with the task; only the agent’s last message is kept.</p>
+      </TabPanel>}
+      {tab === 'details' && <TabPanel id="task-session" value={tab} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pb-1">
+        <dl className="omvra-session-facts">
+          <dt>Status</dt><dd>{taskStatusLabel(task.status)}</dd>
+          {agentName && <><dt>Agent</dt><dd>{agentName}</dd></>}
+          <dt>Agent app</dt><dd>{currentProfile ? `${currentProfile.name} · ${runtimeLabel(currentProfile.integrationMode)}` : loading ? 'Checking…' : 'Not set'}</dd>
+          <dt>Model</dt><dd>{preflight?.model ? `${modelLabel} · ${MODEL_SOURCE_LABELS[preflight.model.source || 'connection']}` : 'Not known yet'}</dd>
+          <dt>Folder</dt><dd>{binding?.workspacePath || resolvedRepositoryFolder || (loading ? 'Checking…' : 'Not set')}<span className="block text-xs text-[var(--omvra-color-text-secondary)]">{repositorySource}</span></dd>
+          {observation?.error && <><dt>Last check</dt><dd>{observation.error}</dd></>}
+          {warnings.length > 0 && <><dt>Before you start</dt><dd>{warnings.map(warning => <p key={`${warning.code || 'warning'}-${warning.message}`}>{warning.message}</p>)}</dd></>}
+        </dl>
+        <div className="text-sm text-[var(--omvra-color-text-body)]">{task.notes ? <MarkdownContent content={task.notes} /> : <p className="text-[var(--omvra-color-text-secondary)]">This task has no description.</p>}</div>
+      </TabPanel>}
+      {tab === 'history' && <TabPanel id="task-session" value={tab} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pb-1">
+        {runs.length ? runs.map(run => {
+          const badge = SESSION_BADGES[getSessionState({ binding: run.id === binding?.id ? binding : run, taskStatus: 'in-progress', loading: false, blocked: false })];
+          const message = run.id === binding?.id ? binding.latestSummary : run.latestSummary;
+          return <article key={run.id} className="omvra-session-run">
+            <div className="flex items-center justify-between gap-3">
+              <time className="text-xs font-medium text-[var(--omvra-color-text-secondary)]" dateTime={run.updatedAt}>{run.updatedAt ? new Date(run.updatedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'Unknown time'}</time>
+              <Badge variant={SESSION_BADGE_VARIANTS[badge.tone]}>{badge.label}</Badge>
+            </div>
+            <p className="whitespace-pre-wrap text-sm leading-5 text-[var(--omvra-color-text-body)] [overflow-wrap:anywhere]">{message || 'No message from the agent yet.'}</p>
+          </article>;
+        }) : <p className="text-sm text-[var(--omvra-color-text-secondary)]">No agent has worked on this task yet.</p>}
+        {agentOutput && <Button variant="tertiary" size="sm" type="button" className="self-start" onClick={() => void copyAgentOutput()}>Copy last message</Button>}
+        <p className="text-xs leading-[1.125rem] text-[var(--omvra-color-text-secondary)]">The agent’s last message is kept on this computer for up to 30 days. Restart replaces the task’s earlier sessions.</p>
+      </TabPanel>}
+    </>
+  );
+  // While the agent works, the terminal promises that Esc stops it. Otherwise Esc closes the view.
+  const stopOnEscape = () => {
+    if (tab !== 'session' || !canStop) return false;
+    void runSessionOperation('cancel');
+    return true;
+  };
+
+  if (inPlaceHost !== undefined) return inPlaceHost && open && agentSetup === false && createPortal(
+    <section
+      ref={focusWhenShown}
+      tabIndex={-1}
+      className="omvra-session-in-place"
+      aria-label={`Session: ${task.title}`}
+      onKeyDown={event => {
+        if (event.key !== 'Escape' || event.defaultPrevented) return;
+        event.preventDefault();
+        if (!stopOnEscape()) onCloseInPlace?.();
+      }}
+    >
+      <header className="flex shrink-0 items-center gap-3">
+        <Button variant="ghost" size="icon-sm" type="button" className="-ml-1.5" aria-label={`Back to ${agentName || 'the agent'}’s profile`} onClick={onCloseInPlace}><ChevronLeft className="size-4" strokeWidth={1.5} aria-hidden="true" /></Button>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <h2 className="min-w-0 truncate text-[0.9375rem] font-medium leading-5" title={task.title}>{task.title}</h2>
+            {badge}
+          </div>
+          <p className="truncate text-xs font-medium leading-[1.125rem] text-[var(--omvra-color-text-secondary)]">{[...place].reverse().join(' · ')}</p>
+        </div>
+      </header>
+      {sessionTabs}
+    </section>,
+    inPlaceHost,
+  );
 
   return (
     <>
       {trigger !== undefined ? (trigger ? <button type="button" onClick={() => { onOpen?.(); if (startOnTrigger) setStartRequested(true); setOpen(true); }} className="text-left">{trigger}</button> : null) : <ContextMenuItem onSelect={() => { onOpen?.(); setStartRequested(true); setOpen(true); }}>
         <Play />
-        {activeAttempt ? 'Open supervision' : 'Start work'}
+        {activeAttempt ? 'Open session' : 'Start work'}
       </ContextMenuItem>}
       <AgentSetupWizard
         open={open && Boolean(agentSetup)}
@@ -709,112 +849,25 @@ export function TaskExecutionAction({ task, agentName, taskPlace, repositoryFold
       />
       <Sheet open={open && agentSetup === false} onOpenChange={nextOpen => { setOpen(nextOpen); if (!nextOpen) setStartRequested(false); }}>
         <SheetContent
-          className="omvra-settings-sheet !bottom-[var(--omvra-space-window-sheet)] !left-auto !right-[var(--omvra-space-window-sheet)] !top-[var(--omvra-space-window-sheet)] !h-auto !w-[min(650px,calc(100vw-16px))] !translate-x-0 !translate-y-0 gap-3 overflow-hidden rounded-l-[var(--omvra-radius-dialog)] rounded-r-[var(--omvra-radius-sheet)] border border-slate-200 bg-card px-6 pb-5 pt-6 shadow-[0_12px_32px_rgba(0,0,0,0.07)] sm:max-w-none"
+          className="omvra-settings-sheet !bottom-[var(--omvra-space-window-sheet)] !left-auto !right-[var(--omvra-space-window-sheet)] !top-[var(--omvra-space-window-sheet)] !h-auto !w-[min(650px,calc(100vw-16px))] !translate-x-0 !translate-y-0 gap-3 overflow-hidden rounded-l-[calc(var(--omvra-radius-dialog)*var(--omvra-corner-scale))] rounded-r-[calc(var(--omvra-radius-sheet)*var(--omvra-corner-scale))] border border-slate-200 bg-card px-6 pb-5 pt-6 shadow-[0_12px_32px_rgba(0,0,0,0.07)] sm:max-w-none"
           overlayClassName="omvra-settings-overlay"
           showClose={false}
           onEscapeKeyDown={event => {
-            // While the agent works, the terminal promises that Esc stops it. Otherwise Esc minimizes.
-            if (tab !== 'session' || !canStop) return;
-            event.preventDefault();
-            void runSessionOperation('cancel');
+            if (stopOnEscape()) event.preventDefault();
           }}
         >
           <SheetHeader className="shrink-0 flex-row items-start gap-3 p-0 text-left">
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <div className="flex min-w-0 items-center gap-2">
                 <SheetTitle className="min-w-0 truncate text-[0.9375rem] font-medium leading-5 text-[var(--omvra-color-text-body)]" title={task.title}>{task.title}</SheetTitle>
-                <Badge variant={BADGE_VARIANTS[SESSION_BADGES[sessionState].tone]}>{SESSION_BADGES[sessionState].label}</Badge>
+                {badge}
               </div>
-              <p className="truncate text-xs font-medium leading-[1.125rem] text-[var(--omvra-color-text-secondary)]">{[taskPlace, agentName].filter(Boolean).join(' · ')}</p>
+              <p className="truncate text-xs font-medium leading-[1.125rem] text-[var(--omvra-color-text-secondary)]">{place.join(' · ')}</p>
               <SheetDescription className="sr-only">{executionDescription}</SheetDescription>
             </div>
-            <SheetClose asChild><Button variant="tertiary" type="button" aria-label="Minimize supervision">Minimize</Button></SheetClose>
+            <SheetClose asChild><Button variant="tertiary" type="button" aria-label="Minimize session">Minimize</Button></SheetClose>
           </SheetHeader>
-          <TabList label="Task session" id="task-session" value={tab} tabs={TABS} className="shrink-0 !gap-5 border-b border-[var(--omvra-color-border-subtle)]" onChange={value => setTab(value as SessionTab)} />
-          {tab === 'session' && <TabPanel id="task-session" value={tab} className="flex min-h-0 flex-1 flex-col gap-3">
-            <SessionBar state={sessionState} title={sessionText.title} detail={sessionText.detail} steps={steps} since={sessionState === 'working' ? runningSince : undefined}>
-              {resolution?.profile?.integrationMode === 'external-handoff' && <Button variant="tertiary" type="button" onClick={() => void openExternal()} disabled={operationBusy || !resolvedRepositoryFolder}>Open externally</Button>}
-              {canStop && <Button variant="tertiary" type="button" onClick={() => void runSessionOperation('cancel')} disabled={operationBusy}>Stop</Button>}
-              {!inputRequestUnavailable && task.status !== 'done' && binding && !terminalBinding && !turnInFlight && <Button variant="tertiary" type="button" onClick={() => void startWork(true)} disabled={operationBusy || loading || blockers.length > 0 || !resolvedRepositoryFolder || isAgentRuntimeTurnInFlight(binding)} title="Start a new session from the saved task context">Restart</Button>}
-              {task.status !== 'done' && binding?.state === 'ready' && !turnInFlight && <Button variant="confirm" type="button" onClick={() => void continueTaskSession()} disabled={operationBusy}>{operationBusy ? 'Continuing…' : 'Continue'}</Button>}
-              {task.status !== 'done' && !authenticationRequired && (binding?.state === 'interrupted' || terminalBinding || !binding) && <Button variant="confirm" type="button" onClick={() => void (canResume ? resumeSession() : startWork(Boolean(binding && !terminalBinding)))} disabled={operationBusy || (binding?.state === 'interrupted' ? !resolvedRepositoryFolder : loading || blockers.length > 0 || activeAttempt)}>{canResume ? 'Resume' : binding ? 'Restart' : activeAttempt ? 'Work in progress' : operationBusy ? 'Starting…' : 'Start task'}</Button>}
-            </SessionBar>
-            <div className="flex max-h-[45%] shrink-0 flex-col gap-2 overflow-y-auto empty:hidden">
-              {error && <div><ExecutionNotice tone="danger" title={getAttentionState('failed').label} nextStep={getAttentionState('failed').nextStep}>{error}</ExecutionNotice></div>}
-              {!error && !authenticationRequired && blockers.length > 0 && !turnInFlight && <ExecutionNotice tone={taskAlreadyComplete ? 'warning' : 'danger'} title={taskAlreadyComplete ? 'Task already complete' : 'Action needed before work starts'}>{`${blockers.join(' ')} ${taskAlreadyComplete ? 'Reopen or move the task to In progress, then start work.' : getAttentionState('blocked').nextStep}`}</ExecutionNotice>}
-              {authenticationRequired && <ExecutionNotice tone="warning" title={`Sign in to ${providerName}`} actionLabel={checkingAuthentication ? 'Checking…' : showSignInHelp ? 'Check connection' : 'How to sign in'} onAction={() => { if (checkingAuthentication) return; if (showSignInHelp) void checkAuthentication(); else setShowSignInHelp(true); }}>
-                {showSignInHelp ? 'Sign in using your provider’s CLI or app on this computer, then select Check connection. Omvra will use that sign-in.' : 'The agent needs it to connect and continue this task.'}
-              </ExecutionNotice>}
-              {inputRequestUnavailable && <ExecutionNotice tone="warning" title="Input request unavailable" nextStep={!resolvedRepositoryFolder ? 'Check the repository folder on this task or its project, and confirm that the folder exists.' : !resolution?.profile ? 'Choose an available agent runtime before restarting.' : 'Restart clears this task’s session cache and starts a fresh work session.'} assertive>
-                <div>Omvra no longer has an answerable request for this session. The unanswered turn cannot continue.</div>
-                {resolvedRepositoryFolder && resolution?.profile && <Button variant="tertiary" size="sm" className="mt-3" type="button" onClick={() => void startWork(true)} disabled={operationBusy || loading}>Restart task</Button>}
-              </ExecutionNotice>}
-              {mcpReadOnly && <ExecutionNotice tone="warning" title="Task access is read-only" actionLabel="Change access" onAction={onOpenMcpSettings && (() => { setOpen(false); setStartRequested(false); onOpenMcpSettings(); })}>The agent can inspect this task but cannot change its description or status. Choose Task Write under Settings → MCP to allow that. It applies right away.</ExecutionNotice>}
-              {!binding && !loading && blockers.length === 0 && modelFallbacks.length > 0 && <ExecutionNotice tone="warning" title="The agent’s model is not available here" nextStep="Choose Start task to go ahead, or change the agent or its connection.">{modelFallbacks.map(warning => warning.message).join(' ')}</ExecutionNotice>}
-              {modelDifference && <ExecutionNotice tone="warning" title="A different model is running">The connection started {modelDifference.actual} instead of {modelDifference.expected}.</ExecutionNotice>}
-            </div>
-            <SessionTerminal
-              state={sessionState}
-              provider={provider}
-              agent={agent}
-              about={about}
-              rows={rows}
-              steps={steps}
-              savedMessage={agentOutput || binding?.latestSummary || undefined}
-              since={runningSince}
-              canStop={canStop}
-              note={sessionText.note}
-              request={openRequests.length > 0 && <TerminalRequest
-                agent={agent}
-                requests={openRequests}
-                action={waitingAction}
-                busy={requestBusy}
-                getValue={(request, field) => requestFieldValue(request, field, requestValues)}
-                isMissing={(request, field) => requestFieldIsMissing(request, field, requestValues)}
-                onValueChange={(request, field, value) => setRequestValues(current => ({ ...current, [requestValueKey(request, field.name)]: value }))}
-                onRespond={(request, action, optionId) => void respondToRequest(request, action, optionId)}
-              />}
-            >
-              <TaskSessionComposer
-                value={steerText}
-                running={turnInFlight}
-                busy={operationBusy || requestBusy}
-                disabled={messagesOff}
-                canSubmit={!messagesOff && Boolean(steerText.trim()) && (isTurnActive ? hasCapability('steer') : hasCapability('prompt'))}
-                placeholder={sessionText.placeholder}
-                onChange={setSteerText}
-                onSubmit={() => void runSessionOperation(isTurnActive && hasCapability('steer') ? 'steer' : 'prompt')}
-              />
-            </SessionTerminal>
-            <p className="shrink-0 text-xs font-medium leading-[1.125rem] text-[var(--omvra-color-text-secondary)]">Live output. It isn’t saved with the task; only the agent’s last message is kept.</p>
-          </TabPanel>}
-          {tab === 'details' && <TabPanel id="task-session" value={tab} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pb-1">
-            <dl className="omvra-session-facts">
-              <dt>Status</dt><dd>{taskStatusLabel(task.status)}</dd>
-              {agentName && <><dt>Agent</dt><dd>{agentName}</dd></>}
-              <dt>Connection</dt><dd>{currentProfile ? `${currentProfile.name} · ${runtimeLabel(currentProfile.integrationMode)}` : loading ? 'Checking…' : 'Not configured'}</dd>
-              <dt>Model</dt><dd>{preflight?.model ? `${modelLabel} · ${MODEL_SOURCE_LABELS[preflight.model.source || 'connection']}` : 'Not known yet'}</dd>
-              <dt>Folder</dt><dd>{binding?.workspacePath || resolvedRepositoryFolder || (loading ? 'Resolving…' : 'Not configured')}<span className="block text-xs text-[var(--omvra-color-text-secondary)]">{repositorySource}</span></dd>
-              {observation?.error && <><dt>Last check</dt><dd>{observation.error}</dd></>}
-              {warnings.length > 0 && <><dt>Before you start</dt><dd>{warnings.map(warning => <p key={`${warning.code || 'warning'}-${warning.message}`}>{warning.message}</p>)}</dd></>}
-            </dl>
-            <div className="text-sm text-[var(--omvra-color-text-body)]">{task.notes ? <MarkdownContent content={task.notes} /> : <p className="text-[var(--omvra-color-text-secondary)]">This task has no description.</p>}</div>
-          </TabPanel>}
-          {tab === 'history' && <TabPanel id="task-session" value={tab} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pb-1">
-            {runs.length ? runs.map(run => {
-              const badge = SESSION_BADGES[getSessionState({ binding: run.id === binding?.id ? binding : run, taskStatus: 'in-progress', loading: false, blocked: false })];
-              const message = run.id === binding?.id ? binding.latestSummary : run.latestSummary;
-              return <article key={run.id} className="omvra-session-run">
-                <div className="flex items-center justify-between gap-3">
-                  <time className="text-xs font-medium text-[var(--omvra-color-text-secondary)]" dateTime={run.updatedAt}>{run.updatedAt ? new Date(run.updatedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'Unknown time'}</time>
-                  <Badge variant={BADGE_VARIANTS[badge.tone]}>{badge.label}</Badge>
-                </div>
-                <p className="whitespace-pre-wrap text-sm leading-5 text-[var(--omvra-color-text-body)] [overflow-wrap:anywhere]">{message || 'No message from the agent yet.'}</p>
-              </article>;
-            }) : <p className="text-sm text-[var(--omvra-color-text-secondary)]">No agent has worked on this task yet.</p>}
-            {agentOutput && <Button variant="tertiary" size="sm" type="button" className="self-start" onClick={() => void copyAgentOutput()}>Copy last message</Button>}
-            <p className="text-xs leading-[1.125rem] text-[var(--omvra-color-text-secondary)]">The agent’s last message is kept on this computer for up to 30 days. Restart replaces the task’s earlier sessions.</p>
-          </TabPanel>}
+          {sessionTabs}
         </SheetContent>
       </Sheet>
     </>

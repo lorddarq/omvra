@@ -45,7 +45,7 @@ export function GeneralSettings({
   const performanceLoggingEnabled = useWorkspaceSelector(state => state.preferences.performanceLoggingEnabled);
   const setPerformanceLoggingEnabled = useWorkspaceSelector(state => state.setPerformanceLoggingEnabled);
   return (
-    <SettingsPage title="General preferences" description="Workspace-wide appearance and behavior preferences">
+    <SettingsPage title="General" description="How Omvra looks and behaves.">
       <SettingsCard tone="plain" actions={(
         <>
           <Button type="button" variant="tertiary" onClick={() => { void window.electron?.performance?.openLogsFolder(); }}>Open logs</Button>
@@ -62,13 +62,13 @@ export function GeneralSettings({
               {APPEARANCE_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
             </NativeSelect>
           </div>
-          <SettingsSwitch title="Condensed UI" description="Use icon-only navigation and shorter filter controls across the workspace." checked={condensedUI} onChange={onCondensedUIChange} />
-          <SettingsSwitch title="Custom horizontal scrollbars" description="Use Omvra’s persistent scrollbar in Timeline and Milestones. Disable to use Chromium’s standard scrollbar." checked={customScrollbarsEnabled} onChange={onCustomScrollbarsEnabledChange} />
-          <SettingsSwitch title="Performance logging" description="Write private timing-only diagnostics to a local file for this and future app runs." checked={performanceLoggingEnabled} onChange={setPerformanceLoggingEnabled} />
+          <SettingsSwitch title="Compact view" description="Show only icons in the sidebar and use smaller filters." checked={condensedUI} onChange={onCondensedUIChange} />
+          <SettingsSwitch title="Custom horizontal scrollbars" description="Keep a scrollbar in view in Timeline and Milestones. Turn it off to use the standard one." checked={customScrollbarsEnabled} onChange={onCustomScrollbarsEnabledChange} />
+          <SettingsSwitch title="Record speed problems" description="Saves how long things take to a file on this computer. It holds timings only, not your work. Useful when you report a problem." checked={performanceLoggingEnabled} onChange={setPerformanceLoggingEnabled} />
         </div>
       </SettingsCard>
 
-      <SettingsCard title="Markdown appearance" description="Control how markdown content renders in task descriptions. These settings persist with your workspace backup.">
+      <SettingsCard title="Text formatting" description="How formatted text (Markdown) looks in task descriptions. Your backup includes these settings.">
         {MARKDOWN_GROUPS.map(group => (
           <div key={group.title} role="group" aria-label={group.title} className="grid gap-3">
             <h5>{group.title}</h5>

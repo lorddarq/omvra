@@ -28,13 +28,13 @@ const RESPONSE_BOUNDARIES = new Set(['item/started', 'item/completed']);
 const BINDING_ID = /^[A-Za-z0-9._:-]{1,200}$/;
 const ERROR_CODE = /^[A-Za-z0-9._-]{1,80}$/;
 const SUMMARIES = {
-  permission: 'Agent needs permission',
-  input: 'Agent needs input',
-  blocked: 'Agent history needs reconciliation before new work can start',
-  failure: 'Agent work needs attention',
-  cancelled: 'Agent run stopped',
-  completed: 'Agent run finished',
-  recovery: 'Agent connection was interrupted',
+  permission: 'An agent needs your permission',
+  input: 'An agent has a question',
+  blocked: 'Omvra needs to check the agent history before new work can start',
+  failure: 'An agent ran into a problem',
+  cancelled: 'An agent was stopped',
+  completed: 'An agent finished for now',
+  recovery: 'Omvra lost contact with an agent',
 };
 
 const byteLength = text => Buffer.byteLength(text, 'utf8');

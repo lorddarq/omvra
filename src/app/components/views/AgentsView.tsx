@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { buildAgentEntries, buildAgentsReport, formatSince, groupAgents, SESSION_GROUPS, type AgentEntry, type AgentsReport, type SessionGroupId } from '../../domain/agents';
@@ -29,10 +29,12 @@ import { MarkdownContent } from '../MarkdownContent';
 import { OverflowActionMenu } from '../OverflowActionMenu';
 import { ContributorAvatar } from '../PersonAvatar';
 import { RoundAddButton } from '../RoundAddButton';
+import { SessionPeek } from '../session/SessionPeek';
 import { SessionStatusIcon } from '../statuses/AppStatusBar';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
+import { Popover, PopoverAnchor, PopoverContent } from '../ui/popover';
 import { SearchInput } from '../ui/search-input';
 import { SelectItem } from '../ui/select';
 import { Switch } from '../ui/switch';
@@ -59,7 +61,7 @@ interface AgentsViewProps {
 export function AgentsView({
   people, tasks, projects, milestones, statusColumns, loadStatuses, initialState, onStateChange, onAddPerson, onUpdatePerson, onDeletePerson,
 }: AgentsViewProps) {
-  const { sessions, sessionsStatus, openSession } = useAgentSessionSupervisor();
+  const { sessions, sessionsStatus, openSessionInPlace, inPlaceTaskId, closeInPlace, setInPlaceHost } = useAgentSessionSupervisor();
   const goals = useGoals();
   const [selectedId, setSelectedId] = useState(initialState.selectedAgentId);
   const [query, setQuery] = useState('');
@@ -84,6 +86,7 @@ export function AgentsView({
   const reportSetup = useMemo(() => (dialog?.kind === 'report' ? agentReportSetup(everyone.map(entry => entry.agent), buildReport) : null), [dialog, history]);
 
   const select = (agentId: string) => {
+    closeInPlace();
     setSelectedId(agentId);
     onStateChange({ selectedAgentId: agentId });
   };
@@ -106,7 +109,7 @@ export function AgentsView({
   };
   const goalNote = (person: Person) => {
     const linked = goals.filter(goal => goal.elements?.some(element => element.assigneeId === person.id));
-    return linked.length === 0 ? undefined : `${countOf(linked.length, 'Goal')} ${linked.length === 1 ? 'has' : 'have'} steps for ${person.name}, which will need another agent: ${linked.slice(0, 3).map(goal => goal.title).join(', ')}${linked.length > 3 ? ` and ${linked.length - 3} more` : ''}.`;
+    return linked.length === 0 ? undefined : `${countOf(linked.length, 'workflow')} ${linked.length === 1 ? 'has' : 'have'} steps for ${person.name}, which will need another agent: ${linked.slice(0, 3).map(goal => goal.title).join(', ')}${linked.length > 3 ? ` and ${linked.length - 3} more` : ''}.`;
   };
 
   return (
@@ -115,7 +118,7 @@ export function AgentsView({
         <nav className="people-list" aria-label="Agents" onKeyDown={moveInList}>
           <SearchInput className="!h-9" value={query} placeholder="Search agents" aria-label="Search agents" onChange={event => setQuery(event.target.value)} />
           <div className="people-list-scroll">
-            {!isKnown && <p className="people-no-match" role="status">{sessionsStatus === 'loading' ? 'Finding out who is working…' : 'Omvra can’t tell who is working, because agent sessions could not be read. It keeps trying.'}</p>}
+            {!isKnown && <p className="people-no-match" role="status">{sessionsStatus === 'loading' ? 'Finding out who is working…' : 'Omvra can’t see who is working right now. It keeps trying.'}</p>}
             {groups.map(group => (
               <section key={group.id} aria-labelledby={`agents-group-${group.id}`}>
                 <h2 id={`agents-group-${group.id}`} className="people-list-heading">{group.label} <span>{group.agents.length}</span></h2>
@@ -155,7 +158,7 @@ export function AgentsView({
         </header>
         {selected ? (
           <div className="people-body">
-            {drafts[selected.agent.id] ? (
+            {inPlaceTaskId ? <div ref={setInPlaceHost} className="agents-session" /> : drafts[selected.agent.id] ? (
               <EditAgentForm
                 key={selected.agent.id}
                 agent={selected.agent}
@@ -183,7 +186,7 @@ export function AgentsView({
                 onDelete={() => setDialog({ kind: 'delete', person: selected.agent })}
               />
             )}
-            <AgentWorkList key={`work-${selected.agent.id}`} entry={selected} isKnown={isKnown} onOpen={openSession} />
+            <AgentWorkList key={`work-${selected.agent.id}`} entry={selected} isKnown={isKnown} openTaskId={inPlaceTaskId} onOpen={openSessionInPlace} />
           </div>
         ) : (
           <div className="people-empty"><EmptyStateCard {...EMPTY_STATES.agents} onAction={() => setDialog({ kind: 'add' })} /></div>
@@ -290,7 +293,7 @@ interface AgentProfileProps {
   onDelete: () => void;
 }
 
-function AgentProfile({ entry: { agent, state }, tasks, statusColumns, loadStatuses, report, history, headingRef, editRef, onRetry, onEdit, onReport, onDelete }: AgentProfileProps) {
+export function AgentProfile({ entry: { agent, state }, tasks, statusColumns, loadStatuses, report, history, headingRef, editRef, onRetry, onEdit, onReport, onDelete }: AgentProfileProps) {
   const led = getTasksLedBy(tasks, agent.id);
   const load = getLoad(led, loadStatuses);
   const { total, basis } = report;
@@ -318,8 +321,8 @@ function AgentProfile({ entry: { agent, state }, tasks, statusColumns, loadStatu
 
       <dl className="people-stats">
         {statusColumns.map(column => <div key={column.id}><dt>{column.title}</dt><dd>{led.filter(task => task.status === column.id).length}</dd></div>)}
-        <div data-over={isOverCapacity(load.execution) || undefined}><dt>Execution load</dt><dd>{load.execution}%</dd></div>
-        <div data-over={isOverCapacity(load.pipeline) || undefined}><dt>Pipeline load</dt><dd>{load.pipeline}%</dd></div>
+        <div data-over={isOverCapacity(load.execution) || undefined}><dt>Load now</dt><dd>{load.execution}%</dd></div>
+        <div data-over={isOverCapacity(load.pipeline) || undefined}><dt>Load coming up</dt><dd>{load.pipeline}%</dd></div>
       </dl>
 
       <div className="agents-setup">
@@ -329,21 +332,21 @@ function AgentProfile({ entry: { agent, state }, tasks, statusColumns, loadStatu
             {provider && <ProviderIcon provider={provider} className="size-4 shrink-0" />}
             <span>{agent.modelPreference || <span className="agents-quiet">Not set</span>}</span>
           </p>
-          <p className="agents-quiet">Provider: {agent.providerPreference ? AGENT_PROVIDER_LABELS[agent.providerPreference] : 'not set'}</p>
+          <p className="agents-quiet">Agent app: {agent.providerPreference ? AGENT_PROVIDER_LABELS[agent.providerPreference] : 'not set'}</p>
         </section>
         <section>
-          <h3>Delegation</h3>
-          <p>{agent.availableForSubagentDelegation ? 'Available to other agents as a sub-agent' : 'Not available to other agents'}</p>
+          <h3>Helping other agents</h3>
+          <p>{agent.availableForSubagentDelegation ? 'Other agents can ask it for help' : 'Works only on its own tasks'}</p>
         </section>
         <section>
           <h3>Estimated tokens</h3>
           <p title={basis[0]}>{total.tokens}</p>
-          {total.reporting !== '–' && <p className="agents-quiet">{total.reporting} sessions reported their use</p>}
+          {total.reporting !== '–' && <p className="agents-quiet">{total.reporting} sessions said how much they used</p>}
         </section>
       </div>
       {history === 'failed' && (
         <p role="status" className="omvra-notice omvra-notice--sm omvra-tone-warning">
-          Agent sessions could not be read, so token use is unavailable.
+          Omvra couldn’t read the agent sessions, so it can’t show token use.
           <Button type="button" variant="link" onClick={onRetry}>Try again</Button>
         </p>
       )}
@@ -396,7 +399,7 @@ function EditAgentForm({ agent, draft, isWorking, onChange, onReplace, onCancel,
       </div>
       <div className="agents-switch">
         <div>
-          <Label htmlFor="agent-delegation">Available for sub-agent delegation</Label>
+          <Label htmlFor="agent-delegation">Can help other agents</Label>
           <p id="agent-delegation-hint" className="omvra-hint">Other agents can hand part of their work to {name || 'this agent'}.</p>
         </div>
         <Switch id="agent-delegation" aria-describedby="agent-delegation-hint" checked={draft.availableForSubagentDelegation === true} onCheckedChange={checked => set({ availableForSubagentDelegation: checked })} />
@@ -425,7 +428,44 @@ function EditAgentForm({ agent, draft, isWorking, onChange, onReplace, onCancel,
   );
 }
 
-function AgentWorkList({ entry: { agent, work }, isKnown, onOpen }: { entry: Entry; isKnown: boolean; onOpen: ReturnType<typeof useAgentSessionSupervisor>['openSession'] }) {
+const PEEK_DELAY = 400;
+const PEEK_GRACE = 200;
+
+function AgentWorkList({ entry: { agent, work }, isKnown, openTaskId, onOpen }: { entry: Entry; isKnown: boolean; openTaskId?: string; onOpen: ReturnType<typeof useAgentSessionSupervisor>['openSessionInPlace'] }) {
+  const listRef = useRef<HTMLElement>(null);
+  const peekRow = useRef<HTMLButtonElement | null>(null);
+  const timer = useRef(0);
+  const [peek, setPeek] = useState<{ bindingId: string; byKeyboard: boolean; side: 'left' | 'top' } | null>(null);
+  const peeked = peek ? work.find(item => item.session.binding.id === peek.bindingId)?.session : undefined;
+  const showPeek = (row: HTMLButtonElement, bindingId: string, byKeyboard: boolean) => {
+    window.clearTimeout(timer.current);
+    peekRow.current = row;
+    // Next to the row only where that covers the profile, not the lists beside the card.
+    const room = row.getBoundingClientRect().left - (row.closest('.people-card')?.getBoundingClientRect().left ?? 0);
+    setPeek({ bindingId, byKeyboard, side: room > 380 ? 'left' : 'top' });
+  };
+  const hidePeek = () => { window.clearTimeout(timer.current); setPeek(null); };
+  const hidePeekSoon = () => {
+    window.clearTimeout(timer.current);
+    if (peek && !peek.byKeyboard) timer.current = window.setTimeout(hidePeek, PEEK_GRACE);
+  };
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const open = (session: SessionDockItem) => { hidePeek(); onOpen(session.binding); };
+  const handleRowKey = (event: KeyboardEvent<HTMLButtonElement>, bindingId: string) => {
+    if (event.key !== ' ') return;
+    event.preventDefault();
+    if (event.repeat) return;
+    if (peek?.bindingId === bindingId) hidePeek();
+    else showPeek(event.currentTarget, bindingId, true);
+  };
+  // Back from a session, the keyboard goes on from its row.
+  const lastOpen = useRef(openTaskId);
+  useEffect(() => {
+    if (lastOpen.current && !openTaskId && (!document.activeElement || document.activeElement === document.body)) {
+      listRef.current?.querySelector<HTMLElement>(`[data-task="${CSS.escape(lastOpen.current)}"]`)?.focus();
+    }
+    lastOpen.current = openTaskId;
+  }, [openTaskId]);
   const [shown, setShown] = useState<SessionGroupId | 'all'>('all');
   const now = useNow();
   const groups = SESSION_GROUPS
@@ -433,16 +473,16 @@ function AgentWorkList({ entry: { agent, work }, isKnown, onOpen }: { entry: Ent
     .map(group => ({ ...group, items: work.filter(item => item.group === group.id) }))
     .filter(group => group.items.length > 0);
   return (
-    <aside className="people-context agents-work" aria-label={`${agent.name}’s ACP tasks`}>
+    <aside ref={listRef} className="people-context agents-work" aria-label={`${agent.name}’s sessions`} onKeyDown={event => moveInList(event, 'agents-work-row')}>
       <div className="agents-work-heading">
-        <h2>ACP tasks <span>{work.length}</span></h2>
+        <h2>Sessions <span>{work.length}</span></h2>
         <FilterSelect label="State" value={shown} onValueChange={value => setShown(value as SessionGroupId | 'all')}>
           <SelectItem value="all">All states</SelectItem>
           {SESSION_GROUPS.map(group => <SelectItem key={group.id} value={group.id}>{group.label}</SelectItem>)}
         </FilterSelect>
       </div>
       {groups.length === 0 && (
-        <p role="status">{!isKnown ? 'Agent sessions have not been read yet.' : work.length === 0 ? `${agent.name} has not run in Omvra yet. Start it from a task.` : 'Nothing in this state.'}</p>
+        <p role="status">{!isKnown ? 'Omvra hasn’t read the agent sessions yet.' : work.length === 0 ? `${agent.name} has not run in Omvra yet. Start it from a task.` : 'Nothing in this state.'}</p>
       )}
       {groups.map(group => (
         <section key={group.id} aria-label={group.label}>
@@ -463,10 +503,29 @@ function AgentWorkList({ entry: { agent, work }, isKnown, onOpen }: { entry: Ent
                 <li key={binding.id}>
                   {/* A Goal's session, or one whose task is gone, has nothing to open here. */}
                   {task ? (
-                    <button type="button" className="agents-work-row" data-now={item.group === 'now' || undefined} title={`${item.title}. ${attention?.description ?? ''}`} onClick={() => onOpen(binding)}>
+                    <button
+                      type="button"
+                      className="agents-work-row"
+                      data-task={task.id}
+                      data-peeked={peek?.bindingId === binding.id || undefined}
+                      aria-current={task.id === openTaskId || undefined}
+                      aria-keyshortcuts="Space"
+                      onClick={() => open(item.session)}
+                      onKeyDown={event => handleRowKey(event, binding.id)}
+                      onFocus={event => { if (peek?.byKeyboard && peek.bindingId !== binding.id) showPeek(event.currentTarget, binding.id, true); }}
+                      onBlur={event => { if (peek?.byKeyboard && !(event.relatedTarget as HTMLElement | null)?.closest('.agents-work-row, .agents-peek')) hidePeek(); }}
+                      onPointerEnter={event => {
+                        // While a session is open here, a card over it would be in the way. Space still shows one.
+                        if (event.pointerType !== 'mouse' || openTaskId || peek?.byKeyboard) return;
+                        const row = event.currentTarget;
+                        window.clearTimeout(timer.current);
+                        timer.current = window.setTimeout(() => showPeek(row, binding.id, false), peek ? 0 : PEEK_DELAY);
+                      }}
+                      onPointerLeave={hidePeekSoon}
+                    >
                       {content}<ChevronRight className="size-4 shrink-0" strokeWidth={1.25} aria-hidden="true" />
                     </button>
-                  ) : <div className="agents-work-row" data-now={item.group === 'now' || undefined}>{content}</div>}
+                  ) : <div className="agents-work-row">{content}</div>}
                 </li>
               );
             })}
@@ -474,6 +533,30 @@ function AgentWorkList({ entry: { agent, work }, isKnown, onOpen }: { entry: Ent
           {group.items.length > MAX_WORK && <p>{group.items.length - MAX_WORK} older ones are not shown.</p>}
         </section>
       ))}
+      <Popover open={Boolean(peeked?.task)} onOpenChange={next => { if (!next) hidePeek(); }}>
+        <PopoverAnchor virtualRef={peekRow as { current: HTMLButtonElement }} />
+        {peeked?.task && (
+          <PopoverContent
+            side={peek?.side}
+            align="start"
+            sideOffset={peek?.side === 'left' ? 12 : 4}
+            alignOffset={peek?.side === 'left' ? -7 : 0}
+            collisionPadding={16}
+            aria-label={`Peek at ${peeked.task.title}`}
+            className="agents-peek"
+            onOpenAutoFocus={event => event.preventDefault()}
+            onCloseAutoFocus={event => event.preventDefault()}
+            onFocusOutside={event => event.preventDefault()}
+            onInteractOutside={event => { if (peekRow.current?.contains(event.target as Node)) event.preventDefault(); }}
+            onPointerEnter={() => window.clearTimeout(timer.current)}
+            onPointerLeave={hidePeekSoon}
+          >
+            <SessionPeek session={peeked} task={peeked.task} agent={agent.name} since={formatSince(peeked.binding.updatedAt ?? '', now)} onOpen={() => open(peeked)} />
+          </PopoverContent>
+        )}
+      </Popover>
+      {/* The card keeps the focus on the row, so its content is read out from here. */}
+      <p className="sr-only" role="status">{peek?.byKeyboard && peeked?.task ? `${peeked.task.title}. ${peeked.attention?.label ?? ''}. ${peeked.pendingRequest?.message ?? peeked.binding.latestSummary ?? ''}` : ''}</p>
     </aside>
   );
 }

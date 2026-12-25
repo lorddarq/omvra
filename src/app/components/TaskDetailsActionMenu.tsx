@@ -30,7 +30,7 @@ export function TaskDetailsActionMenu({
   canEdit,
   canExportPdf = false,
   menuLabel = 'Task actions',
-  copyLabel = 'Copy Task Info',
+  copyLabel = 'Copy task info',
   exportLabel = 'Export PDF',
   onEdit,
   onCopy,

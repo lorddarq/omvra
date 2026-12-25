@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Check, RotateCcw, X } from 'lucide-react';
 import type { AgentClient } from '../app/components/onboarding/OnboardingScenes';
-import { TourScene as Scene, tourGroups as groups, tourSlides as slides } from '../app/components/onboarding/onboardingTour';
+import { chapterProgress, TourScene as Scene, tourGroups as groups, tourSlides as slides } from '../app/components/onboarding/onboardingTour';
+import { Button } from '../app/components/ui/button';
 
 export function OnboardingPreview() {
   const params = new URLSearchParams(window.location.search);
@@ -24,7 +25,7 @@ export function OnboardingPreview() {
     <div className="flex min-h-screen flex-wrap items-start justify-center gap-7 bg-[#20232b] px-6 py-8">
       <section className="omvra-onboarding-dialog" style={{ width: 'min(820px, 100%)', height: 660 }} role="dialog" aria-modal="true" aria-labelledby="ob-title" aria-describedby="ob-body">
         <button type="button" className="omvra-onboarding-close" aria-label="Close onboarding"><X size={18} /></button>
-        <div className="omvra-onboarding-gradient" aria-hidden="true" />
+        <div className={`omvra-onboarding-gradient ${index > 0 ? 'is-tour' : ''}`} aria-hidden="true" />
         <div className="omvra-onboarding-content" style={{ gap: 20, paddingBottom: 20 }}>
           <div className="omvra-onboarding-visual relative pb-8">
             <Scene index={index} playKey={playKey} freezeAt={freezeAt} client={client} onClientChange={value => { setClient(value); replay(); }} />
@@ -40,14 +41,14 @@ export function OnboardingPreview() {
         </div>
         <footer className="omvra-onboarding-footer">
           <button type="button" className="omvra-onboarding-secondary" onClick={() => go(index - 1)} disabled={index === 0}><ArrowLeft size={15} /> Back</button>
-          <div className="flex items-center gap-2.5" style={{ visibility: index === 0 ? 'hidden' : undefined }} aria-label={`Step ${index} of ${slides.length - 1}`}>
-            {groups.map(group => <div key={group[0]} className="omvra-onboarding-progress">{group.map(step => <span key={step} className={step === index ? 'is-active' : ''} />)}</div>)}
+          <div className="omvra-onboarding-chapters" style={{ visibility: index === 0 ? 'hidden' : undefined }} aria-label={`Step ${index} of ${slides.length - 1}`}>
+            {groups.map(group => <span key={group[0]} className="omvra-onboarding-progress"><span style={{ transform: `scaleX(${chapterProgress(group, index)})` }} /></span>)}
           </div>
           <div className="omvra-onboarding-actions">
             {index === 0 && <button type="button" className="omvra-onboarding-secondary" onClick={() => go(0)}>Skip for now</button>}
-            {index === 0 ? <button type="button" className="omvra-onboarding-primary" onClick={() => go(1)}>Take the tour <ArrowRight size={15} /></button>
-              : index === slides.length - 1 ? <button type="button" className="omvra-onboarding-primary" onClick={() => go(0)}><Check size={15} /> Open the checklist</button>
-                : <button type="button" className="omvra-onboarding-primary" onClick={() => go(index + 1)}>Next <ArrowRight size={15} /></button>}
+            {index === 0 ? <Button type="button" className="omvra-onboarding-next" onClick={() => go(1)}>Take the tour <ArrowRight size={15} /></Button>
+              : index === slides.length - 1 ? <Button type="button" className="omvra-onboarding-next" onClick={() => go(0)}><Check size={15} /> Open the checklist</Button>
+                : <Button type="button" className="omvra-onboarding-next" onClick={() => go(index + 1)}>Next <ArrowRight size={15} /></Button>}
           </div>
         </footer>
       </section>

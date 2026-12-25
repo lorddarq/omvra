@@ -11,13 +11,13 @@ export async function exportAgentProfiles(people: Person[]) {
       defaultFileName: 'omvra-agent-configurations.json',
     });
     if (result.success) {
-      toast.success('Successfully exported', {
-        description: `${file.agents.length} agent ${file.agents.length === 1 ? 'profile' : 'profiles'} saved to disk.`,
+      toast.success('Profiles saved', {
+        description: `${file.agents.length} agent ${file.agents.length === 1 ? 'profile' : 'profiles'} saved.`,
       });
     } else if (!result.canceled) {
-      toast.error(result.error || 'Agent configurations could not be saved.');
+      toast.error(result.error || 'Omvra couldn’t save the profiles. Try again.');
     }
   } catch (error) {
-    toast.error(error instanceof Error ? error.message : 'Agent configurations could not be saved. Restart the app and try again.');
+    toast.error(error instanceof Error ? error.message : 'Omvra couldn’t save the profiles. Restart the app and try again.');
   }
 }

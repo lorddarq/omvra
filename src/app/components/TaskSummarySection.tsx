@@ -47,7 +47,7 @@ export function TaskSummarySection({
   blocked,
   assigneeKind,
   milestoneLabel,
-  blockedNextStep = 'Review the blocking reason and resolve it before starting work.',
+  blockedNextStep = 'Something is in the way. Sort it out before starting work.',
 }: TaskSummarySectionProps) {
   const priorityIcon = TASK_PRIORITY_ICONS[priority];
   const AssigneeIcon = assigneeKind === 'agentic' ? AgentIcon : UserIcon;
@@ -57,7 +57,7 @@ export function TaskSummarySection({
       <div className="grid min-w-0 grid-cols-1 gap-x-8 gap-y-3 rounded-xl bg-[#71717a]/5 p-3 sm:grid-cols-2">
         <SummaryRow label="Status" value={statusLabel} />
         <SummaryRow label="Assignee" value={assigneeLabel} icon={<AssigneeIcon className="size-3.5 text-[var(--omvra-color-text-secondary)]" />} />
-        <SummaryRow label="Task Size" value={taskSizeLabel} />
+        <SummaryRow label="Size" value={taskSizeLabel} />
         <SummaryRow label="Complexity" value={complexityLabel} capitalize />
         <SummaryRow
           label="Priority"
@@ -97,9 +97,9 @@ export function TaskLoadDetailsSection({
 }: TaskLoadDetailsSectionProps) {
   return (
     <div className="grid min-w-0 grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
-      <LoadMetricRow label="Load Points" value={`${taskLoadPoints.toFixed(1)} / ${PERSON_CAPACITY_POINTS}`} />
+      <LoadMetricRow label="Load points" value={`${taskLoadPoints.toFixed(1)} / ${PERSON_CAPACITY_POINTS}`} />
       <LoadMetricRow
-        label="Load Contribution"
+        label="Share of capacity"
         value={taskLoadContribution !== null ? `${taskLoadContribution}%` : 'N/A'}
       />
     </div>

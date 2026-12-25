@@ -156,7 +156,7 @@ export function KanbanToolbar({
           </Button>
         )}
 
-        <RoundAddButton label="Add board" onClick={onAddColumn} disabled={!onAddColumn} />
+        <RoundAddButton label="Add column" onClick={onAddColumn} disabled={!onAddColumn} />
       </div>
     </div>
   );

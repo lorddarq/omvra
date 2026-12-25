@@ -26,7 +26,7 @@ const SCREENS: Screen[] = ['app', 'access', 'connect'];
 const APPS: Record<McpAppKind, { name: string; detail: string }> = {
   claude: { name: 'Claude Code', detail: 'Connect with one command' },
   codex: { name: 'Codex', detail: 'Connect with one command' },
-  other: { name: 'Another app', detail: 'Any app that supports MCP' },
+  other: { name: 'Another app', detail: 'Any app that supports MCP (Model Context Protocol)' },
 };
 const TOKEN_LIVES = [60, 480, 1440];
 /** Long enough to switch to Terminal, paste the command and start the app. */
@@ -142,7 +142,7 @@ export function McpSetupWizard({ connections, startWith = 'claude', onApply, onC
     checks.push(portProblem
       ? { id: 'port', status: 'failed', title: `Another app is using port ${preferences.mcpPort}`, detail: problem.freePort
         ? `Omvra can use port ${problem.freePort} instead. Apps you connected before will need the new address.`
-        : 'Omvra found no free port nearby. Close the other app, or choose a port in Settings → MCP.' }
+        : 'Omvra found no free port nearby. Close the other app, or choose a port in Settings → Connected apps.' }
       : { id: 'service', status: 'failed', title: 'The connection service did not start', detail: problem.error || 'Try again.' });
   } else if (connected) {
     checks.push(
@@ -157,7 +157,7 @@ export function McpSetupWizard({ connections, startWith = 'claude', onApply, onC
     );
   } else if (screen === 'connect' && !busy) {
     if (tokenExpired || refusal?.reason === 'token_expired') {
-      checks.push({ id: 'token', status: 'failed', title: 'The token has expired', detail: 'Make a new one, then run the new command.', action: <Button type="button" variant="tertiary" onClick={newToken}>New token</Button> });
+      checks.push({ id: 'token', status: 'failed', title: 'The access token has expired', detail: 'Make a new one, then run the new command.', action: <Button type="button" variant="tertiary" onClick={newToken}>New token</Button> });
     } else {
       if (tokenMinutesLeft !== null) checks.push({
         id: 'token',
@@ -173,7 +173,7 @@ export function McpSetupWizard({ connections, startWith = 'claude', onApply, onC
         detail: kind === 'other' ? 'Copy the token again and save it in the app.' : kind === 'codex' ? 'Run the command again, then start Codex in the same window.' : 'It still has an older one. Run the command above to replace it.',
         action: kind === 'claude' && !replace ? <Button type="button" variant="tertiary" onClick={() => setReplace(true)}>Replace it</Button> : undefined,
       });
-      else if (refusal?.reason === 'access_disabled') checks.push({ id: 'off', status: 'failed', title: 'Connected agents are turned off', detail: `Omvra refused ${refusal.name}. Turn access on, then try again in the app.`, action: <Button type="button" variant="tertiary" onClick={() => void apply({ mcpAgentAccessEnabled: true })}>Turn on</Button> });
+      else if (refusal?.reason === 'access_disabled') checks.push({ id: 'off', status: 'failed', title: 'Connected apps are turned off', detail: `Omvra refused ${refusal.name}. Turn access on, then try again in the app.`, action: <Button type="button" variant="tertiary" onClick={() => void apply({ mcpAgentAccessEnabled: true })}>Turn on</Button> });
       else if (needsHelp) checks.push({
         id: 'waiting',
         status: 'attention',
@@ -231,12 +231,12 @@ export function McpSetupWizard({ connections, startWith = 'claude', onApply, onC
         </>}
 
         {screen === 'access' && <>
-          <p className="text-[13px] leading-5 text-[var(--omvra-color-text-body)]">This applies to every app you connect. You can change it later in Settings → MCP.{preferences.mcpAgentAccessEnabled ? '' : ' Continuing also turns on connected agents.'}</p>
+          <p className="text-[13px] leading-5 text-[var(--omvra-color-text-body)]">This applies to every app you connect. You can change it later in Settings → Connected apps.{preferences.mcpAgentAccessEnabled ? '' : ' Continuing also lets connected apps use this workspace.'}</p>
           <AccessChoices value={access} onChange={setAccess} mark={{ read_only: 'Suggested' }} />
           <div className="space-y-2 px-3.5">
             <div className="flex items-center justify-between gap-4">
               <div className="min-w-0">
-                <label htmlFor="mcp-wizard-token" className="block text-[13px] font-medium leading-5 text-[var(--omvra-color-text-body)]">Require a token</label>
+                <label htmlFor="mcp-wizard-token" className="block text-[13px] font-medium leading-5 text-[var(--omvra-color-text-body)]">Require an access token</label>
                 <p id="mcp-wizard-token-hint" className="text-xs leading-4 text-[var(--omvra-color-text-secondary)]">{requireToken !== Boolean(token) && othersConnected && requireToken
                   ? 'Apps you connected before will need to connect again.'
                   : 'Not needed while only this computer can connect.'}</p>
@@ -256,7 +256,7 @@ export function McpSetupWizard({ connections, startWith = 'claude', onApply, onC
           <p className="text-[13px] leading-5 text-[var(--omvra-color-text-body)]">Add Omvra in the app’s MCP settings, with the connection type HTTP.</p>
           <WizardCopyField label="Name" value={MCP_NAME} />
           <WizardCopyField label="Address" value={address} />
-          {token && <WizardCopyField label="Bearer token" value={token} shown="••••••••••••" />}
+          {token && <WizardCopyField label="Access token (bearer)" value={token} shown="••••••••••••" />}
         </> : <WizardCopyField
           label="Run this once in Terminal"
           copyLabel="Copy command"
@@ -284,7 +284,7 @@ export function McpAccessDialog({ onApply, onClose }: { onApply: ApplyMcpSetting
     const result = await onApply({ mcpCapabilityProfile: access });
     setBusy(false);
     if (result.success) onClose();
-    else setError(result.error || 'The change could not be saved.');
+    else setError(result.error || 'Omvra couldn’t save the change. Try again.');
   };
 
   return (

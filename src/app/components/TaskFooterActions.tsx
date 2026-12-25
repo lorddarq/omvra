@@ -20,7 +20,7 @@ export function TaskFooterActions({
           className="mr-auto"
           onClick={onMoveToReview}
         >
-          Move to In Review
+          Move to review
         </Button>
       )}
       <Button variant="outline" onClick={onClose}>Close</Button>

@@ -245,15 +245,15 @@ export function AppPanels({
         )}
       </Suspense>
 
-      {shouldRenderMilestoneDetailsDialog && <DeferredSurface load={loadMilestoneDetailsDialog} errorLabel="Milestone details" fallback={<div role="status" className="p-6 text-sm text-[var(--omvra-color-text-secondary)]">Loading milestone details...</div>} componentProps={{
+      {shouldRenderMilestoneDetailsDialog && <DeferredSurface load={loadMilestoneDetailsDialog} errorLabel="Milestone details" fallback={<div role="status" className="p-6 text-sm text-[var(--omvra-color-text-secondary)]">Loading milestone…</div>} componentProps={{
         isOpen: Boolean(dialogs.detailsMilestone), onClose: milestoneActions.onCloseMilestoneDetails, onEdit: milestoneActions.onEditMilestoneFromDetails, onArchive: milestoneActions.onArchiveMilestone, onRestore: milestoneActions.onRestoreMilestone, onTaskClick: milestoneActions.onMilestoneTaskClick, milestone: workspace.milestones.find(milestone => milestone.id === dialogs.detailsMilestone?.id) ?? dialogs.detailsMilestone, projects: workspace.timelineSwimlanes, tasks: workspace.tasks, statusColumns: workspace.statusColumns, readModel: workspace.readModel,
       }} />}
 
-      {shouldRenderMilestoneDialog && <DeferredSurface load={loadMilestoneDialog} errorLabel="Milestone dialog" fallback={<div role="status" className="p-6 text-sm text-[var(--omvra-color-text-secondary)]">Loading milestone dialog...</div>} componentProps={{
+      {shouldRenderMilestoneDialog && <DeferredSurface load={loadMilestoneDialog} errorLabel="Milestone dialog" fallback={<div role="status" className="p-6 text-sm text-[var(--omvra-color-text-secondary)]">Loading milestone…</div>} componentProps={{
         isOpen: dialogs.isMilestoneDialogOpen, defaultProjectId: dialogs.defaultMilestoneProjectId, onClose: milestoneActions.onCloseMilestoneDialog, onSave: milestoneActions.onSaveMilestone, onDelete: milestoneActions.onDeleteMilestone, onUpdateTaskDependencies: milestoneActions.onUpdateRoadmapTaskDependencies, milestone: workspace.milestones.find(milestone => milestone.id === dialogs.selectedMilestone?.id) ?? dialogs.selectedMilestone, milestones: workspace.milestones, projects: workspace.timelineSwimlanes, statusColumns: workspace.statusColumns, tasks: workspace.tasks, people: workspace.people,
       }} />}
 
-      {shouldRenderSwimlaneDialog && <DeferredSurface load={loadSwimlaneDialog} errorLabel="Swimlane dialog" fallback={<div role="status" className="p-6 text-sm text-[var(--omvra-color-text-secondary)]">Loading swimlane dialog...</div>} componentProps={{
+      {shouldRenderSwimlaneDialog && <DeferredSurface load={loadSwimlaneDialog} errorLabel="Project dialog" fallback={<div role="status" className="p-6 text-sm text-[var(--omvra-color-text-secondary)]">Loading project…</div>} componentProps={{
         isOpen: dialogs.isSwimlaneDialogOpen, onClose: adminActions.onCloseSwimlaneDialog, onSave: adminActions.onSaveSwimlane, onDelete: adminActions.onDeleteSwimlane, swimlane: dialogs.selectedSwimlane, tasks: workspace.tasks, milestones: workspace.milestones,
       }} />}
 

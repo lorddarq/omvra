@@ -17,9 +17,9 @@ test('runtime activity collapses noisy tool updates and preserves agent run mile
   ];
   const activity = summarizeAgentRuntimeActivity(events);
   assert.equal(activity.find(item => item.label === 'Tool connection starting')?.count, 2);
-  assert.equal(activity.some(item => item.label === 'Task instructions accepted'), true);
-  assert.equal(activity.some(item => item.label === 'Agent finished the latest run'), true);
-  assert.equal(describeAgentRuntimeSession('ready', events).label, 'Batch finished');
+  assert.equal(activity.some(item => item.label === 'Agent read the task'), true);
+  assert.equal(activity.some(item => item.label === 'Agent finished this round'), true);
+  assert.equal(describeAgentRuntimeSession('ready', events).label, 'Finished for now');
   assert.equal(describeAgentRuntimeSession('ready', events).isTurnActive, false);
 });
 
@@ -33,8 +33,8 @@ test('runtime session summary trusts active binding state when the bounded event
 
 test('runtime session summary distinguishes connected idle and stopping states', () => {
   const idle = describeAgentRuntimeSession('ready', []);
-  assert.equal(idle.label, 'Session connected, no run active');
-  assert.match(idle.detail, /continue work/i);
+  assert.equal(idle.label, 'The agent is ready');
+  assert.match(idle.detail, /choose continue/i);
 
   const stopping = describeAgentRuntimeSession('cancelling', []);
   assert.equal(stopping.label, 'Agent is stopping');
@@ -79,7 +79,7 @@ test('runtime activity identifies tool connections when the provider reports the
     { id: '1', type: 'session-state', nativeEventType: 'mcpServer/startupStatus/updated', state: 'failed', outcome: 'reauthenticationRequired', toolName: 'figma', observedAt: '2026-08-02T12:00:00.000Z' },
   ]);
   assert.equal(activity[0].label, 'Tool connection failed: figma');
-  assert.equal(activity[0].detail, 'Authentication is required before this connection can start.');
+  assert.equal(activity[0].detail, 'You need to sign in before this connection can start.');
 });
 
 test('runtime activity exposes bounded reasoning progress and actionable errors', () => {
@@ -88,7 +88,7 @@ test('runtime activity exposes bounded reasoning progress and actionable errors'
     { id: '2', type: 'session-state', nativeEventType: 'error', outcome: 'Task tool failed.' },
   ]);
   assert.equal(activity[0].label, 'Thinking through the task');
-  assert.equal(activity[1].label, 'Agent encountered an error');
+  assert.equal(activity[1].label, 'The agent had an error');
   assert.equal(activity[1].detail, 'Task tool failed.');
 });
 
@@ -97,15 +97,15 @@ test('runtime activity distinguishes interrupted and failed turn outcomes', () =
     { id: '1', type: 'turn-state', nativeEventType: 'turn/completed', state: 'interrupted' },
     { id: '2', type: 'turn-state', nativeEventType: 'turn/completed', state: 'failed', outcome: 'Command failed.' },
   ]);
-  assert.equal(activity[0].label, 'Agent work was interrupted');
-  assert.equal(activity[1].label, 'Agent run failed');
+  assert.equal(activity[0].label, 'Agent was interrupted');
+  assert.equal(activity[1].label, 'Agent ran into a problem');
   assert.equal(activity[1].detail, 'Command failed.');
 });
 
 test('closed sessions and finished batches explain that more work may remain', () => {
   assert.equal(describeAgentRuntimeSession('closed', []).label, 'No agent is working');
-  assert.match(describeAgentRuntimeSession('closed', []).detail, /closed session/i);
-  assert.equal(describeAgentRuntimeSession('ready', [{ id: '1', type: 'turn-state', nativeEventType: 'turn/completed' }]).label, 'Batch finished');
+  assert.match(describeAgentRuntimeSession('closed', []).detail, /session is closed/i);
+  assert.equal(describeAgentRuntimeSession('ready', [{ id: '1', type: 'turn-state', nativeEventType: 'turn/completed' }]).label, 'Finished for now');
 });
 
 test('one session projection drives both supervision summaries and dock states', () => {
@@ -140,7 +140,7 @@ test('Agent tasks attention covers working, blocked, permission, input, failed, 
   assert.equal(kind({ binding: waiting, pendingRequest: { requestId: 1, message: 'Which file?', kind: 'input' } }), 'needs-input');
   assert.equal(kind({ binding: ready, deliveryAttention: { category: 'permission' } }), 'permission-required', 'projection attention is immediate, before the binding update lands');
   assert.equal(kind({ binding: ready, deliveryAttention: { category: 'input' } }), 'needs-input');
-  assert.equal(resolveAgentTaskAttention({ binding: waiting })?.label, 'Input request unavailable');
+  assert.equal(resolveAgentTaskAttention({ binding: waiting })?.label, 'The question is gone');
 
   assert.equal(kind({ binding: { state: 'failed' } }), 'failed');
   assert.equal(kind({ binding: ready, deliveryAttention: { category: 'failure' } }), 'failed');
@@ -170,6 +170,6 @@ test('a completed turn from the projection marks the last batch without an event
   assert.equal(projectAgentRuntimeSession(binding).lastBatchCompleted, false);
   const projection = projectAgentRuntimeSession(binding, [], { turnCompleted: true });
   assert.equal(projection.lastBatchCompleted, true);
-  assert.equal(projection.summary?.label, 'Last batch completed');
+  assert.equal(projection.summary?.label, 'Finished for now');
   assert.equal(projectAgentRuntimeSession({ state: 'ready', turn: { id: 't2', state: 'active' } }, [], { turnCompleted: true }).lastBatchCompleted, false, 'a new in-flight turn is not a finished batch');
 });

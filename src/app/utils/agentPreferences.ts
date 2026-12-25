@@ -5,7 +5,7 @@ export type AgentPreferences = Pick<Person, 'modelPreference' | 'providerPrefere
 export const AGENT_PROVIDER_LABELS: Record<AgentProvider, string> = {
   claude: 'Claude',
   codex: 'Codex',
-  acp: 'Another ACP agent',
+  acp: 'Another agent app',
 };
 
 const MAX_MODEL_LENGTH = 256;

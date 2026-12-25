@@ -48,7 +48,7 @@ export function useTaskContextHistory(taskId?: string, expectedRevision = 0) {
     setState('loading');
     const result = await list({ taskId, limit }).catch(() => null);
     if (!result?.ok) {
-      setError(result?.message || 'Context history could not be loaded.');
+      setError(result?.message || 'Omvra couldn’t load the history.');
       setState('error');
       return;
     }
@@ -90,7 +90,7 @@ export function useTaskContextHistory(taskId?: string, expectedRevision = 0) {
     setDetailState('loading');
     const result = await get({ taskId, entryId }).catch(() => null);
     if (!result?.ok) {
-      setError(result?.message || 'Context entry details could not be loaded.');
+      setError(result?.message || 'Omvra couldn’t load the details.');
       setDetailState('error');
       return;
     }
@@ -110,7 +110,7 @@ export function useTaskContextHistory(taskId?: string, expectedRevision = 0) {
     }).catch(() => null);
     setIsAppending(false);
     if (!result?.ok) {
-      setError(result?.message || 'The checkpoint could not be saved.');
+      setError(result?.message || 'Omvra couldn’t save your note. Try again.');
       return false;
     }
     await refresh();

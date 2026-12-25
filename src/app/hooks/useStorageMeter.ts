@@ -26,7 +26,7 @@ const DEFAULT_STORAGE_METER: StorageMeter = {
   usedBytes: 0,
   totalBytes: 5 * 1024 * 1024,
   usagePercent: 0,
-  sourceLabel: 'Estimated localStorage capacity',
+  sourceLabel: 'Estimated space',
 };
 
 export function useStorageMeter({ enabled, dependencies }: UseStorageMeterOptions) {
@@ -49,7 +49,7 @@ export function useStorageMeter({ enabled, dependencies }: UseStorageMeterOption
             sourceLabel: 'Workspace file on this computer. Attachments and agent session history are not included.',
           });
         } catch {
-          if (!cancelled) setStorageMeter({ usedBytes: 0, totalBytes: null, usagePercent: 0, sourceLabel: 'The workspace size could not be read.' });
+          if (!cancelled) setStorageMeter({ usedBytes: 0, totalBytes: null, usagePercent: 0, sourceLabel: 'Omvra couldn’t read the size of your workspace.' });
         }
         return;
       }
@@ -62,7 +62,7 @@ export function useStorageMeter({ enabled, dependencies }: UseStorageMeterOption
           const estimate = await navigator.storage.estimate();
           if (typeof estimate.quota === 'number' && estimate.quota > 0) {
             totalBytes = estimate.quota;
-            sourceLabel = 'Browser storage estimate';
+            sourceLabel = 'Estimate from the browser';
           }
         }
       } catch {

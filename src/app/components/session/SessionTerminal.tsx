@@ -10,7 +10,7 @@ function Line({ mark, tone = 'accent', children }: { mark: string; tone?: 'accen
 }
 
 // A row redraws only when it changed, so a burst of output stays cheap however long the terminal is.
-const Row = memo(function Row({ row }: { row: TerminalRow }) {
+export const TerminalLine = memo(function TerminalLine({ row }: { row: TerminalRow }) {
   if (row.kind === 'divider') return <div className="omvra-terminal-divider">Batch {row.batch} started {new Date(row.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>;
   if (row.kind === 'prompt') return <div className="omvra-terminal-prompt-row"><span className="sr-only">You: </span><Line mark="›" tone="muted">{row.text}</Line></div>;
   if (row.kind === 'text') return <Line mark="●">{row.text}</Line>;
@@ -106,7 +106,7 @@ export function SessionTerminal({ state, provider, agent, about, rows, steps, sa
             setBehind(!atEnd);
           }}
         >
-          {rows.map(row => <Row key={row.id} row={row} />)}
+          {rows.map(row => <TerminalLine key={row.id} row={row} />)}
           {!rows.length && savedMessage && <Line mark="●"><p className="omvra-terminal-muted">Last message</p><p>{savedMessage}</p></Line>}
           {steps.length > 0 && <Line mark=" "><Steps steps={steps} /></Line>}
           {request}

@@ -188,21 +188,21 @@ function normalizeOptionalText(value: unknown): string | undefined {
 }
 
 function validateGoalSnapshot(value: unknown): string | undefined {
-  if (!Array.isArray(value)) return 'Backup contains an invalid Goal snapshot.';
+  if (!Array.isArray(value)) return 'This backup has a damaged workflow, so it can’t be restored.';
 
   const ids = new Set<string>();
   for (const goal of value) {
     if (!isRecord(goal) || typeof goal.id !== 'string' || !goal.id.trim()) {
-      return 'Backup contains a Goal without a valid id.';
+      return 'This backup has a workflow without an ID, so it can’t be restored.';
     }
-    if (ids.has(goal.id)) return `Backup contains a duplicate Goal id: ${goal.id}.`;
+    if (ids.has(goal.id)) return `This backup has the same workflow twice, so it can’t be restored: ${goal.id}.`;
     ids.add(goal.id);
-    if (!Array.isArray(goal.elements)) return `Backup Goal ${goal.id} has no valid elements array.`;
+    if (!Array.isArray(goal.elements)) return `Workflow ${goal.id} in this backup has no steps, so it can’t be restored.`;
     for (const element of goal.elements) {
       if (!isRecord(element) || typeof element.id !== 'string' || !element.id.trim()) {
-        return `Backup Goal ${goal.id} contains an element without a valid id.`;
+        return `Workflow ${goal.id} in this backup has a step without an ID, so it can’t be restored.`;
       }
-      if (ids.has(element.id)) return `Backup contains a duplicate Goal or element id: ${element.id}.`;
+      if (ids.has(element.id)) return `This backup has the same step twice, so it can’t be restored: ${element.id}.`;
       ids.add(element.id);
     }
   }
@@ -569,7 +569,7 @@ export function parseWorkspaceBackupJson(text: string): WorkspaceBackupParseResu
     if (!isRecord(payload)) {
       return {
         ok: false,
-        error: 'Invalid backup format. Expected a JSON object.',
+        error: 'This isn’t an Omvra backup.',
       };
     }
 
@@ -580,7 +580,7 @@ export function parseWorkspaceBackupJson(text: string): WorkspaceBackupParseResu
   } catch (error) {
     return {
       ok: false,
-      error: error instanceof Error ? error.message : 'Could not parse backup JSON.',
+      error: error instanceof Error ? error.message : 'Omvra couldn’t read this file. It may be damaged.',
     };
   }
 }
@@ -621,7 +621,7 @@ export function repairGoalPolicyBackupPayload(
   if (!isRecord(payload) || payload.kind !== 'omvra-goal-policy') {
     return {
       ok: false,
-      error: 'Invalid policy backup format.',
+      error: 'This isn’t a backup of your workflow limits.',
       warnings: [],
       policy: fallbackGoalPolicy,
     };
@@ -630,7 +630,7 @@ export function repairGoalPolicyBackupPayload(
   const repaired = sanitizeGoalPolicy(payload.goalPolicy, fallbackGoalPolicy);
   return {
     ok: true,
-    warnings: repaired.warnings.map(warning => `Goal policy: ${warning}`),
+    warnings: repaired.warnings.map(warning => `Workflow limits: ${warning}`),
     policy: repaired.policy,
   };
 }
@@ -690,7 +690,7 @@ export function repairWorkspaceBackupPayload(
   if (!isRecord(payload)) {
     return {
       ok: false,
-      error: 'Invalid backup format. Expected a JSON object.',
+      error: 'This isn’t an Omvra backup.',
       warnings,
       version: WORKSPACE_BACKUP_SCHEMA_VERSION,
       tasks: [],
@@ -761,7 +761,7 @@ export function repairWorkspaceBackupPayload(
       .join(', ');
     const collaboration = normalizeTaskCollaboration(task.collaboration, importedPeople);
     if (task.collaboration && !collaboration) {
-      warnings.push(`Task "${task.title}" had invalid collaboration data; it was omitted.`);
+      warnings.push(`Task "${task.title}" had damaged contributor details, which were left out.`);
     }
 
     return {
@@ -793,7 +793,7 @@ export function repairWorkspaceBackupPayload(
     payload.goalPolicy,
     options.fallbackGoalPolicy || createDefaultGoalPolicy(),
   );
-  warnings.push(...importedGoalPolicyResult.warnings.map(warning => `Goal policy: ${warning}`));
+  warnings.push(...importedGoalPolicyResult.warnings.map(warning => `Workflow limits: ${warning}`));
 
   const ui: WorkspaceBackupUiState | undefined = isRecord(payload.ui)
     ? {
@@ -846,7 +846,7 @@ export function repairWorkspaceBackupPayload(
     : {};
   const retiredHistoryKeys = ['omvra.acpSessionBindings.v1', 'omvra.acpSessionEvents.v1', 'omvra.agentWorkStorage.v1', 'omvra.agentWorkPolicy.v1'];
   for (const key of retiredHistoryKeys) { delete electronStoreSnapshot[key]; delete storageSnapshot[key]; }
-  warnings.push('This workspace JSON backup does not restore agent session history. Existing local history and data policies remain separate; review policy changes in Settings → Agent activity cache.');
+  warnings.push('A backup doesn’t include agent history. The history on this computer stays as it is. You can change how long it’s kept in Settings → Agent history.');
   const goalSnapshotError = Object.prototype.hasOwnProperty.call(electronStoreSnapshot, GOALS_STORE_KEY)
     ? validateGoalSnapshot(electronStoreSnapshot[GOALS_STORE_KEY])
     : undefined;

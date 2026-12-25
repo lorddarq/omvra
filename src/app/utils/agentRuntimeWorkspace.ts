@@ -27,13 +27,13 @@ export function resolveAgentRuntimeWorkspace(
 ): AgentRuntimeWorkspaceResolution {
   const configured = resolveConfiguredAgentWorkspace(taskWorkspacePath, projectWorkspacePath, globalWorkspacePath);
   if (configured) return configured;
-  throw new Error('Configure a repository folder on the task or project before starting work.');
+  throw new Error('Choose a folder for the agent on the task or its project first.');
 }
 
 export function agentRuntimeWorkspaceSourceLabel(source?: AgentRuntimeWorkspaceSource): string {
-  if (source === 'task-override') return 'Task override';
-  if (source === 'project-default') return 'Project default';
-  if (source === 'global-default') return 'Global location';
-  if (source === 'scratch-workspace') return 'Scratch workspace';
-  return 'Resolving';
+  if (source === 'task-override') return 'Set on the task';
+  if (source === 'project-default') return 'From the project';
+  if (source === 'global-default') return 'Shared folder from Settings';
+  if (source === 'scratch-workspace') return 'Temporary folder';
+  return 'Checking';
 }

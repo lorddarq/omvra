@@ -1,18 +1,18 @@
 const interfaces = [
   {
-    title: 'Find the next\npiece of work',
+    title: 'A project\nplanner',
     description:
-      'Ask your connected assistant: “Read the project tasks and dependencies. Suggest what I should tackle next and explain what is blocked.”',
+      'Like a project planner, this agent can read the tasks and dependencies, then suggest what to tackle next and explain what is blocked.',
   },
   {
-    title: 'Start with a\nclear brief',
+    title: 'A careful\ncraftsperson',
     description:
-      'Give the task a concrete outcome: “Fix the CSV export so accented names survive. Check the result and report any remaining limitations.”',
+      'Give it a clear job: “Fix the CSV export so accented names survive. Check the result and tell me what still needs attention.”',
   },
   {
-    title: 'Ask for evidence\nyou can review',
+    title: 'A thoughtful\nteammate',
     description:
-      'Set the handoff expectation: “Summarize the changes, list the checks you ran, and submit the work for review with anything I still need to verify.”',
+      'Ask for a useful handoff: “Summarize the changes, list the checks you ran, and tell me what I should review.”',
   },
 ] as const
 
@@ -23,11 +23,12 @@ const AgentPrompts = () => {
         <div className="mx-auto max-w-[72rem]">
           <div className="mx-auto max-w-[46rem] text-center">
             <h2 className="text-balance text-[clamp(2.9rem,5vw,4rem)] font-medium leading-[1.04] tracking-[-0.05em] text-[#5b5966]">
-              Give your agent a useful first task
+              Give each agent a role to play
             </h2>
             <p className="mx-auto mt-7 max-w-[43rem] text-pretty text-lg leading-9 text-[#6d6a73] sm:text-[1.35rem]">
-              Use these examples as a starting point once your agent is connected.
-              Add the instructions to a task or ask your assistant to work from the existing project context.
+              Think of an agent persona like a teammate’s job description. Set its role and working
+              instructions once, then Omvra brings that context along when you assign it a task.
+              A planner, a careful craftsperson, or a thoughtful reviewer can each approach the work differently.
             </p>
           </div>
 

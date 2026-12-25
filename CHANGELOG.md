@@ -2,6 +2,28 @@
 
 All notable changes for Omvra release candidates should be documented in this file.
 
+## 2.1.0 - 2026-12-25
+
+Answer your agents and review their work in one place.
+
+### Notifications
+
+- **One place for your agents:** the new Notifications view shows questions, permission requests, finished work and failed sessions. Answer there, without opening the session.
+- **Review finished work:** read what the agent did, then accept it or ask for changes. Accept moves the task to Done, and you can undo it.
+- **Your changes reach the agent:** Omvra saves your note on the task and sends it to the agent. If the session is over, the next one starts with your latest comment. An agent that works in another app has to be told there.
+- **Count in the sidebar:** it shows how many items need you. Tasks that already wait for your review count too, so it can start high.
+- **The bar at the bottom is gone.** Agent tasks moved to Notifications.
+
+### Other changes
+
+- **Quieter syncing:** saving and syncing now show as a short message that goes away by itself. Problems stay until you close them.
+- **Connected apps** moved to the bottom of the Agents list.
+- **Compact view** is removed, because it changed only one view.
+
+### Linked computers
+
+- **Update Omvra on every linked computer.** One that still runs 1.1.0 can undo changes when both sync at the same moment.
+
 ## 2.0.1 - 2026-12-25
 
 Smaller updates, and update notes you can read.

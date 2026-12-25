@@ -24,7 +24,6 @@ export interface AppPreferencesLike {
   skillRoots?: SkillRoot[];
   skillFallback?: SkillFallback;
   customScrollbarsEnabled: boolean;
-  condensedUI?: boolean;
   appearance?: Appearance;
   performanceLoggingEnabled?: boolean;
   executionLoadStatusId?: TaskStatus;
@@ -411,7 +410,6 @@ export function sanitizePreferences(
     skillRoots: sanitizeSkillRoots(preferences.skillRoots, fallback.skillRoots),
     skillFallback: sanitizeSkillFallback(preferences.skillFallback),
     customScrollbarsEnabled: preferences.customScrollbarsEnabled !== false,
-    condensedUI: preferences.condensedUI === true,
     appearance: sanitizeAppearance(preferences.appearance),
     performanceLoggingEnabled: preferences.performanceLoggingEnabled === true,
     updateChannel: preferences.updateChannel === 'rc' ? 'rc' : 'stable',

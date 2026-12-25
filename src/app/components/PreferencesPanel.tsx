@@ -34,7 +34,6 @@ interface PreferencesPanelProps {
   skillRoots: SkillRoot[];
   skillFallback: SkillFallback;
   customScrollbarsEnabled: boolean;
-  condensedUI: boolean;
   appearance: Appearance;
   goalPolicy: GoalPolicyV1;
   updateChannel: 'stable' | 'rc';
@@ -50,7 +49,6 @@ interface PreferencesPanelProps {
   onSkillFallbackChange: (fallback: SkillFallback) => void;
   onAppearanceChange: (appearance: Appearance) => void;
   onCustomScrollbarsEnabledChange: (enabled: boolean) => void;
-  onCondensedUIChange: (enabled: boolean) => void;
   onGoalPolicyChange: (updates: {
     currency?: string;
     acceptance?: GoalPolicyV1['acceptance'];

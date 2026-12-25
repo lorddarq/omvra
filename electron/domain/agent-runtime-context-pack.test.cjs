@@ -23,3 +23,13 @@ test('builds a bounded provider-neutral pack without source bodies or transcript
   assert.match(result.text, /\[missing\] older-1/);
   assert.doesNotMatch(result.text, /must not leak/i);
 });
+
+test('passes on what the person said last, so changes asked for in a review reach a new session', () => {
+  const service = createAgentRuntimeContextPack({ getEntry: () => ({ ok: false }) });
+  const build = comments => service.build({}, { taskId: 'task-1', taskMetadata: { comments } });
+  const result = build([{ author: 'You', content: 'Old wish' }, { author: 'You', content: 'Shorten the title' }, { author: 'Ted', content: 'Finished' }]);
+  assert.match(result.text, /Shorten the title/);
+  assert.doesNotMatch(result.text, /Old wish|Finished/);
+  assert.doesNotMatch(JSON.stringify(result.pack), /Shorten the title/);
+  assert.doesNotMatch(build([]).text, /Latest comment/);
+});

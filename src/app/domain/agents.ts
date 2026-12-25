@@ -53,14 +53,14 @@ const BADGES: Partial<Record<AttentionKind, AgentEntry['badge']>> = {
 };
 
 /** Who runs a session: its attempt says, then the contribution, then whoever leads the task. */
-function ownerOf({ binding: { scope }, task }: SupervisedSession, attempts: Map<string, string | null>, goals: GoalRecord[]): string | undefined {
+export function ownerOf({ binding: { scope }, task }: SupervisedSession, attempts: Map<string, string | null>, goals: GoalRecord[]): string | undefined {
   if (scope?.kind === 'goal-node') return goals.find(goal => goal.id === scope.goalId)?.elements.find(element => element.id === scope.goalElementId)?.assigneeId;
   return (scope?.executionAttemptId && attempts.get(scope.executionAttemptId))
     || task?.collaboration?.contributions.find(item => item.id === scope?.contributionId)?.personId
     || task?.assigneeId;
 }
 
-function describeWork<Session extends SupervisedSession>(session: Session, projects: TimelineSwimlane[], goals: GoalRecord[]): AgentWork<Session> {
+export function describeWork<Session extends SupervisedSession>(session: Session, projects: TimelineSwimlane[], goals: GoalRecord[]): AgentWork<Session> {
   const { binding, task } = session;
   // The session decides what the agent is doing, even on a task that is already in review or done.
   const waiting = agentRuntimeTurnState(binding) === 'waiting-input';

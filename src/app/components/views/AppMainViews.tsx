@@ -2,6 +2,7 @@ import React, { type RefObject } from 'react';
 import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
 import { Task, TimelineSwimlane, Person, TaskStatus, StatusColumn, ProjectMilestone } from '../../types';
+import type { ConnectedAppsStatusProps } from '../statuses/ConnectedAppsStatus';
 import type { AgentsViewState, CalendarViewState, LoopsViewState, PeopleViewState, ProjectsViewState, RoadmapViewState, ViewType } from '../../hooks/useViewState';
 import type { KanbanTaskFilters } from '../../utils/taskFilters';
 import type { TimelineLayoutState } from '../../services/uiState';
@@ -12,6 +13,7 @@ import { useWorkspaceSelector } from '../../store/workspaceStore';
 import { areShallowValuesEqual } from '../../store/workspaceSelectors.ts';
 import { areAppMainViewsPropsEqual } from './appMainViewsMemo';
 
+const NotificationsView = React.lazy(() => import('./NotificationsView').then(module => ({ default: module.NotificationsView })));
 const TimelineView = React.lazy(() => import('./TimelineView').then(module => ({ default: module.TimelineView })));
 const CalendarView = React.lazy(() => import('./CalendarView').then(module => ({ default: module.CalendarView })));
 const KanbanView = React.lazy(() => import('./KanbanView').then(module => ({ default: module.KanbanView })));
@@ -25,6 +27,12 @@ export interface AppViewFrameProps {
   timelineContainerRef: RefObject<HTMLDivElement>;
   kanbanContainerRef: RefObject<HTMLDivElement>;
   viewRefreshKey: number;
+}
+
+export interface NotificationsViewController {
+  onOpenTask: (task: Task) => void;
+  onMoveTask: (taskId: string, status: TaskStatus) => void;
+  onAddComment: (taskId: string, content: string) => void;
 }
 
 export interface TimelineViewController {
@@ -110,6 +118,7 @@ export interface AgentsViewController {
   loadStatuses: LoadStatuses;
   agentsInitialState: AgentsViewState;
   onAgentsStateChange: (state: AgentsViewState) => void;
+  connectedApps: ConnectedAppsStatusProps;
   onAddPerson: (person: Omit<Person, 'id'>) => string;
   onUpdatePerson: (personId: string, updates: PersonUpdates) => void;
   onDeletePerson: (personId: string, handOverTo?: string) => boolean;
@@ -123,6 +132,7 @@ export interface WorkflowsViewController {
 export interface AppMainViewsProps {
   currentView: ViewType;
   frame: AppViewFrameProps;
+  notifications: NotificationsViewController;
   timeline: TimelineViewController;
   calendar: CalendarViewController;
   kanban: KanbanViewController;
@@ -136,6 +146,7 @@ export interface AppMainViewsProps {
 export const AppMainViews = React.memo(function AppMainViews({
   currentView,
   frame,
+  notifications,
   timeline,
   calendar,
   kanban,
@@ -155,7 +166,6 @@ export const AppMainViews = React.memo(function AppMainViews({
     goalAuditArchiveDirectory,
     skillSettingsKey,
     customScrollbarsEnabled,
-    condensedUI,
     onGoalAuditArchiveDirectoryChange,
   } = useWorkspaceSelector(state => ({
     tasks: state.tasks,
@@ -167,7 +177,6 @@ export const AppMainViews = React.memo(function AppMainViews({
     goalAuditArchiveDirectory: state.preferences.goalAuditArchiveDirectory,
     skillSettingsKey: JSON.stringify([state.preferences.skillRoots, state.preferences.skillFallback]),
     customScrollbarsEnabled: state.preferences.customScrollbarsEnabled,
-    condensedUI: state.preferences.condensedUI,
     onGoalAuditArchiveDirectoryChange: state.setGoalAuditArchiveDirectory,
   }), areShallowValuesEqual);
   const readModel = React.useMemo(() => buildWorkspaceReadModel({
@@ -181,6 +190,10 @@ export const AppMainViews = React.memo(function AppMainViews({
   return (
     <div className="flex-1 min-h-0 overflow-hidden">
       <React.Suspense fallback={<div className="flex h-full items-center justify-center text-sm text-[var(--omvra-color-text-secondary)]" role="status">Loading…</div>}>
+        {currentView === 'notifications' && (
+          <NotificationsView key={`notifications-${frame.viewRefreshKey}`} milestones={milestones} statusColumns={statusColumns} {...notifications} />
+        )}
+
         {currentView === 'timeline' && (
           <div key={`timeline-${frame.viewRefreshKey}`} ref={frame.timelineContainerRef} className="h-full w-full">
             <TimelineView
@@ -233,7 +246,6 @@ export const AppMainViews = React.memo(function AppMainViews({
                 projects={timelineSwimlanes}
                 people={people}
                 customScrollbarsEnabled={customScrollbarsEnabled}
-                condensedUI={condensedUI}
                 initialFilters={kanban.kanbanInitialFilters}
                 scrollContainerRef={frame.kanbanContainerRef}
                 initialScrollLeft={kanban.kanbanInitialScrollLeft}
@@ -260,7 +272,6 @@ export const AppMainViews = React.memo(function AppMainViews({
               projects={timelineSwimlanes}
               statusColumns={statusColumns}
               customScrollbarsEnabled={customScrollbarsEnabled}
-              condensedUI={condensedUI}
               readModel={readModel}
               showCompleted={roadmap.showCompleted}
               onAddMilestone={roadmap.onRoadmapAddMilestone}
@@ -326,6 +337,7 @@ export const AppMainViews = React.memo(function AppMainViews({
             loadStatuses={agentsView.loadStatuses}
             initialState={agentsView.agentsInitialState}
             onStateChange={agentsView.onAgentsStateChange}
+            connectedApps={agentsView.connectedApps}
             onAddPerson={agentsView.onAddPerson}
             onUpdatePerson={agentsView.onUpdatePerson}
             onDeletePerson={agentsView.onDeletePerson}

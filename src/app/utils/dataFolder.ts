@@ -6,7 +6,7 @@ export interface FolderView {
   title: string;
   detail: string;
   action: FolderAction;
-  /** The words for the status bar, where nothing around them says what they are about. */
+  /** The words for the notice in the corner, where nothing around them says what they are about. */
   short: string;
   /** Everyday saving, not worth reading out. */
   calm?: boolean;

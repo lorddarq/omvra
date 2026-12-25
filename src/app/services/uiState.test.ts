@@ -22,7 +22,7 @@ test('sanitizeTimelineLayoutState clamps width and preserves numeric month width
 });
 
 test('a saved view name from this or an earlier release opens the right view', () => {
-  for (const view of ['timeline', 'calendar', 'kanban', 'roadmap', 'projects', 'people', 'agents', 'loops']) assert.equal(resolveViewType(view), view);
+  for (const view of ['notifications', 'timeline', 'calendar', 'kanban', 'roadmap', 'projects', 'people', 'agents', 'loops']) assert.equal(resolveViewType(view), view);
   assert.equal(resolveViewType('milestones'), 'roadmap');
   assert.equal(resolveViewType('workflows'), 'loops');
   for (const value of ['dashboard', 'constructor', '', null, 3, undefined]) assert.equal(resolveViewType(value), undefined);

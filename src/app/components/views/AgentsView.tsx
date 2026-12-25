@@ -6,13 +6,15 @@ import { countOf, type HistoryState } from '../../domain/allocationReport';
 import { DEFAULT_PERSON_ROLE, getLoad, getTasksLedBy, isFinished, isOverCapacity, type LoadStatuses } from '../../domain/people';
 import type { AgentsViewState } from '../../hooks/useViewState';
 import type { PersonUpdates } from '../../hooks/usePeopleActions';
+import { useGoals } from '../../hooks/useGoals';
 import { useWorkspaceFigures } from '../../hooks/useWorkspaceFigures';
-import type { GoalRecord, Person, ProjectMilestone, StatusColumn, Task, TimelineSwimlane } from '../../types';
+import type { Person, ProjectMilestone, StatusColumn, Task, TimelineSwimlane } from '../../types';
 import { buildAgentMarkdown } from '../../utils/agentMarkdown';
 import { agentReportSetup } from '../../utils/agentPdfExport';
 import { AGENT_PROVIDER_LABELS, readAgentPreferences } from '../../utils/agentPreferences';
 import { exportAgentProfiles } from '../../utils/exportAgentProfiles';
 import { saveMarkdownFile } from '../../utils/saveMarkdownFile';
+import { AgentAvatar, iconOf } from '../AgentAvatar';
 import { AgentInstructionFields } from '../AgentInstructionFields';
 import { AgentPreferenceFields } from '../AgentPreferenceFields';
 import { useAgentSessionSupervisor, type SessionDockItem } from '../AgentSessionSupervisor';
@@ -27,10 +29,10 @@ import { ProviderIcon } from '../icons/ProviderIcons';
 import { TrashIcon } from '../icons/TrashIcon';
 import { MarkdownContent } from '../MarkdownContent';
 import { OverflowActionMenu } from '../OverflowActionMenu';
-import { ContributorAvatar } from '../PersonAvatar';
 import { RoundAddButton } from '../RoundAddButton';
 import { SessionPeek } from '../session/SessionPeek';
-import { SessionStatusIcon } from '../statuses/AppStatusBar';
+import { SessionStatusIcon } from '../statuses/SessionStatusIcon';
+import { ConnectedAppsStatus, type ConnectedAppsStatusProps } from '../statuses/ConnectedAppsStatus';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
@@ -53,13 +55,14 @@ interface AgentsViewProps {
   loadStatuses: LoadStatuses;
   initialState: AgentsViewState;
   onStateChange: (state: AgentsViewState) => void;
+  connectedApps: ConnectedAppsStatusProps;
   onAddPerson: (person: Omit<Person, 'id'>) => string;
   onUpdatePerson: (personId: string, updates: PersonUpdates) => void;
   onDeletePerson: (personId: string, handOverTo?: string) => boolean;
 }
 
 export function AgentsView({
-  people, tasks, projects, milestones, statusColumns, loadStatuses, initialState, onStateChange, onAddPerson, onUpdatePerson, onDeletePerson,
+  people, tasks, projects, milestones, statusColumns, loadStatuses, initialState, onStateChange, connectedApps, onAddPerson, onUpdatePerson, onDeletePerson,
 }: AgentsViewProps) {
   const { sessions, sessionsStatus, openSessionInPlace, inPlaceTaskId, closeInPlace, setInPlaceHost } = useAgentSessionSupervisor();
   const goals = useGoals();
@@ -145,6 +148,7 @@ export function AgentsView({
               </div>
             )}
           </div>
+          <ConnectedAppsStatus {...connectedApps} />
         </nav>
       )}
 
@@ -240,31 +244,6 @@ export function AgentsView({
         />
       )}
     </div>
-  );
-}
-
-/** Goals can run agents too. Read when the view opens. */
-function useGoals(): GoalRecord[] {
-  const [goals, setGoals] = useState<GoalRecord[]>([]);
-  useEffect(() => {
-    let isCurrent = true;
-    void window.electron?.storeGet?.('omvra.goals.v1').then(stored => {
-      if (isCurrent && Array.isArray(stored)) setGoals(stored as GoalRecord[]);
-    }).catch(() => {}); // Without them a Goal's session is only missing its name.
-    return () => { isCurrent = false; };
-  }, []);
-  return goals;
-}
-
-const iconOf = (provider: Person['providerPreference']) => (provider === 'acp' ? 'other' : provider);
-
-function AgentAvatar({ agent, size = 'list' }: { agent: Person; size?: 'list' | 'profile' }) {
-  const provider = iconOf(agent.providerPreference);
-  return (
-    <span className="agents-avatar" data-size={size}>
-      <ContributorAvatar name={agent.name} kind="agentic" size={size} />
-      {provider && <span><ProviderIcon provider={provider} className={size === 'profile' ? 'size-3.5' : 'size-2.5'} /><span className="sr-only">{AGENT_PROVIDER_LABELS[agent.providerPreference!]}</span></span>}
-    </span>
   );
 }
 

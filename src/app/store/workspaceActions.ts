@@ -161,9 +161,6 @@ export function useWorkspaceActions(options: WorkspaceActionOptions) {
   const setCustomScrollbarsEnabled = useCallback((enabled: boolean) => {
     setPreferences(previous => ({ ...previous, customScrollbarsEnabled: enabled }));
   }, [setPreferences]);
-  const setCondensedUI = useCallback((enabled: boolean) => {
-    setPreferences(previous => ({ ...previous, condensedUI: enabled }));
-  }, [setPreferences]);
   const setAppearance = useCallback((appearance: Appearance) => {
     setPreferences(previous => ({ ...previous, appearance }));
   }, [setPreferences]);
@@ -227,7 +224,6 @@ export function useWorkspaceActions(options: WorkspaceActionOptions) {
     setSkillFallback,
     setAppearance,
     setCustomScrollbarsEnabled,
-    setCondensedUI,
     setPerformanceLoggingEnabled,
     updateGoalPolicy: handleUpdateGoalPolicy,
     resetGoalPolicy,
@@ -251,7 +247,6 @@ export function useWorkspaceActions(options: WorkspaceActionOptions) {
     resetWorkspaceData,
     saveMilestone,
     setCleanupGoalArtifacts,
-    setCondensedUI,
     setPerformanceLoggingEnabled,
     setCustomScrollbarsEnabled,
     setSkillRoots,

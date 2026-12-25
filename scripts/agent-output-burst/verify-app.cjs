@@ -112,8 +112,14 @@ require('../../electron/main.cjs');
   delay.enable();
   const startedAt = Date.now();
   const openSupervision = async () => {
-    await until(`(() => { const item = document.querySelector('[aria-label^="Open supervision"]'); if (item) item.click(); return Boolean(item); })()`, 'agent status');
-    await until(`(() => { if (document.querySelector('[aria-label="Agent activity"]')) return true; const item = [...document.querySelectorAll('[aria-label="Agent tasks"] button')].find(entry => entry.textContent.includes('Made-up burst task')); item?.click(); return false; })()`, 'supervision');
+    await until(`(() => { const item = document.querySelector('.app-sidebar [aria-label^="Notifications"]'); if (item) item.click(); return Boolean(item); })()`, 'Notifications');
+    await until(`(() => {
+      if (document.querySelector('[aria-label="Agent activity"]')) return true;
+      const named = (scope, text) => [...document.querySelectorAll(scope + ' button')].find(entry => entry.textContent.includes(text));
+      named('nav[aria-label="Notifications"]', 'Made-up burst task')?.click();
+      named('.notifications-main', 'Follow the session')?.click();
+      return false;
+    })()`, 'supervision');
   };
   await openSupervision();
   let reopened = mode === 'steady' ? false : null;

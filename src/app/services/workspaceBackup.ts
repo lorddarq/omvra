@@ -61,7 +61,6 @@ export interface WorkspacePreferences {
   markdownAppearance: MarkdownAppearance;
   skillRoots?: SkillRoot[];
   skillFallback?: SkillFallback;
-  condensedUI?: boolean;
   appearance?: Appearance;
   performanceLoggingEnabled?: boolean;
   mcpAgentAccessEnabled: boolean;
@@ -514,7 +513,6 @@ export function sanitizePreferences(
     markdownAppearance: sanitizeMarkdownAppearance(preferences.markdownAppearance, fallback.markdownAppearance || DEFAULT_MARKDOWN_APPEARANCE),
     skillRoots: sanitizeSkillRoots(preferences.skillRoots, fallback.skillRoots),
     skillFallback: sanitizeSkillFallback(preferences.skillFallback),
-    condensedUI: preferences.condensedUI === true,
     appearance: sanitizeAppearance(preferences.appearance),
     performanceLoggingEnabled: preferences.performanceLoggingEnabled === true,
     mcpAgentAccessEnabled: Boolean(preferences.mcpAgentAccessEnabled),
@@ -921,7 +919,6 @@ export function createDefaultWorkspacePreferences(
     markdownAppearance: sanitizeMarkdownAppearance(overrides.markdownAppearance, DEFAULT_MARKDOWN_APPEARANCE),
     skillRoots: sanitizeSkillRoots(overrides.skillRoots),
     skillFallback: sanitizeSkillFallback(overrides.skillFallback),
-    condensedUI: overrides.condensedUI === true,
     appearance: sanitizeAppearance(overrides.appearance),
     performanceLoggingEnabled: overrides.performanceLoggingEnabled === true,
     mcpAgentAccessEnabled: Boolean(overrides.mcpAgentAccessEnabled),

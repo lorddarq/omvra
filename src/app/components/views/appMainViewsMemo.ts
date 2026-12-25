@@ -7,6 +7,7 @@ export function areAppMainViewsPropsEqual(
 ): boolean {
   return previous.currentView === next.currentView
     && areShallowValuesEqual(previous.frame, next.frame)
+    && areShallowValuesEqual(previous.notifications, next.notifications)
     && areShallowValuesEqual(previous.timeline, next.timeline)
     && areShallowValuesEqual(previous.calendar, next.calendar)
     && areShallowValuesEqual(previous.kanban, next.kanban)

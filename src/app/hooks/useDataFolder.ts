@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-/** One picture of the linked folder for Settings, the status bar and the dialogs. */
+/** One picture of the linked folder for Settings, the sync notice and the dialogs. */
 interface DataFolderState {
   status: WorkspaceFolderStatus | null;
   /** A folder the person picked, waiting for their yes. */

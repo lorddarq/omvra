@@ -105,6 +105,10 @@ A `__mcpRevision` field on governed records enforces optimistic concurrency for 
 - Supports drag-to-move between columns, reordering, and column reorder/rename/recolor
 - Uses `react-dnd` with `HTML5Backend`
 
+**Notifications** (`views/NotificationsView.tsx`, `NotificationsProvider.tsx`, `src/app/domain/notifications.ts`):
+- What agents need from a person (questions, permissions, reviews, failures), what they are doing now, and what was dealt with. Built from sessions and tasks; it stores nothing itself
+- The provider's one list also feeds the count in the sidebar
+
 **Roadmap / Goals** (`src/app/domain/roadmap.ts`, `RoadmapToolbar.tsx`, `RoadmapMilestoneSidebar.tsx`, `MilestoneExecutionAction.tsx`): the milestone/Goal-oriented view where agent execution against a Goal graph is launched and supervised.
 
 ### Agent Runtime & Task Execution UI

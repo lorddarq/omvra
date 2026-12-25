@@ -81,24 +81,12 @@ test('the supervisor owns a live session registry and a reopenable active-sessio
   assert.match(milestone, /disabled=\{row\.attention\.kind === 'blocked'\}/);
   assert.match(source, /startOnRequest: false/);
   assert.match(source, /'interrupted', 'failed'/);
-  assert.match(source, /historyBinding = newestFirst\(bindings\.filter\(binding => HISTORY_SESSION_STATES/, 'the status bar features the latest ended session');
-  assert.match(source, /sessionDock/);
-  const statusBar = readComponent('statuses/AppStatusBar.tsx');
-  assert.match(statusBar, /useAgentSessionSupervisor/);
-  assert.match(statusBar, /No active work/);
-  // Attention is resolved once by the supervisor (see resolveAgentTaskAttention tests); the status bar only presents it.
+  // Attention is resolved once by the supervisor (see resolveAgentTaskAttention tests); the views only present it.
   assert.match(source, /resolveAgentTaskAttention/);
-  assert.match(statusBar, /sessionDock\.attention/);
-  assert.doesNotMatch(statusBar, /getSessionAttentionState|agentRuntimeTurnState/);
-  assert.match(statusBar, /outcome-review/);
-  assert.match(statusBar, /Popover open=\{expanded && hasSessions\} onOpenChange=\{setExpanded\}/);
-  assert.match(statusBar, /FeatheredScrollList/);
-  assert.match(statusBar, /h-\[30px\]/);
-  assert.doesNotMatch(statusBar, /Latest and recent task sessions/);
-  assert.match(statusBar, /attention\.kind === 'blocked'/);
-  assert.match(statusBar, /Open session:/);
-  assert.match(statusBar, /ShieldAlert/);
-  assert.match(statusBar, /CircleStop/);
+  const statusIcon = readComponent('statuses/SessionStatusIcon.tsx');
+  assert.match(statusIcon, /ShieldAlert/);
+  assert.match(statusIcon, /CircleStop/);
+  assert.doesNotMatch(readComponent('views/NotificationsView.tsx') + readComponent('NotificationsProvider.tsx'), /getSessionAttentionState|agentRuntimeTurnState|transitionContribution/, 'Notifications accepts no contribution on behalf of an orchestrator');
   const activityIndex = execution.indexOf('<SessionTerminal');
   const pendingActionsIndex = execution.indexOf("onRespond={(request, action, optionId) => void respondToRequest(request, action, optionId)}");
   assert.ok(pendingActionsIndex > activityIndex, 'Pending request actions must remain beside the anchored composer area');
@@ -174,7 +162,7 @@ test('hiding supervision never ends the session and cancel stays an explicit com
 });
 
 test('supervision surfaces never gate on task dates', () => {
-  for (const name of ['AgentSessionSupervisor.tsx', 'TaskExecutionAction.tsx', 'statuses/AppStatusBar.tsx', 'dialogs/TaskDetailsDialog.tsx']) {
+  for (const name of ['AgentSessionSupervisor.tsx', 'TaskExecutionAction.tsx', 'views/NotificationsView.tsx', 'dialogs/TaskDetailsDialog.tsx']) {
     const source = readComponent(name);
     const launchPath = name === 'dialogs/TaskDetailsDialog.tsx' ? source.slice(source.indexOf('requestTask(task'), source.indexOf('requestTask(task') + 400) : source;
     assert.doesNotMatch(launchPath, /startDate|endDate|getScheduledDateRange|hasScheduledDateRange/, `${name} must not require dates to supervise`);

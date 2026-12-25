@@ -129,6 +129,7 @@ function sanitizeLoopsViewState(value: unknown): LoopsViewState {
 
 export function sanitizeViewStates(value: Partial<Record<ViewType, unknown>> | null | undefined): AllViewStates {
   return {
+    notifications: {},
     timeline: sanitizeTimelineViewState(value?.timeline),
     calendar: sanitizeCalendarViewState(value?.calendar),
     kanban: sanitizeKanbanViewState(value?.kanban),

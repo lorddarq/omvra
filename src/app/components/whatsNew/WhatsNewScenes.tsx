@@ -183,7 +183,7 @@ export function LiveSessionScene({ playKey, freezeAt }: SceneProps) {
 const FOLDER = '/Users/you/Library/Mobile Documents/com~apple~CloudDocs/Omvra';
 
 function Computer({ name, left, state, savedAt, children }: { name: string; left: number; state: 'saving' | 'uploaded' | 'waiting'; savedAt: string; children: ReactNode }) {
-  // The words come from the same place as the status bar's.
+  // The words come from the same place as the app's own notices.
   const folder = describeFolder({ enabled: true, state: 'linked', message: '', path: FOLDER, sync: { state, safeToSwitch: state === 'uploaded', lastSavedAt: savedAt, choices: 0 } })!;
   return (
     <div className="omvra-scene-surface omvra-scene-window absolute" style={{ left, top: 0, width: 264, height: 330 }}>

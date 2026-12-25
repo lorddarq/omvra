@@ -26,6 +26,7 @@ test('AppMainViews ignores shell-only updates but renders changed view inputs', 
   const shared = {
     currentView: 'timeline',
     frame: { viewRefreshKey: 0, timelineContainerRef: {}, kanbanContainerRef: {} },
+    notifications: {},
     timeline: { onTimelineScroll: () => undefined },
     calendar: { showCompleted: false },
     kanban: { onKanbanTaskClick: () => undefined },
@@ -39,6 +40,7 @@ test('AppMainViews ignores shell-only updates but renders changed view inputs', 
   const rebuiltByShellPoll = {
     ...shared,
     frame: { ...shared.frame },
+    notifications: { ...shared.notifications },
     timeline: { ...shared.timeline },
     calendar: { ...shared.calendar },
     kanban: { ...shared.kanban },
@@ -449,6 +451,7 @@ test('useViewState exposes hydrated timeline state on first render and preserves
 
   try {
     const hydratedStates: AllViewStates = {
+      notifications: {},
       loops: { zoom: 1, panX: 0, panY: 0 },
       projects: { selectedProjectId: '', tab: 'tasks' },
       people: { selectedPersonId: 'person-1' },

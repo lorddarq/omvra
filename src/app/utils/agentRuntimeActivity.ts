@@ -210,7 +210,7 @@ const OUTCOME_KINDS = new Set(['complete', 'review', 'outcome-review']);
 const CANCEL_REASONS = new Set(['cancelled']);
 
 /**
- * One attention answer for an agent task, shared by the Agent tasks area and task details.
+ * One attention answer for an agent task, shared by Notifications, Agents and task details.
  * Governed task state wins over runtime state; runtime completion never implies task completion.
  */
 export function resolveAgentTaskAttention({ binding, taskStatus, pendingRequest, deliveryAttention, blockedReason }: {

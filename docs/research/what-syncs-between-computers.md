@@ -40,7 +40,7 @@ Test used: *would two computers with different values treat the same work differ
 | `skillFallback` | **Sync** | It decides whether a Goal stops or continues when a skill is missing. |
 | `markdownAppearance` | **Sync** | Personal reading style, with no tie to one computer. The least important of the five. |
 | `cleanupGoalArtifacts` | Keep local | It removes files. Turning it on here should not start deleting files elsewhere. |
-| `appearance`, `condensedUI`, `customScrollbarsEnabled` | Keep local | They depend on the screen. |
+| `appearance`, `customScrollbarsEnabled` | Keep local | They depend on the screen. |
 | `skillRoots`, `goalAuditArchiveDirectory` | Keep local | Folder paths. Skill folders also carry a trust choice that must be made on each computer. |
 | `updateChannel`, `performanceLoggingEnabled` | Keep local | They describe this installation. |
 | All `mcp…` fields | **Never sync** | They include the access token and what agents may do. |

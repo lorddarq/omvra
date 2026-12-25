@@ -36,7 +36,6 @@ function makeDefaultPreferences(): AppPreferences {
     skillRoots: [],
     skillFallback: 'chain',
     customScrollbarsEnabled: true,
-    condensedUI: false,
     appearance: 'light',
     performanceLoggingEnabled: false,
     updateChannel: 'stable' as const,

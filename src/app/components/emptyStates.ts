@@ -20,6 +20,11 @@ export interface EmptyStateMessage {
 }
 
 export const EMPTY_STATES = {
+  notifications: {
+    picture: 'tasks',
+    title: 'No notifications yet',
+    description: 'When an agent has a question, needs your permission or finishes work, you can answer it here.',
+  },
   timelineProjects: {
     picture: 'projects',
     title: 'No project',
@@ -170,6 +175,17 @@ export const EMPTY_STATES = {
     description: 'There is no other agent to help with this task yet. Add one first.',
   },
 } satisfies Record<string, EmptyStateMessage>;
+
+/** Notifications when everything was answered. `working` is an agent that is busy right now. */
+export function nothingNeedsYou(working?: { agent: string; title: string }): EmptyStateMessage {
+  return {
+    picture: 'tasks',
+    title: 'Nothing needs you',
+    description: working
+      ? `${working.agent} is working on “${working.title}”. You’ll see it here if ${working.agent} has a question or finishes.`
+      : 'You’ll see it here when an agent has a question or finishes work.',
+  };
+}
 
 /** The board when a search or a filter hides every task. */
 export function kanbanNoMatch(query: string): EmptyStateMessage {

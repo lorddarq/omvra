@@ -5,7 +5,7 @@ import { DialogHint, DialogSurface, DialogSurfaceBody, DialogSurfaceFooter, Dial
 import { countsLabel, dayAndTime, fieldLabel, folderLabel } from '../../utils/dataFolder';
 import { closePickedFolder, pickDataFolder, refreshDataFolder, setChoosingVersions, showDataFolderStatus, useDataFolder } from '../../hooks/useDataFolder';
 
-/** Mounted once. Settings, the status bar and first run only ask for them. */
+/** Mounted once. Settings, the sync notice and first run only ask for them. */
 export function DataFolderDialogs() {
   const { picked, choosing } = useDataFolder();
   return (

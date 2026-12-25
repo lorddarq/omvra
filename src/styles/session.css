@@ -1,4 +1,4 @@
-/* The agent session: status bar and terminal. */
+/* The agent session: its status line and terminal. */
 @layer components {
   .omvra-session-bar { display: flex; flex-shrink: 0; flex-direction: column; gap: 0.75rem; padding: 0.75rem 0.75rem 0.75rem 0.875rem; corner-shape: var(--omvra-corner-shape); border-radius: calc(0.75rem * var(--omvra-corner-scale)); background: var(--omvra-color-surface-hover); --session-color: var(--omvra-color-indicator-neutral); }
   .omvra-session-bar[data-state='working'], .omvra-session-bar[data-state='connecting'], .omvra-session-bar[data-state='batch-finished'] { --session-color: var(--omvra-color-indicator-active); }

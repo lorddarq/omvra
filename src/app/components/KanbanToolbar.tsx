@@ -27,7 +27,6 @@ interface KanbanToolbarProps {
   priorityFilterValue: string;
   assigneeFilterValue: string;
   order: KanbanTaskOrder;
-  condensedUI: boolean;
   hasActiveFilters: boolean;
   activeProjectId?: string;
   activePriority?: string;
@@ -49,7 +48,6 @@ export function KanbanToolbar({
   priorityFilterValue,
   assigneeFilterValue,
   order,
-  condensedUI,
   hasActiveFilters,
   activeProjectId,
   activePriority,
@@ -96,7 +94,7 @@ export function KanbanToolbar({
           onValueChange={(value) => onFilterValueChange('projectId', value)}
           onClear={() => onClearFilter('projectId')}
         >
-          <SelectItem value={ALL_FILTER_VALUE}>{condensedUI ? 'Projects' : 'All projects'}</SelectItem>
+          <SelectItem value={ALL_FILTER_VALUE}>All projects</SelectItem>
           {projects.map(project => (
             <SelectItem key={project.id} value={project.id}>
               {project.name}
@@ -120,7 +118,7 @@ export function KanbanToolbar({
           onValueChange={(value) => onFilterValueChange('priority', value)}
           onClear={() => onClearFilter('priority')}
         >
-          <SelectItem value={ALL_FILTER_VALUE}>{condensedUI ? 'Priorities' : 'All priorities'}</SelectItem>
+          <SelectItem value={ALL_FILTER_VALUE}>All priorities</SelectItem>
           {PRIORITY_FILTERS.map(priority => (
             <SelectItem key={priority.value} value={priority.value}>
               {priority.label}
@@ -136,7 +134,7 @@ export function KanbanToolbar({
           onValueChange={(value) => onFilterValueChange('assigneeId', value)}
           onClear={() => onClearFilter('assigneeId')}
         >
-          <SelectItem value={ALL_FILTER_VALUE}>{condensedUI ? 'Assignees' : 'All assignees'}</SelectItem>
+          <SelectItem value={ALL_FILTER_VALUE}>All assignees</SelectItem>
           <SelectItem value={UNASSIGNED_ASSIGNEE_FILTER_VALUE}>Unassigned</SelectItem>
           {people.map(person => (
             <SelectItem key={person.id} value={person.id}>
@@ -145,7 +143,7 @@ export function KanbanToolbar({
           ))}
         </FilterSelect>
 
-        {hasActiveFilters && !condensedUI && (
+        {hasActiveFilters && (
           <Button
             type="button"
             variant="tertiary"

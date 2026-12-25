@@ -5,6 +5,7 @@ import { AgentIcon } from './icons/AgentIcon';
 import { CalendarIcon } from './icons/CalendarIcon';
 import { FolderIcon } from './icons/FolderIcon';
 import { KanbanIcon, MilestoneIcon, OmvraMark, SettingsIcon, TimelineIcon } from './icons/NavigationIcons';
+import { NotificationsIcon } from './icons/NotificationsIcon';
 import { UsersIcon } from './icons/UsersIcon';
 import { WorkflowsIcon } from './icons/WorkflowsIcon';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
@@ -13,6 +14,8 @@ interface AppSidebarProps {
   currentView: ViewType;
   onViewChange: (view: ViewType) => void;
   collapsed: boolean;
+  /** Notifications that wait for an answer. */
+  needsYou?: number;
   onCollapsedChange: (collapsed: boolean) => void;
   onOpenPreferences: () => void;
 }
@@ -22,6 +25,7 @@ interface SidebarEntry {
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   /** A view of the workspace. Entries without one open a settings window. */
   view?: ViewType;
+  count?: number;
   onSelect: () => void;
 }
 
@@ -29,6 +33,7 @@ export function AppSidebar({
   currentView,
   onViewChange,
   collapsed,
+  needsYou = 0,
   onCollapsedChange,
   onOpenPreferences,
 }: AppSidebarProps) {
@@ -37,6 +42,7 @@ export function AppSidebar({
   });
   // Dashboard joins its group when its view works.
   const groups: SidebarEntry[][] = [
+    [{ ...viewEntry('notifications', 'Notifications', NotificationsIcon), count: needsYou }],
     [viewEntry('timeline', 'Timeline', TimelineIcon), viewEntry('calendar', 'Calendar', CalendarIcon), viewEntry('kanban', 'Kanban', KanbanIcon)],
     [viewEntry('roadmap', 'Milestones', MilestoneIcon), viewEntry('projects', 'Projects', FolderIcon)],
     [
@@ -87,19 +93,21 @@ export function AppSidebar({
 
 function SidebarButton({ entry, active, collapsed }: { entry: SidebarEntry; active: boolean; collapsed: boolean }) {
   const Icon = entry.icon;
+  const label = entry.count ? `${entry.label}, ${entry.count} ${entry.count === 1 ? 'needs' : 'need'} you` : entry.label;
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <button
           type="button"
           className="app-sidebar-button"
-          aria-label={entry.label}
+          aria-label={label}
           aria-current={active ? 'page' : undefined}
           aria-haspopup={entry.view ? undefined : 'dialog'}
           onClick={entry.onSelect}
         >
           <span className="app-sidebar-icon" aria-hidden="true"><Icon /></span>
           {collapsed ? null : <span>{entry.label}</span>}
+          {entry.count ? <span className="app-sidebar-count" aria-hidden="true">{entry.count > 9 ? '9+' : entry.count}</span> : null}
         </button>
       </TooltipTrigger>
       <TooltipContent side="right" hidden={!collapsed}>{entry.label}</TooltipContent>

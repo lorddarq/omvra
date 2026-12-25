@@ -62,7 +62,6 @@ export interface PreferencesPanelState {
   skillRoots: SkillRoot[];
   skillFallback: SkillFallback;
   customScrollbarsEnabled: boolean;
-  condensedUI: boolean;
   appearance: Appearance;
   goalPolicy: GoalPolicyV1;
   updateChannel: 'stable' | 'rc';
@@ -136,7 +135,6 @@ export interface WorkspaceAdminActions {
   onSkillFallbackChange: (fallback: SkillFallback) => void;
   onAppearanceChange: (appearance: Appearance) => void;
   onCustomScrollbarsEnabledChange: (enabled: boolean) => void;
-  onCondensedUIChange: (enabled: boolean) => void;
   onGoalPolicyChange: (updates: {
     currency?: string;
     acceptance?: GoalPolicyV1['acceptance'];
@@ -266,7 +264,6 @@ export function AppPanels({
         skillRoots: preferences.skillRoots,
         skillFallback: preferences.skillFallback,
         customScrollbarsEnabled: preferences.customScrollbarsEnabled,
-        condensedUI: preferences.condensedUI,
         appearance: preferences.appearance,
         goalPolicy: preferences.goalPolicy,
         updateChannel: preferences.updateChannel,
@@ -296,7 +293,6 @@ export function AppPanels({
         onSkillFallbackChange: adminActions.onSkillFallbackChange,
         onAppearanceChange: adminActions.onAppearanceChange,
         onCustomScrollbarsEnabledChange: adminActions.onCustomScrollbarsEnabledChange,
-        onCondensedUIChange: adminActions.onCondensedUIChange,
         onGoalPolicyChange: adminActions.onGoalPolicyChange,
         onResetGoalPolicy: adminActions.onResetGoalPolicy,
         onUpdateStatusColumn: adminActions.onUpdateStatusColumn,

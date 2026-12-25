@@ -43,7 +43,6 @@ interface RoadmapViewProps {
   projects: TimelineSwimlane[];
   statusColumns: StatusColumn[];
   customScrollbarsEnabled?: boolean;
-  condensedUI?: boolean;
   readModel?: WorkspaceReadModel;
   showCompleted: boolean;
   onAddMilestone: () => void;
@@ -188,7 +187,6 @@ export function RoadmapView({
   projects,
   statusColumns,
   customScrollbarsEnabled = true,
-  condensedUI = false,
   readModel,
   showCompleted,
   onAddMilestone,
@@ -360,7 +358,6 @@ export function RoadmapView({
         healthFilter={healthFilter}
         dateWindow={dateWindow}
         archiveVisibility={archiveVisibility}
-        condensedUI={condensedUI}
         hasActiveFilters={hasActiveFilters}
         projects={projects}
         periodLabel={filteredMilestones.length > 0 && months[monthInView] ? formatMonthLabel(months[monthInView].date) : ''}

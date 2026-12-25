@@ -34,7 +34,7 @@ import {
 import { useMcpDiagnostics } from './useMcpDiagnostics.ts';
 import type { AppMainViewsProps } from '../components/views/AppMainViews.tsx';
 import type { AppPanelsProps } from '../components/AppPanels.tsx';
-import type { AppStatusBarProps } from '../components/statuses/AppStatusBar.tsx';
+import { getMcpStatusSummary } from '../utils/statusBar.ts';
 import type { ComponentProps } from 'react';
 import type { AgentsViewState, CalendarViewState, LoopsViewState, PeopleViewState, ProjectsViewState, RoadmapViewState } from './useViewState.ts';
 import { AppSidebar } from '../components/AppSidebar.tsx';
@@ -68,7 +68,6 @@ export interface AppShellState {
   };
   sidebarProps: ComponentProps<typeof AppSidebar>;
   mainViewsProps: AppMainViewsProps;
-  statusBarProps: AppStatusBarProps;
   panelsProps: AppPanelsProps;
   updatePopupProps: ComponentProps<typeof UpdateAvailablePopup>;
   deleteConfirmProps: ComponentProps<typeof DeleteConfirmDialog>;
@@ -100,7 +99,6 @@ export function useAppShell(): AppShellState {
     setSkillFallback,
     setAppearance,
     setCustomScrollbarsEnabled,
-    setCondensedUI,
     mergeWorkspaceSnapshot,
     replaceWorkspaceSnapshot,
     saveMilestone,
@@ -322,6 +320,10 @@ export function useAppShell(): AppShellState {
   const savePeopleState = useCallback((state: PeopleViewState) => saveViewState('people', { ...state }), [saveViewState]);
   const saveAgentsState = useCallback((state: AgentsViewState) => saveViewState('agents', { ...state }), [saveViewState]);
   const openAgents = useCallback(() => switchView('agents'), [switchView]);
+  const connectedApps = useMemo(() => ({
+    status: getMcpStatusSummary({ mcpAgentAccessEnabled: preferences.mcpAgentAccessEnabled, mcpListenerStatus, mcpRestartPending: isMcpRestartPending }),
+    onOpen: () => openPreferences('mcp'),
+  }), [isMcpRestartPending, mcpListenerStatus, openPreferences, preferences.mcpAgentAccessEnabled]);
   const loadStatuses = useMemo(
     () => ({ execution: executionLoadStatusIds, pipeline: pipelineLoadStatusIds }),
     [executionLoadStatusIds, pipelineLoadStatusIds],
@@ -546,7 +548,6 @@ export function useAppShell(): AppShellState {
           customScrollbarsEnabled: preferences.customScrollbarsEnabled,
           skillRoots: repaired.preferences.skillRoots ?? preferences.skillRoots,
           skillFallback: repaired.preferences.skillFallback ?? preferences.skillFallback,
-          condensedUI: repaired.preferences.condensedUI ?? preferences.condensedUI,
           appearance: repaired.preferences.appearance ?? preferences.appearance,
           performanceLoggingEnabled: repaired.preferences.performanceLoggingEnabled ?? preferences.performanceLoggingEnabled,
           cleanupGoalArtifacts: preferences.cleanupGoalArtifacts,
@@ -623,7 +624,7 @@ export function useAppShell(): AppShellState {
         }
       },
       onOpenPreferences: () => openPreferences(),
-      collapsed: sidebarCollapsed ?? preferences.condensedUI,
+      collapsed: sidebarCollapsed ?? false,
       onCollapsedChange: setSidebarCollapsed,
     },
     mainViewsProps: {
@@ -632,6 +633,11 @@ export function useAppShell(): AppShellState {
         viewRefreshKey,
         timelineContainerRef,
         kanbanContainerRef,
+      },
+      notifications: {
+        onOpenTask: handleTaskClick,
+        onMoveTask: handleMoveTask,
+        onAddComment: handleAddTaskComment,
       },
       timeline: {
         timelineInitialScrollLeft: getViewStateSnapshot('timeline').scrollLeft || 0,
@@ -709,6 +715,7 @@ export function useAppShell(): AppShellState {
         loadStatuses,
         agentsInitialState: getViewStateSnapshot('agents') as AgentsViewState,
         onAgentsStateChange: saveAgentsState,
+        connectedApps,
         onAddPerson: handleAddPerson,
         onUpdatePerson: handleUpdatePerson,
         onDeletePerson: handleDeletePerson,
@@ -722,14 +729,6 @@ export function useAppShell(): AppShellState {
       onAddTask: handleAddTaskFromOnboarding,
       onOpenPeople: openAddPerson,
       onOpenAgents: openAgents,
-    },
-    statusBarProps: {
-      tasks,
-      people,
-      mcpAuditLog,
-      mcpAgentAccessEnabled: preferences.mcpAgentAccessEnabled,
-      mcpListenerStatus,
-      mcpRestartPending: isMcpRestartPending,
     },
     panelsProps: {
       dialogs: {
@@ -768,7 +767,6 @@ export function useAppShell(): AppShellState {
         skillRoots: preferences.skillRoots,
         skillFallback: preferences.skillFallback,
         customScrollbarsEnabled: preferences.customScrollbarsEnabled,
-        condensedUI: preferences.condensedUI,
         appearance: preferences.appearance,
         goalPolicy,
         storageMeter,
@@ -836,7 +834,6 @@ export function useAppShell(): AppShellState {
         onSkillFallbackChange: setSkillFallback,
         onAppearanceChange: setAppearance,
         onCustomScrollbarsEnabledChange: setCustomScrollbarsEnabled,
-        onCondensedUIChange: setCondensedUI,
         onGoalPolicyChange: handleGoalPolicyChange,
         onResetGoalPolicy: resetGoalPolicy,
         onUpdateStatusColumn: handleUpdateStatusColumn,

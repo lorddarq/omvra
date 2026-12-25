@@ -1,18 +1,19 @@
 import { AppSidebar } from './components/AppSidebar';
 import { AppMainViews } from './components/views/AppMainViews';
 import { AppPanels } from './components/AppPanels';
-import { AppStatusBar } from './components/statuses/AppStatusBar';
+import { NotificationsProvider, useNotifications } from './components/NotificationsProvider';
 import { DeleteConfirmDialog } from './components/dialogs/DeleteConfirmDialog';
 import { UpdateAvailablePopup } from './components/UpdateAvailablePopup';
 import { useAppShell } from './hooks/useAppShell.ts';
 import { UiLayoutStoreProvider, useUiLayoutStore } from './store/uiLayoutStore.tsx';
 import { WorkspaceStoreProvider, useWorkspaceSelector } from './store/workspaceStore.tsx';
 import { Toaster } from './components/ui/sonner';
+import { SyncNotice } from './components/SyncNotice';
 import { DataFolderDialogs } from './components/dialogs/DataFolderDialogs';
 import { OnboardingDialog } from './components/OnboardingDialog.tsx';
 import { getFirstWindow, persistWhatsNewSeen } from './utils/onboarding.ts';
-import { lazy, Profiler, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import type { Person, ProjectMilestone, Task, TimelineSwimlane } from './types.ts';
+import { lazy, Profiler, Suspense, useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import type { Person, ProjectMilestone, StatusColumn, Task, TimelineSwimlane } from './types.ts';
 import { AgentSessionSupervisorProvider } from './components/AgentSessionSupervisor';
 import { usePerformanceLogging } from './hooks/usePerformanceLogging.ts';
 import { recordReactCommit } from './services/performanceLogging.ts';
@@ -113,9 +114,9 @@ function AppContent({ performanceLoggingEnabled }: { performanceLoggingEnabled: 
   return (
     <>
       <div className="flex h-dvh bg-[var(--omvra-color-surface-canvas)]">
-        <AppSidebar {...appShell.sidebarProps} />
+        <Sidebar {...appShell.sidebarProps} />
         <div className="flex min-w-0 flex-1 flex-col">
-          <main className={`mr-1.5 mt-1.5 flex min-h-0 flex-1 flex-col ${['projects', 'people', 'agents'].includes(appShell.mainViewsProps.currentView)
+          <main className={`my-1.5 mr-1.5 flex min-h-0 flex-1 flex-col ${['notifications', 'projects', 'people', 'agents'].includes(appShell.mainViewsProps.currentView)
             ? '' // Draw their own card, next to their list.
             : 'overflow-hidden rounded-xl border border-[var(--omvra-color-border-divider)] bg-[var(--omvra-color-surface-default)]'}`}>
             {performanceLoggingEnabled ? (
@@ -127,7 +128,6 @@ function AppContent({ performanceLoggingEnabled }: { performanceLoggingEnabled: 
               </Profiler>
             ) : <AppMainViews {...appShell.mainViewsProps} />}
           </main>
-          <AppStatusBar {...appShell.statusBarProps} />
         </div>
         <AppPanels {...appShell.panelsProps} />
         <UpdateAvailablePopup {...appShell.updatePopupProps} />
@@ -135,6 +135,7 @@ function AppContent({ performanceLoggingEnabled }: { performanceLoggingEnabled: 
 
       <DeleteConfirmDialog {...appShell.deleteConfirmProps} />
       <DataFolderDialogs />
+      <SyncNotice />
       <OnboardingChecklist
         tasks={appShell.panelsProps.workspace.tasks}
         people={appShell.panelsProps.workspace.people}
@@ -154,9 +155,18 @@ function AppContent({ performanceLoggingEnabled }: { performanceLoggingEnabled: 
   );
 }
 
-function AppSessions(props: { children: ReactNode; tasks: Task[]; projects: TimelineSwimlane[]; people: Person[]; milestones: ProjectMilestone[] }) {
+function Sidebar(props: ComponentProps<typeof AppSidebar>) {
+  const { needsYou } = useNotifications();
+  return <AppSidebar {...props} needsYou={needsYou} />;
+}
+
+function AppSessions({ children, statusColumns, ...props }: { children: ReactNode; tasks: Task[]; projects: TimelineSwimlane[]; people: Person[]; milestones: ProjectMilestone[]; statusColumns: StatusColumn[] }) {
   const { openPreferences } = useUiLayoutStore();
-  return <AgentSessionSupervisorProvider {...props} onOpenMcpSettings={() => openPreferences('mcp')} />;
+  return (
+    <AgentSessionSupervisorProvider {...props} onOpenMcpSettings={() => openPreferences('mcp')}>
+      <NotificationsProvider tasks={props.tasks} people={props.people} projects={props.projects} statusColumns={statusColumns}>{children}</NotificationsProvider>
+    </AgentSessionSupervisorProvider>
+  );
 }
 
 function AppStoreShell() {
@@ -166,6 +176,7 @@ function AppStoreShell() {
     people,
     tasks,
     milestones,
+    statusColumns,
     performanceLoggingEnabled,
   } = useWorkspaceSelector(state => ({
     hasHydratedCanonicalWorkspace: state.hasHydratedCanonicalWorkspace,
@@ -173,6 +184,7 @@ function AppStoreShell() {
     people: state.people,
     tasks: state.tasks,
     milestones: state.milestones,
+    statusColumns: state.statusColumns,
     performanceLoggingEnabled: state.preferences.performanceLoggingEnabled,
   }), areShallowValuesEqual);
   usePerformanceLogging(performanceLoggingEnabled);
@@ -185,7 +197,7 @@ function AppStoreShell() {
       tasks={tasks}
       milestones={milestones}
     >
-      <AppSessions tasks={tasks} projects={timelineSwimlanes} people={people} milestones={milestones}>
+      <AppSessions tasks={tasks} projects={timelineSwimlanes} people={people} milestones={milestones} statusColumns={statusColumns}>
         <AppContent performanceLoggingEnabled={performanceLoggingEnabled} />
       </AppSessions>
     </UiLayoutStoreProvider>

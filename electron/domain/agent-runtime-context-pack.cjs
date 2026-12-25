@@ -131,6 +131,9 @@ function createAgentRuntimeContextPack({ getEntry, maxEntries = MAX_CONTEXT_ENTR
       contextEntryIds: entryIds,
       entries,
     };
+    // What a person said last, such as the changes they asked for. Agents' own comments are left out.
+    const comments = Array.isArray(snapshot.taskMetadata?.comments) ? snapshot.taskMetadata.comments : [];
+    const latestComment = boundedText(comments.findLast(comment => comment?.author === 'You')?.content, 4_000);
     const profile = pack.executionProfile;
     const text = [
       'Omvra execution contract (bounded, source-linked, and provider-neutral).',
@@ -171,6 +174,7 @@ function createAgentRuntimeContextPack({ getEntry, maxEntries = MAX_CONTEXT_ENTR
       `Description: ${pack.taskDescription || '(no description provided)'}`,
       `Current status: ${pack.taskStatus || 'unknown'}`,
       ...(pack.contributionScope ? [`Assigned scope: ${pack.contributionScope}`] : []),
+      ...(latestComment ? ['Latest comment from the person on this Task (if they ask for changes, those come first):', latestComment] : []),
       'Progress tracking responsibilities:',
       '- Re-read the latest task with tasks.get before changing its notes and again before ending each work run.',
       '- As todo items are completed and verified, check their existing Markdown boxes with tasks.update_description using the latest expected revision, while preserving every other part of the task description.',

@@ -23,10 +23,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { deleteStoredValue, persistJSONWithElectronMirror } from '../utils/storage.ts';
 
-export type ViewType = 'timeline' | 'calendar' | 'kanban' | 'roadmap' | 'projects' | 'people' | 'agents' | 'loops';
+export type ViewType = 'notifications' | 'timeline' | 'calendar' | 'kanban' | 'roadmap' | 'projects' | 'people' | 'agents' | 'loops';
 
 /** Every view that can be opened today. Add a view here when it works, not before. */
-export const VIEW_TYPES: readonly ViewType[] = ['timeline', 'calendar', 'kanban', 'roadmap', 'projects', 'people', 'agents', 'loops'];
+export const VIEW_TYPES: readonly ViewType[] = ['notifications', 'timeline', 'calendar', 'kanban', 'roadmap', 'projects', 'people', 'agents', 'loops'];
 
 /** Names the interface uses for views whose saved name is older. */
 const VIEW_ALIASES: Readonly<Record<string, ViewType>> = { milestones: 'roadmap', workflows: 'loops', goals: 'loops' };
@@ -92,6 +92,8 @@ export interface LoopsViewState {
 }
 
 export type AllViewStates = {
+  /** Always opens on what needs an answer now, so nothing is kept. */
+  notifications: Record<string, never>;
   timeline: TimelineViewState;
   calendar: CalendarViewState;
   kanban: KanbanViewState;
@@ -106,6 +108,7 @@ export type AllViewStates = {
  * Default states for each view.
  */
 export const DEFAULT_STATES: AllViewStates = {
+  notifications: {},
   timeline: {
     scrollLeft: 0,
     collapsedSwimlanes: [],
@@ -146,6 +149,7 @@ export function useViewState(initialView: ViewType = 'timeline', initialStates: 
 
   // Per-view session state (stored in memory, not persisted by default)
   const viewStatesRef = useRef<Record<string, Record<string, any>>>({
+    notifications: {},
     timeline: { ...DEFAULT_STATES.timeline, ...initialStates.timeline },
     calendar: { ...DEFAULT_STATES.calendar, ...initialStates.calendar },
     kanban: { ...DEFAULT_STATES.kanban, ...initialStates.kanban },
@@ -158,6 +162,7 @@ export function useViewState(initialView: ViewType = 'timeline', initialStates: 
 
   useEffect(() => {
     viewStatesRef.current = {
+      notifications: {},
       timeline: { ...DEFAULT_STATES.timeline, ...initialStates.timeline },
       calendar: { ...DEFAULT_STATES.calendar, ...initialStates.calendar },
       kanban: { ...DEFAULT_STATES.kanban, ...initialStates.kanban },
@@ -249,6 +254,7 @@ export function useViewState(initialView: ViewType = 'timeline', initialStates: 
       viewStatesRef.current[view] = { ...DEFAULT_STATES[view] };
     } else {
       viewStatesRef.current = {
+        notifications: {},
         timeline: { ...DEFAULT_STATES.timeline },
         calendar: { ...DEFAULT_STATES.calendar },
         kanban: { ...DEFAULT_STATES.kanban },

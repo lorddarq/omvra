@@ -262,6 +262,7 @@ export function UiLayoutStoreProvider({
   const buildBackupUiState = useCallback(() => ({
     currentView: viewState.currentView,
     viewState: {
+      notifications: {},
       timeline: { ...DEFAULT_STATES.timeline, ...getViewStateSnapshot('timeline') },
       calendar: { ...DEFAULT_STATES.calendar, ...getViewStateSnapshot('calendar') },
       projects: { ...DEFAULT_STATES.projects, ...getViewStateSnapshot('projects') },

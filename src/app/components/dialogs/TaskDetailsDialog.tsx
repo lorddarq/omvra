@@ -136,7 +136,7 @@ export function TaskDetailsDialog({
     assignee.kind === 'agentic' &&
     task.status === 'in-progress'
   );
-  // Same resolved attention as the Agent tasks area; only states that ask for a decision get a notice here.
+  // Same resolved attention as in Notifications; only states that ask for a decision get a notice here.
   const sessionAttention = sessionDock.task?.id === task?.id && sessionDock.attention && SESSION_NOTICE_KINDS.has(sessionDock.attention.kind)
     ? sessionDock.attention
     : undefined;

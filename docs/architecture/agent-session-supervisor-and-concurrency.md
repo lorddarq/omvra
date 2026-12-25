@@ -95,7 +95,7 @@ If a runtime has already been created, the main-process session can continue whi
 
 ### Status-area consequence
 
-The existing `AppStatusBar` rolls up configured people, task assignment, watcher runtime, MCP audit activity, and agent statuses. It does not represent the canonical ACP session registry. Therefore a pill such as `Agents · Unavailable 10` is not a reliable indicator of whether a local ACP session is active, hidden, or resumable.
+The former `AppStatusBar` (removed; sessions now show in Notifications) rolled up configured people, task assignment, watcher runtime, MCP audit activity, and agent statuses. It did not represent the canonical ACP session registry. Therefore a pill such as `Agents · Unavailable 10` was not a reliable indicator of whether a local ACP session is active, hidden, or resumable.
 
 The product needs separate concepts for:
 

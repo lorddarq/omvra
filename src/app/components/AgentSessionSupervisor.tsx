@@ -24,6 +24,7 @@ export interface SessionBinding {
   taskExecution?: { state?: string; batchNumber?: number; reason?: string; updatedAt?: string };
   turn?: AgentRuntimeTurnProjection & { updatedAt?: string };
   updatedAt?: string;
+  capabilities?: Array<{ id: string; support: string }>;
 }
 
 export interface SessionDockItem {
@@ -38,7 +39,7 @@ export interface SessionDockItem {
 export interface SessionProfile { id: string; name: string; integrationMode: string }
 
 const STORAGE_BLOCKED_REASON = 'Omvra couldn’t save the agent’s history, so no new work can start. You can still stop the agent or answer it.';
-const ACTIVE_SESSION_BLOCKED_REASON = 'Another task is using the agent right now. Open it from Agent tasks or wait for it to finish.';
+const ACTIVE_SESSION_BLOCKED_REASON = 'Another task is using the agent right now. Open it from Notifications or wait for it to finish.';
 
 async function readPendingRequest(bindingId: string): Promise<AgentTaskPendingRequest | undefined> {
   const requests = await measurePerformanceOperation('acp', 'supervisor.requests.list', async () => (
@@ -62,7 +63,7 @@ interface AgentSessionRequest {
 interface AgentSessionSupervisorContextValue {
   requestTask: (task: Task, options?: { repositoryFolder?: string; startOnRequest?: boolean }) => void;
   sessionDock: SessionDockProjection;
-  /** Every session that was read, newest first. The dock shows a few of them. */
+  /** Every session that was read, newest first. */
   sessions: SessionDockItem[];
   /** Until this is `ready`, nobody can say what the agents are doing. */
   sessionsStatus: 'loading' | 'ready' | 'failed';
@@ -90,10 +91,8 @@ export interface SessionDockProjection {
   state: AgentRuntimeDockState;
   binding?: SessionBinding;
   task?: Task;
-  historyCount: number;
-  items: SessionDockItem[];
   pendingRequest?: SessionDockItem['pendingRequest'];
-  /** Resolved once here so the Agent tasks area and task details never disagree. */
+  /** Resolved once here so Notifications, Agents and task details never disagree. */
   attention?: AttentionState;
 }
 
@@ -319,7 +318,6 @@ export function AgentSessionSupervisorProvider({ children, tasks, projects, peop
   const historyBinding = newestFirst(bindings.filter(binding => HISTORY_SESSION_STATES.has(binding.state)))[0];
   const dockBinding = activeBinding || readyBinding || historyBinding;
   const dockTask = dockBinding?.scope?.taskId ? tasks.find(task => task.id === dockBinding.scope?.taskId) : undefined;
-  // TODO: cap persisted historical runs in the runtime service; this eight-item UI limit only bounds rendering.
   // Dates are deliberately not consulted: unscheduled tasks are supervised exactly like scheduled ones.
   const attentionFor = useCallback((binding: SessionBinding, task?: Task) => resolveAgentTaskAttention({
     binding,
@@ -331,7 +329,6 @@ export function AgentSessionSupervisorProvider({ children, tasks, projects, peop
     const task = binding.scope?.kind === 'task' ? tasks.find(candidate => candidate.id === binding.scope?.taskId) : undefined;
     return { binding, task, pendingRequest: pendingRequestsByBinding[binding.id], attention: attentionFor(binding, task), profile: profiles.find(profile => profile.id === binding.runtimeProfileId) };
   }), [attentionFor, bindings, newestFirst, pendingRequestsByBinding, profiles, tasks]);
-  const dockItems = useMemo(() => sessions.filter(item => item.task).slice(0, 8), [sessions]);
   const blockedByActiveSession = Boolean(activeBinding && request && activeBinding.scope?.taskId !== request.task.id);
   const blockedReason = blockedByActiveSession ? ACTIVE_SESSION_BLOCKED_REASON : storageBlocked ? STORAGE_BLOCKED_REASON : undefined;
   const dockAttention = useMemo(() => blockedReason
@@ -345,11 +342,9 @@ export function AgentSessionSupervisorProvider({ children, tasks, projects, peop
     state: activeBinding ? activeSessionProjection.dockState : projectAgentRuntimeSession(readyBinding || historyBinding).dockState,
     binding: dockBinding,
     task: dockTask,
-    historyCount: bindings.filter(binding => HISTORY_SESSION_STATES.has(binding.state)).length,
-    items: dockItems,
     pendingRequest: dockBinding ? pendingRequestsByBinding[dockBinding.id] : undefined,
     attention: dockAttention,
-  }), [activeBinding, activeSessionProjection.dockState, bindings, dockAttention, dockBinding, dockItems, dockTask, historyBinding, pendingRequestsByBinding, readyBinding]);
+  }), [activeBinding, activeSessionProjection.dockState, dockAttention, dockBinding, dockTask, historyBinding, pendingRequestsByBinding, readyBinding]);
   const inPlaceTaskId = request?.place === 'agents' ? request.task.id : undefined;
   // Output arrives many times a second and must not redraw the views that use this.
   const value = useMemo(() => ({

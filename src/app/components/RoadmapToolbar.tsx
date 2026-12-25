@@ -20,7 +20,6 @@ interface RoadmapToolbarProps {
   healthFilter: MilestoneHealth | 'all';
   dateWindow: RoadmapDateWindow;
   archiveVisibility: ArchiveVisibility;
-  condensedUI: boolean;
   hasActiveFilters: boolean;
   projects: TimelineSwimlane[];
   /** The month in the middle of the view. Empty while there are no dates to move through. */
@@ -42,7 +41,6 @@ export function RoadmapToolbar({
   healthFilter,
   dateWindow,
   archiveVisibility,
-  condensedUI,
   hasActiveFilters,
   projects,
   periodLabel,
@@ -96,7 +94,7 @@ export function RoadmapToolbar({
           onValueChange={onProjectFilterChange}
           onClear={() => onProjectFilterChange('all')}
         >
-          <SelectItem value="all">{condensedUI ? 'Projects' : 'All projects'}</SelectItem>
+          <SelectItem value="all">All projects</SelectItem>
           {projects.map(project => (
             <SelectItem key={project.id} value={project.id}>
               {project.name}
@@ -111,7 +109,7 @@ export function RoadmapToolbar({
           onValueChange={(value) => onHealthFilterChange(value as MilestoneHealth | 'all')}
           onClear={() => onHealthFilterChange('all')}
         >
-          <SelectItem value="all">{condensedUI ? 'Health' : 'All health'}</SelectItem>
+          <SelectItem value="all">All health</SelectItem>
           {(Object.keys(MILESTONE_HEALTH_VISUALS) as MilestoneHealth[]).map(health => (
             <SelectItem key={health} value={health}>
               {MILESTONE_HEALTH_VISUALS[health].label}
@@ -126,13 +124,13 @@ export function RoadmapToolbar({
           onValueChange={(value) => onDateWindowChange(value as RoadmapDateWindow)}
           onClear={() => onDateWindowChange('all')}
         >
-          <SelectItem value="all">{condensedUI ? 'Dates' : 'All dates'}</SelectItem>
+          <SelectItem value="all">All dates</SelectItem>
           <SelectItem value="30">Next 30 days</SelectItem>
           <SelectItem value="90">Next 90 days</SelectItem>
           <SelectItem value="overdue">Overdue</SelectItem>
         </FilterSelect>
 
-        {hasActiveFilters && !condensedUI ? (
+        {hasActiveFilters ? (
           <Button
             type="button"
             variant="tertiary"

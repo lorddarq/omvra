@@ -8,11 +8,9 @@ import { SettingsCard, SettingsField, SettingsPage, SettingsSwitch } from './Set
 
 interface GeneralSettingsProps {
   appearance: Appearance;
-  condensedUI: boolean;
   customScrollbarsEnabled: boolean;
   markdownAppearance: MarkdownAppearance;
   onAppearanceChange: (appearance: Appearance) => void;
-  onCondensedUIChange: (enabled: boolean) => void;
   onCustomScrollbarsEnabledChange: (enabled: boolean) => void;
   onMarkdownAppearanceChange: (updates: Partial<MarkdownAppearance>) => void;
 }
@@ -39,8 +37,8 @@ const MARKDOWN_GROUPS: Array<{ title: string; rows: MarkdownField[][] }> = [
 const COLOR_FIELDS = new Set<keyof MarkdownAppearance>(['inlineCodeBg', 'inlineCodeColor', 'preformattedBg', 'preformattedColor']);
 
 export function GeneralSettings({
-  appearance, condensedUI, customScrollbarsEnabled, markdownAppearance,
-  onAppearanceChange, onCondensedUIChange, onCustomScrollbarsEnabledChange, onMarkdownAppearanceChange,
+  appearance, customScrollbarsEnabled, markdownAppearance,
+  onAppearanceChange, onCustomScrollbarsEnabledChange, onMarkdownAppearanceChange,
 }: GeneralSettingsProps) {
   const performanceLoggingEnabled = useWorkspaceSelector(state => state.preferences.performanceLoggingEnabled);
   const setPerformanceLoggingEnabled = useWorkspaceSelector(state => state.setPerformanceLoggingEnabled);
@@ -62,7 +60,6 @@ export function GeneralSettings({
               {APPEARANCE_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
             </NativeSelect>
           </div>
-          <SettingsSwitch title="Compact view" description="Show only icons in the sidebar and use smaller filters." checked={condensedUI} onChange={onCondensedUIChange} />
           <SettingsSwitch title="Custom horizontal scrollbars" description="Keep a scrollbar in view in Timeline and Milestones. Turn it off to use the standard one." checked={customScrollbarsEnabled} onChange={onCustomScrollbarsEnabledChange} />
           <SettingsSwitch title="Record speed problems" description="Saves how long things take to a file on this computer. It holds timings only, not your work. Useful when you report a problem." checked={performanceLoggingEnabled} onChange={setPerformanceLoggingEnabled} />
         </div>

@@ -58,9 +58,9 @@ It decides what is sent to each surface. It must not wait for the renderer to ac
 ### Surface projections
 
 - **Modal open:** receives coalesced output bursts and state transitions. Progress text is replaced by the newest snapshot when a newer burst is pending.
-- **Modal hidden/minimized:** receives no ordinary message streaming. It receives only bounded state/attention changes needed by the bottom Agent tasks area and toasts.
+- **Modal hidden/minimized:** receives no ordinary message streaming. It receives only bounded state/attention changes needed by Notifications and toasts.
 - **Modal reopened:** receives one current snapshot, pending request, and bounded activity summary, then resumes burst delivery.
-- **Bottom Agent tasks area:** is the persistent discoverability surface. Its icon/state reflects working, blocked, permission required, failed, or completed attention according to the UI contract. It is not a second event log.
+- **Notifications view:** is the persistent discoverability surface, and the count next to its name in the sidebar says how many items need a person. `src/app/domain/notifications.ts` builds the one list both use: *Needs you* (question, permission, review, failed, blocked, interrupted), *Working now* and *Earlier*. An item leaves *Needs you* when its request is answered or its task moves on, not when it is opened; a failed session nobody went back to moves to *Earlier* after seven days. It keeps no records of its own and is not a second event log. Accepting a review moves the task to a complete column; it accepts no contribution.
 - **Toast queue:** announces meaningful transitions and aggregates ordinary activity. A toast is not emitted for every normalized event.
 
 ### Unscheduled tasks
@@ -128,7 +128,7 @@ The v1 implementation contract below resolves burst bounds, notification preempt
 - Whether permission notifications bypass the normal quiet interval entirely or only preempt lower-priority notifications.
 - Retention duration and redaction rules for durable summaries; the current privacy contract forbids raw prompts, raw responses, transcripts, and hidden reasoning.
 - Whether a future multi-session release needs per-session fairness beyond the current one-active-session rule.
-- Whether the Agent tasks surface should include an explicit unscheduled label or rely on the existing task detail/date presentation.
+- Whether Notifications should include an explicit unscheduled label or rely on the existing task detail/date presentation.
 
 ## Implementation contract v1 (2026-09-25)
 
@@ -146,7 +146,7 @@ Paths below are relative to the repository root; symbol names are the navigation
 | IPC | `electron/main.cjs`: `broadcastAgentRuntimeEvent` sends each payload to every window. `electron/ipc/agent-runtime.cjs` registers commands; `electron/preload.cjs` exposes `sessions.onEvent`; `src/electron.d.ts` currently types a loose `event | binding` envelope. | Introduce typed, bounded delivery envelopes and renderer-scoped subscriptions; ordinary output must not be broadcast to hidden windows. |
 | Supervisor | `src/app/components/AgentSessionSupervisor.tsx`: subscribes globally, polls every 10 seconds, fetches pending requests, keeps an eight-item dock and detects completion through `findNewCompletedTaskRuns`. | Own one renderer subscription/cache and distribute projections to children; keep bounded recovery polling, not native-event interpretation or a second notification scheduler. |
 | Modal | `src/app/components/TaskExecutionAction.tsx`: subscribes while open, retains 100 events, derives output/activity from native event names and refreshes on input. `TaskSessionComposer` and `RuntimePermissionCard` provide controls. | Consume shared projections and request details; preserve explicit runtime controls and negotiated capabilities. |
-| Agent tasks area | `src/app/components/statuses/AppStatusBar.tsx` consumes `sessionDock`; `src/app/utils/agentRuntimeActivity.ts` provides `projectAgentRuntimeSession`. | Reuse the shared status vocabulary and attention styling; cards consume state/attention only, not model output. |
+| Notifications | `src/app/components/NotificationsProvider.tsx` and `views/NotificationsView.tsx` consume `sessions`; `src/app/utils/agentRuntimeActivity.ts` provides `projectAgentRuntimeSession`. | Reuse the shared status vocabulary and attention styling; cards consume state/attention only, not model output. |
 | Toasts | `src/app/utils/agentRuntimeNotifications.ts`: completion recognition uses `turn/completed`; supervisor emits Sonner success, while modal emits start/resume/continue feedback. | Route unsolicited runtime notifications through the main scheduler. Keep direct command feedback local, correlated so it cannot duplicate a scheduled transition. |
 
 Current source and `agent-runtime-session-runner.test.cjs` distinguish provider connection from a turn. The one-active-session product rule means **one in-flight task or Goal-node turn workspace-wide**, including queued, starting, active, waiting-input and cancelling reservations. Idle reusable `ready` sessions may coexist. Delivery subscriptions, hidden panels and history never acquire or release that reservation. Use the runner's existing guard; do not introduce a competing count based on visible panels or connected sessions. Earlier supervisor prose describing every ready session as active does not override this distinction.
@@ -193,7 +193,7 @@ Add `sessions.subscribeDelivery({ bindingId, visible, requestId })`, `sessions.s
 
 ### State and surface behavior
 
-| Situation | Projection / modal | Agent tasks area and notification |
+| Situation | Projection / modal | Notifications view and message |
 | --- | --- | --- |
 | Visible active work | Coalesced output plus state; controls reflect negotiated capabilities | Working; no ordinary progress toast |
 | Hidden or minimized | No ordinary output IPC; ingestion, history and attention continue | Working remains discoverable; eligible attention can notify |
@@ -278,6 +278,6 @@ Main-process delivery is implemented in `electron/services/agent-runtime-deliver
 - Renderer: `src/app/utils/agentRuntimeDelivery.ts` applies envelopes with separate control/output cursors. `AgentSessionSupervisor` owns the single `useAgentRuntimeDelivery` subscription for the supervised binding (reported by `TaskExecutionAction` via `onBindingChange`) and passes the projection to the modal. The subscription lives as long as the binding is supervised; hiding sets `outputSuppressed`, which drops retained text and ignores output/snapshot text until a reopen installs one fresh snapshot, while state/attention keep flowing.
 - The modal's terminal is fed by a separate memory-only path. `electron/domain/agent-terminal.cjs` turns provider messages into bounded lines (text, commands, edits, steps); the runner emits them as `kind: 'terminal'`, which `main.cjs` hands only to this delivery service. They travel in the existing output lane as `rows` and `steps`, under the same coalescing, acknowledgement and visibility rules, and are cleared after 15 minutes or when the session closes. They never reach storage, audit, tasks, notifications, exports or backup, and hidden reasoning is never read.
 - The modal no longer accumulates runtime events: latest response, activity (`projectDeliveryActivity`) and turn completion come from the projection; the legacy channel is used for binding lifecycle only. `refreshSession` keeps one bounded read to extract the latest safe failure class for sign-in/conflict detection and does not retain the events.
-- Agent tasks area and task details share `resolveAgentTaskAttention` (in `agentRuntimeActivity.ts`), computed once by the supervisor as `sessionDock.attention` / `items[].attention`. It adds `permission-required` and `cancelled` attention kinds, applies projection attention for the supervised binding immediately, shows storage failure as blocked, and never lets run completion override governed task status. None of these surfaces read task dates.
+- Notifications and task details share `resolveAgentTaskAttention` (in `agentRuntimeActivity.ts`), computed once by the supervisor as `sessionDock.attention` / `sessions[].attention`. It adds `permission-required` and `cancelled` attention kinds, applies projection attention for the supervised binding immediately, shows storage failure as blocked, and never lets run completion override governed task status. None of these surfaces read task dates.
 
 Deferred: packaged-Electron measurements (step 4); per-delta SQLite event writes remain the runner's storage cost and are bounded by its 256-message / 1 MiB queue. Only the supervised binding has projection attention; other Agent tasks items use binding lifecycle state (still broadcast to hidden windows) until the projection offers a multi-binding control-only subscription.

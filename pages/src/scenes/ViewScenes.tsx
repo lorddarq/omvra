@@ -6,7 +6,7 @@ import { FolderIcon } from '../../../src/app/components/icons/FolderIcon';
 import { ProviderIcon } from '../../../src/app/components/icons/ProviderIcons';
 import { Column, route } from '../../../src/app/components/onboarding/OnboardingScenes';
 import { appear, prog, StoryCursor, StoryPulse, StoryTrace, useStoryClock } from '../../../src/app/components/onboarding/story';
-import { SessionStatusIcon } from '../../../src/app/components/statuses/AppStatusBar';
+import { SessionStatusIcon } from '../../../src/app/components/statuses/SessionStatusIcon';
 import { TaskCard } from '../../../src/app/components/TaskCard';
 import { Badge } from '../../../src/app/components/ui/badge';
 import { Button } from '../../../src/app/components/ui/button';
@@ -167,7 +167,7 @@ export const report: SceneSpec = { Scene: ReportScene, wide: [600, 440], narrow:
 const FOLDER = '/Users/you/Library/Mobile Documents/com~apple~CloudDocs/Omvra';
 
 function Computer({ name, style, state, savedAt, children }: { name: string; style: CSSProperties; state: 'saving' | 'uploaded' | 'waiting'; savedAt: string; children: ReactNode }) {
-  // The words come from the same place as the status bar's.
+  // The words come from the same place as the app's own.
   const folder = describeFolder({ enabled: true, state: 'linked', message: '', path: FOLDER, sync: { state, safeToSwitch: state === 'uploaded', lastSavedAt: savedAt, choices: 0 } })!;
   return (
     <div className="omvra-scene-surface omvra-scene-window omvra-site-lift absolute" style={style}>

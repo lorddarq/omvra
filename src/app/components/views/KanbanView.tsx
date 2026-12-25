@@ -37,7 +37,6 @@ interface KanbanViewProps {
   projects: TimelineSwimlane[];
   people: Person[];
   customScrollbarsEnabled?: boolean;
-  condensedUI?: boolean;
   initialFilters?: KanbanTaskFilters;
   scrollContainerRef?: RefObject<HTMLDivElement | null>;
   initialScrollLeft?: number;
@@ -59,7 +58,6 @@ export function KanbanView({
   projects,
   people,
   customScrollbarsEnabled = true,
-  condensedUI = false,
   initialFilters,
   scrollContainerRef,
   initialScrollLeft = 0,
@@ -211,7 +209,6 @@ export function KanbanView({
         priorityFilterValue={priorityFilterValue}
         assigneeFilterValue={assigneeFilterValue}
         order={order}
-        condensedUI={condensedUI}
         hasActiveFilters={hasActiveFilters}
         activeProjectId={activeFilters.projectId}
         activePriority={activeFilters.priority}

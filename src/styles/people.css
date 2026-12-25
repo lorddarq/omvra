@@ -31,6 +31,8 @@
   font-variant-numeric: tabular-nums;
 }
 .people-pill[data-tone='warning'] { background: var(--omvra-color-feedback-warning-surface); color: var(--omvra-color-feedback-warning); }
+.people-pill[data-tone='info'] { background: var(--omvra-color-feedback-info-surface); color: var(--omvra-color-feedback-info); }
+.people-pill[data-tone='positive'] { background: var(--omvra-color-feedback-positive-surface); color: var(--omvra-color-feedback-positive); }
 .people-pill[data-tone='danger'] { background: var(--omvra-color-feedback-danger-surface); color: var(--omvra-color-feedback-danger); }
 
 /* List */

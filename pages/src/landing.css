@@ -431,6 +431,21 @@
 }
 #landing-rest .rest-wide p { margin-inline: auto; max-width: 52ch; }
 .rest-wide .rest-art { margin-top: 36px; }
+.rest-reasons {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 36px clamp(24px, 4vw, 48px);
+  margin: 48px 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+.rest-reasons h3 { margin: 0; color: #343a4b; font: 600 18px/1.4 geist, sans-serif; }
+#landing-rest .rest-reasons p { margin: 8px 0 0; max-width: 44ch; text-wrap: pretty; }
+#landing-rest .rest-wide .rest-note { margin-top: 44px; max-width: none; font-size: 14px; }
+#landing-rest .rest-note a { display: inline; font: inherit; }
+@media (max-width: 900px) { .rest-reasons { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .rest-reasons { grid-template-columns: minmax(0, 1fr); gap: 28px; margin-top: 36px; } }
 #landing-rest a.rest-label.rest-label {
   display: inline-block;
   width: fit-content;

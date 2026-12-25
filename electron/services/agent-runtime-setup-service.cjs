@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { readDefaults, readProfiles, saveDefaults, saveProfile, validateProfile } = require('../domain/agent-runtime-profile-service.cjs');
+const { checkClaudeModel } = require('../domain/claude-model-names.mjs');
 const { buildRuntimeEnvironment } = require('./agent-runtime-environment.cjs');
 const { persistObservation, probeConnection, runBoundedCliProbe } = require('./agent-runtime-service.cjs');
 
@@ -80,14 +81,18 @@ function checkSignIn(name, authentication, mode) {
     : `${name} doesn’t say if you are signed in. If you aren’t, the task will stop and tell you.`);
 }
 
-function checkModel({ name, modelPreference }, observation) {
+function checkModel({ name, modelPreference, integrationMode }, observation) {
   const models = observation.models || [];
   if (!modelPreference) {
     return check('model', 'passed', `${name} chooses the model`, observation.modelOrMode ? `Its default is ${observation.modelOrMode}.` : 'Nothing to check.');
   }
   if (observation.modelSelection === 'unsupported') return check('model', 'failed', `${name} doesn’t let Omvra choose a model`, 'Use its own default instead.', 'model');
   if (!models.length) return check('model', 'unknown', 'The model can’t be checked', `${name} doesn’t list its models. Work stops with a message if ${modelPreference} isn’t available.`);
-  return models.some(model => model.id === modelPreference)
+  // Claude Code's list is short: it can accept a model that isn't on it.
+  if (integrationMode === 'claude-stream-json-stdio' && checkClaudeModel(modelPreference, models)) {
+    return check('model', 'unknown', `${name} doesn’t list this model`, `Work stops with a message if ${modelPreference} isn’t available.`);
+  }
+  return integrationMode === 'claude-stream-json-stdio' || models.some(model => model.id === modelPreference)
     ? check('model', 'passed', 'Model available', modelPreference)
     : check('model', 'failed', 'This model isn’t available', modelPreference, 'model');
 }

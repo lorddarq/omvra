@@ -140,13 +140,27 @@ test('Claude connection test verifies its native stream-json CLI without consumi
   const store = createStore();
   saveProfile(store, { id: 'claude', name: 'Claude', integrationMode: 'claude-stream-json-stdio', executablePath: '/usr/bin/claude', fixedArgs: ['--setting-sources', 'user,project'], enabled: true });
   saveDefaults(store, { globalProfileId: 'claude', projectProfileIds: {} });
-  let writes = 0;
+  const writes = [];
   const calls = [];
   const resultPromise = testConnection(store, { workspacePath: '/tmp/workspace' }, {
     spawnProcess: (command, args) => {
       assert.equal(command, '/usr/bin/claude');
       calls.push(args);
-      const child = createChild(() => { writes += 1; });
+      const child = createChild(line => {
+        const message = JSON.parse(line);
+        writes.push(message);
+        child.stdout.write(`${JSON.stringify({ type: 'system', subtype: 'init' })}\n${JSON.stringify({ type: 'control_response', response: {
+          subtype: 'success', request_id: message.request_id,
+          response: {
+            account: { email: 'person@example.com' },
+            models: [
+              { value: 'default', resolvedModel: 'claude-opus-5-5[1m]' },
+              { value: 'opus[1m]', resolvedModel: 'claude-opus-5-5[1m]', displayName: 'Opus', description: 'Opus 5.5 with 1M context · Best for everyday tasks' },
+            ],
+          },
+        } })}\n`);
+      });
+      if (args.includes('--input-format')) return child;
       queueMicrotask(() => {
         child.stdout.write(args.includes('--version') ? '2.1.0\n' : 'Usage: claude --print --input-format stream-json --output-format stream-json\n');
         child.emit('exit', 0);
@@ -158,7 +172,13 @@ test('Claude connection test verifies its native stream-json CLI without consumi
   const result = await resultPromise;
 
   assert.equal(result.ok, true);
-  assert.equal(writes, 0);
+  // The only thing sent asks for the models. No message, so no model turn.
+  assert.deepEqual(writes.map(message => [message.type, message.request.subtype]), [['control_request', 'initialize']]);
+  const listing = calls.shift();
+  assert.equal(listing.includes('--strict-mcp-config'), true);
+  assert.equal(listing.at(-1), '{"disableAllHooks":true}');
+  assert.deepEqual(result.observation.models, [{ id: 'opus[1m]', label: 'Opus 5.5 with 1M context', resolved: 'claude-opus-5-5[1m]' }]);
+  assert.equal(JSON.stringify(store.get('omvra.agentRuntimeObservations.v1')).includes('person@example.com'), false);
   assert.deepEqual(calls, [
     ['--setting-sources', 'user,project', '--version'],
     ['--setting-sources', 'user,project', '--help'],

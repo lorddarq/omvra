@@ -153,7 +153,7 @@ A person record may carry `modelPreference`, `providerPreference` (`claude`, `co
 
 1. **Order:** the task's requested model, then the assigned agent, then the connection's preferred model, then the runtime's own default. The connection is itself resolved project first, then app default.
 2. **Another provider:** the agent's model is not sent. The connection's default is used, and automatic start waits until a person has seen the warning. A generic ACP connection counts as a match when it lists the model.
-3. **No model list (Claude):** the model is passed on only when the agent states the Claude provider.
+3. **Claude's list:** a connection check asks Claude Code for its models with the stream-json `initialize` request (`electron/services/claude-model-list.cjs`). It sends no message, keeps hooks and MCP servers off, and stores only model names, never the account details in the same answer. The list is short and Claude Code can accept other names, so an unlisted model is sent with a warning, never replaced or blocked. When the agent states no provider, only a listed model is used. Without a list (older versions, or a profile with its own `--settings`), only the way the name is written is checked.
 4. **What runs:** the chosen model is sent when a session starts. If the runtime reports a different one, the start panel says so. Claude does not report its model at start.
 5. **Continuing:** a resumed task session uses the agent's current settings. Generic ACP has no model field on resume, so the session keeps its model.
 6. **Outside chats over MCP:** MCP gives a server no control over the model of the chat that connects to it. The model is sent in the execution contract as a preference, with a request to name the model used.

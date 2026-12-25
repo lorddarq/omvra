@@ -1,6 +1,8 @@
 // Decides which model a task session runs on: task choice, then the agent, then the
 // connection. The connection is itself resolved project first, then app default.
 
+const { checkClaudeModel, findListedModel } = require('./claude-model-names.mjs');
+
 const PROVIDER_BY_MODE = {
   'claude-stream-json-stdio': 'claude',
   'codex-app-server-stdio': 'codex',
@@ -28,14 +30,21 @@ function chooseModel({ requestedModel, assignee, profile, observation, connectio
   const { model: preferred, provider: preferredProvider } = readAgentPreferences(assignee);
   const connectionProvider = PROVIDER_BY_MODE[profile?.integrationMode] || null;
   const models = Array.isArray(observation?.models) ? observation.models : [];
-  const advertised = model => models.some(item => [item?.id, item?.model].includes(model));
+  const isClaude = connectionProvider === 'claude';
+  const advertised = model => isClaude ? Boolean(findListedModel(model, models)) : models.some(item => [item?.id, item?.model].includes(model));
   const fallback = text(profile?.modelPreference) || observation?.modelOrMode || null;
   const blockers = [];
   const warnings = [];
-  const result = (effective, source, selected = null) => ({ requested, preferred, preferredProvider, effective, source, selected, blockers, warnings });
+  const result = (effective, source, selected = null) => {
+    // Claude Code's list is short and it can accept other models, so an unlisted name is sent with a warning.
+    const typed = selected || text(profile?.modelPreference);
+    const problem = isClaude && effective === typed ? checkClaudeModel(typed, models) : null;
+    if (problem) warnings.push({ code: 'ACP_MODEL_NAME_UNRECOGNIZED', message: `${models.length ? 'Your version of Claude Code doesn’t list the model' : 'Claude Code may not know the model'} “${typed}”.${problem.suggestion ? ` ${problem.reason === 'unlisted' ? 'It offers' : 'Did you mean'} ${problem.suggestion}${problem.reason === 'unlisted' ? '.' : '?'}` : ''}` });
+    return { requested, preferred, preferredProvider, effective, source, selected, blockers, warnings };
+  };
 
   if (requested) {
-    if (connectionChecked && models.length && !advertised(requested)) blockers.push({ code: 'ACP_MODEL_UNSUPPORTED', message: `The agent app doesn’t offer the model “${requested}”.` });
+    if (!isClaude && connectionChecked && models.length && !advertised(requested)) blockers.push({ code: 'ACP_MODEL_UNSUPPORTED', message: `The agent app doesn’t offer the model “${requested}”.` });
     else if (!models.length) warnings.push({ code: 'ACP_MODEL_UNVERIFIED', message: 'The agent app doesn’t list its models, so Omvra checks the model when work starts.' });
     return result(requested, 'task', requested);
   }
@@ -49,12 +58,12 @@ function chooseModel({ requestedModel, assignee, profile, observation, connectio
     const wanted = providerLabel(preferredProvider);
     warnings.push({ code: 'ACP_AGENT_PROVIDER_MISMATCH', message: `${name} prefers ${preferred ? `${preferred} on ${wanted}` : wanted}, but this connection uses ${providerLabel(connectionProvider)}. ${instead}` });
   } else if (preferred) {
-    // Claude publishes no model list, so a stated Claude preference is passed on as written.
-    const unlisted = !models.length && connectionProvider === 'claude' && preferredProvider === 'claude';
+    // A stated Claude preference is passed on as written, listed or not.
+    const unlisted = isClaude && preferredProvider === 'claude';
     if (advertised(preferred) || unlisted) return result(preferred, 'agent', preferred);
     warnings.push({
       code: 'ACP_PERSONA_MODEL_UNAVAILABLE',
-      message: models.length || connectionProvider !== 'claude'
+      message: !isClaude
         ? `${name}’s model "${preferred}" is not offered by this connection. ${instead}`
         : `${name}’s model "${preferred}" has no provider set, so Omvra can’t tell if this connection offers it. ${instead}`,
     });

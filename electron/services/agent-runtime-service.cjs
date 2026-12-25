@@ -8,6 +8,7 @@ const {
   resolveProfile,
 } = require('../domain/agent-runtime-profile-service.cjs');
 const { createNativeRuntimeClient } = require('./agent-runtime-protocol-client.cjs');
+const { listClaudeModels } = require('./claude-model-list.cjs');
 const { buildRuntimeEnvironment } = require('./agent-runtime-environment.cjs');
 
 const ACP_PROTOCOL_VERSION = 1;
@@ -91,6 +92,8 @@ async function probeConnection(profile, workspacePath, options = {}) {
   const observedAt = now();
   if (profile.integrationMode === 'claude-stream-json-stdio') {
     try {
+      // Asked at the same time, so the check takes no longer. It never fails.
+      const listing = listClaudeModels(profile, workspacePath, { spawnProcess, timeoutMs });
       const versionOutput = await runBoundedCliProbe(spawnProcess, profile.executablePath, [...(profile.fixedArgs || []), '--version'], { workspacePath, timeoutMs, runtimeName: 'Claude Code' });
       const helpOutput = await runBoundedCliProbe(spawnProcess, profile.executablePath, [...(profile.fixedArgs || []), '--help'], { workspacePath, timeoutMs, runtimeName: 'Claude Code' });
       const supported = ['--print', '--input-format', '--output-format', 'stream-json'].every(value => helpOutput.includes(value));
@@ -98,7 +101,7 @@ async function probeConnection(profile, workspacePath, options = {}) {
       const observation = {
         availability: 'available', authentication: 'unknown', capabilities: 'supported', implementationName: 'Claude Code',
         adapterVersion: versionOutput.trim().slice(0, 128) || null, providerName: 'anthropic', modelOrMode: null,
-        agentCapabilities: { streamJson: true, sessionResume: true, modelSelection: true }, modelSelection: 'supported', models: [], authMethodCount: 0, observedAt, state: 'ready',
+        agentCapabilities: { streamJson: true, sessionResume: true, modelSelection: true }, modelSelection: 'supported', models: await listing, authMethodCount: 0, observedAt, state: 'ready',
       };
       return { ok: true, state: 'ready', observation };
     } catch (error) {

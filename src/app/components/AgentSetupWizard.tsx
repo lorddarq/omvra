@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { useWorkspaceStore } from '../store/workspaceStore';
+import { CLAUDE_SHORT_NAMES, type ListedModel } from '../utils/modelNames';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { NativeSelect } from './ui/native-select';
@@ -17,8 +18,6 @@ const AGENTS = {
   claude: { name: 'Claude Code', maker: 'From Anthropic', mode: 'claude-stream-json-stdio' },
   other: { name: '', maker: 'OpenCode, or any app that supports ACP (Agent Client Protocol)', mode: 'acp-local-stdio' },
 } as const;
-/** The short names Claude Code accepts for its current models. It does not list them itself. */
-const CLAUDE_MODELS = [{ id: 'opus', label: 'Opus' }, { id: 'sonnet', label: 'Sonnet' }, { id: 'haiku', label: 'Haiku' }];
 
 interface Draft { name: string; location: string; model: string; prompts: string; folder: string; args: string }
 const EMPTY_DRAFT: Draft = { name: '', location: '', model: '', prompts: '', folder: '', args: '' };
@@ -52,7 +51,7 @@ function OpenWizard({ task, defaultFolder = '', onClose, onConnected }: AgentSet
   const [apps, setApps] = useState<AgentSetupApp[] | null>(null);
   const [choice, setChoice] = useState<Choice | null>(null);
   const [draft, setDraft] = useState<Draft>({ ...EMPTY_DRAFT, folder: task?.folder || defaultFolder });
-  const [models, setModels] = useState<Array<{ id: string }>>([]);
+  const [models, setModels] = useState<ListedModel[]>([]);
   const [result, setResult] = useState<AgentSetupResult | null>(null);
   const [checking, setChecking] = useState(false);
   const [finishing, setFinishing] = useState(false);
@@ -63,6 +62,10 @@ function OpenWizard({ task, defaultFolder = '', onClose, onConnected }: AgentSet
   useEffect(() => () => { run.current += 1; }, []);
   const setup = window.electron?.agentRuntime?.setup;
   const agentName = draft.name.trim() || 'the agent';
+  const listedModels = choice === 'claude' && !models.length ? CLAUDE_SHORT_NAMES : models;
+  // A model picked before the app's own list arrived stays chosen.
+  const modelOptions = !draft.model || listedModels.some(model => model.id === draft.model) ? listedModels
+    : [...listedModels, CLAUDE_SHORT_NAMES.find(model => model.id === draft.model) ?? { id: draft.model }];
   const folderFixed = Boolean(task?.folderSource);
   const change = (values: Partial<Draft>) => setDraft(current => ({ ...current, ...values }));
 
@@ -108,8 +111,8 @@ function OpenWizard({ task, defaultFolder = '', onClose, onConnected }: AgentSet
 
   const openSetup = async () => {
     setScreen('setup');
-    // Codex lists its own models, so the list fills in once it answers.
-    if (choice !== 'codex' || models.length || !draft.location) return;
+    // Codex and Claude Code list their own models, so the list fills in once they answer.
+    if (choice === 'other' || models.length || !draft.location) return;
     const current = ++run.current;
     const answer = await setup?.check(payload());
     if (current === run.current) setModels(answer?.value?.observation?.models || []);
@@ -251,7 +254,7 @@ function OpenWizard({ task, defaultFolder = '', onClose, onConnected }: AgentSet
             <label className="omvra-label block" htmlFor="agent-setup-model">Model</label>
             <NativeSelect id="agent-setup-model" value={draft.model} onChange={event => change({ model: event.target.value })}>
               <option value="">{agentName} default</option>
-              {(choice === 'claude' ? CLAUDE_MODELS : models.map(model => ({ id: model.id, label: model.id }))).map(model => <option key={model.id} value={model.id}>{model.label}</option>)}
+              {modelOptions.map(model => <option key={model.id} value={model.id}>{model.label || model.id}</option>)}
             </NativeSelect>
           </div>
           <div className="space-y-2">

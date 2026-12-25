@@ -513,7 +513,8 @@ declare global {
     providerName?: string | null;
     modelOrMode?: string | null;
     agentCapabilities?: Record<string, unknown>;
-    models?: Array<{ id: string; isDefault?: boolean }>;
+    /** `label` and `resolved` (the full name behind a short one) come from Claude Code. */
+    models?: Array<{ id: string; isDefault?: boolean; label?: string; resolved?: string }>;
     modelSelection?: 'supported' | 'unsupported' | 'unknown';
     authMethodCount?: number;
     error?: string;

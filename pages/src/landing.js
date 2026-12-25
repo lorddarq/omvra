@@ -820,3 +820,27 @@ document
   .forEach((slot) =>
     slot.append(document.querySelector(".cta").cloneNode(true)),
   );
+
+// The film downloads only when someone plays it, and shows its poster again at the end.
+{
+  const video = document.querySelector("#film video"),
+    play = document.querySelector("#film button");
+  const rest = () => {
+    video.controls = false;
+    play.hidden = false;
+  };
+  play.addEventListener("click", () => {
+    play.hidden = true;
+    video.controls = true;
+    video.focus({ preventScroll: true });
+    video.play().catch(() => {});
+  });
+  video.addEventListener("ended", () => {
+    if (document.fullscreenElement === video) return;
+    const focused = document.activeElement === video;
+    video.load();
+    rest();
+    if (focused) play.focus({ preventScroll: true });
+  });
+  rest();
+}

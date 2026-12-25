@@ -150,6 +150,28 @@
         ></div
       >
     </main>
+    <div id="film" role="region" aria-labelledby="film-title">
+      <h2 id="film-title">See it in 30 seconds.</h2>
+      <p>Plan the work, hand a task to an agent, and accept the result.</p>
+      <div class="film-frame">
+        <video
+          controls
+          playsinline
+          preload="none"
+          width="2560"
+          height="1440"
+          poster="ui/film-poster.jpg"
+          aria-label="Omvra demo. A task is rescheduled on the Timeline. An agent starts work from a Kanban card, asks for permission and finishes. The result is accepted in Notifications, and Milestones shows how the tasks connect."
+        >
+          <source src="omvra-promo-30s-small.mp4" type="video/mp4" media="(max-width: 800px)" />
+          <source src="omvra-promo-30s.mp4" type="video/mp4" />
+        </video>
+        <button type="button" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l11-6.8a.8.8 0 0 0 0-1.4l-11-6.8a.8.8 0 0 0-1.2.7Z" /></svg>
+          Watch the demo
+        </button>
+      </div>
+    </div>
     <div id="why" data-node-id="1:4163"
       ><div id="agent"></div>
       <h2>Why Omvra?</h2>

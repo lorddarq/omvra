@@ -2789,3 +2789,94 @@ main > aside {
   aspect-ratio: auto;
   transition: none;
 }
+
+/* The 30-second film */
+#film {
+  width: min(1152px, 92%);
+  margin: 96px auto 0;
+  scroll-margin-top: 32px;
+  text-align: center;
+}
+#film h2 {
+  font: 500 48px/1.06 geist;
+  letter-spacing: -2px;
+  margin: 0;
+}
+#film p {
+  max-width: 530px;
+  margin: 20px auto 34px;
+  text-wrap: balance;
+}
+.film-frame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #050506;
+  box-shadow:
+    0 0 0 1px #0000001a,
+    0 24px 60px -20px #1a1c2b59;
+}
+.film-frame video {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.film-frame button {
+  position: absolute;
+  inset: 0;
+  width: max-content;
+  height: 52px;
+  margin: auto;
+  padding: 0 22px 0 18px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 0;
+  border-radius: 12px;
+  background: #fff;
+  color: #252836;
+  font: 600 16px geist;
+  box-shadow: 0 8px 28px #00000073;
+  cursor: pointer;
+}
+.film-frame button[hidden] {
+  display: none;
+}
+/* The whole picture starts the film, not only the label. */
+.film-frame button::after {
+  content: "";
+  position: absolute;
+  inset: -100vmax;
+}
+.film-frame button svg {
+  width: 20px;
+  height: 20px;
+  fill: #e37200;
+}
+.film-frame button:hover {
+  background: #f4f4f5;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .film-frame button {
+    transition: background-color 0.15s ease, scale 0.12s ease-out;
+  }
+  .film-frame button:active {
+    scale: 0.97;
+  }
+}
+@media (max-width: 800px) {
+  #film {
+    margin-top: 64px;
+  }
+  #film h2 {
+    font-size: 38px;
+  }
+  .film-frame {
+    border-radius: 14px;
+  }
+  .film-frame button {
+    height: 46px;
+    font-size: 15px;
+  }
+}

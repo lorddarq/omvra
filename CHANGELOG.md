@@ -2,6 +2,20 @@
 
 All notable changes for Omvra release candidates should be documented in this file.
 
+## 2.0.1 - 2026-12-25
+
+Smaller updates, and update notes you can read.
+
+### Updates
+
+- **Smaller updates:** the app no longer carries files it never uses, so there is less to download when something changes. The first update after a new Mac install, and updates with a new Electron version, are still close to a full download.
+- **Smaller app:** the full Mac download is about 17 MB smaller.
+- **Readable update notes:** the update card shows three highlights and a link to all changes. Settings, Updates shows the full notes with headings and lists. Before, they were one long block of text.
+
+### Linked computers
+
+- **Update Omvra on every linked computer.** One that still runs 1.1.0 can undo changes when both sync at the same moment.
+
 ## 2.0.0 - 2026-12-25
 
 ### New look and wording

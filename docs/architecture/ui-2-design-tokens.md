@@ -126,6 +126,17 @@ Menus, toasts, toggles and tables keep their own small Figma collections, which 
 
 The code has three sizes and the system font today. Task 10 adds Geist.
 
+## Corners
+
+Every rounded part of the app is a squircle (Sorin's decision, 2026-12-25). This goes further than Figma, which smooths controls, menus, dialogs and settings cards but gives task cards, chips, columns, the timeline and the sidebar plain round corners. Circles, pills and corners of 3px or less stay round.
+
+| Use | CSS | Class |
+| --- | --- | --- |
+| Normal parts | `corner-shape: var(--omvra-corner-shape)` with `border-radius: calc(<Figma radius> * var(--omvra-corner-scale))` | `rounded-smooth-[24px]`, or `rounded-sm` to `rounded-2xl` |
+| Radius over a quarter of the height | The same with `--omvra-corner-shape-tight` and `--omvra-corner-scale-tight` | `rounded-tight-[6px]` |
+
+Never set the shape alone: a smoothed Figma corner starts at twice its radius, so the corner would look too tight.
+
 ## Contrast, measured
 
 APCA 0.1.9 (Lc, higher is stronger). Text is measured on the darkest light surface it is used on.

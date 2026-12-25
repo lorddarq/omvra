@@ -38,7 +38,7 @@ export function SettingsPanel({ isOpen, onClose, page, onPageChange, renderPage 
     <Sheet open={isOpen} onOpenChange={open => { if (!open) onClose(); }}>
       <SheetContent
         data-draft-free // Settings save as you go, so newer work may load behind them.
-        className="omvra-settings-sheet !bottom-[var(--omvra-space-window-sheet)] !left-auto !right-[var(--omvra-space-window-sheet)] !top-[var(--omvra-space-window-sheet)] !h-auto !w-[min(650px,calc(100vw-16px))] !translate-x-0 !translate-y-0 gap-0 overflow-hidden rounded-l-[var(--omvra-radius-dialog)] rounded-r-[var(--omvra-radius-sheet)] border-0 bg-card p-2 shadow-[0_2px_8px_rgba(0,0,0,0.10),0_-6px_12px_rgba(0,0,0,0.10),0_14px_28px_rgba(0,0,0,0.10)] sm:max-w-none"
+        className="omvra-settings-sheet !bottom-[var(--omvra-space-window-sheet)] !left-auto !right-[var(--omvra-space-window-sheet)] !top-[var(--omvra-space-window-sheet)] !h-auto !w-[min(650px,calc(100vw-16px))] !translate-x-0 !translate-y-0 gap-0 overflow-hidden rounded-l-[calc(var(--omvra-radius-dialog)*var(--omvra-corner-scale))] rounded-r-[calc(var(--omvra-radius-sheet)*var(--omvra-corner-scale))] border-0 bg-card p-2 shadow-[0_2px_8px_rgba(0,0,0,0.10),0_-6px_12px_rgba(0,0,0,0.10),0_14px_28px_rgba(0,0,0,0.10)] sm:max-w-none"
         overlayClassName="omvra-settings-overlay"
         showClose={false}
         onOpenAutoFocus={event => {

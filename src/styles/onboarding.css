@@ -1,11 +1,11 @@
 .omvra-onboarding-overlay { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / .8); backdrop-filter: blur(12px); }
-.omvra-onboarding-dialog { position: relative; isolation: isolate; display: flex; width: min(820px, 100%); height: min(660px, calc(100dvh - 32px)); flex-direction: column; overflow: hidden; border-radius: 24px; background: #fff; padding: 32px; color: #252a35; box-shadow: 0 24px 60px rgb(0 0 0 / .24), 0 -6px 14px rgb(255 255 255 / .4) inset; }
+.omvra-onboarding-dialog { position: relative; isolation: isolate; display: flex; width: min(820px, 100%); height: min(660px, calc(100dvh - 32px)); flex-direction: column; overflow: hidden; corner-shape: var(--omvra-corner-shape); border-radius: calc(24px * var(--omvra-corner-scale)); background: #fff; padding: 32px; color: #252a35; box-shadow: 0 24px 60px rgb(0 0 0 / .24), 0 -6px 14px rgb(255 255 255 / .4) inset; }
 .omvra-onboarding-dialog::after { position: absolute; inset: 0; z-index: -1; pointer-events: none; content: ''; opacity: .2; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.2'/%3E%3C/svg%3E"); mix-blend-mode: multiply; }
 .omvra-onboarding-gradient { position: absolute; z-index: -2; width: 810px; height: 810px; left: -114px; top: -562px; border-radius: 50%; background: linear-gradient(135deg,#1f2a56,#949faa 38%,#d2bca2 72%,#f1c39a); filter: blur(185px); opacity: .62; }
-.omvra-onboarding-close { position: absolute; right: 20px; top: 20px; z-index: 2; border: 0; background: transparent; color: #76879d; padding: 6px; border-radius: 8px; }
+.omvra-onboarding-close { position: absolute; right: 20px; top: 20px; z-index: 2; border: 0; background: transparent; color: #76879d; padding: 6px; corner-shape: var(--omvra-corner-shape); border-radius: calc(8px * var(--omvra-corner-scale)); }
 .omvra-onboarding-content { display: flex; min-height: 0; flex: 1; flex-direction: column; justify-content: center; gap: 20px; padding: 20px 0; }
 .omvra-onboarding-visual { position: relative; display: grid; min-height: 0; flex: 1; place-items: center; padding-bottom: 32px; }
-.omvra-onboarding-copy code { border-radius: 4px; background: rgb(0 0 0 / .05); padding: 0 4px; font-family: var(--omvra-font-family-mono); font-size: 12.5px; }
+.omvra-onboarding-copy code { corner-shape: var(--omvra-corner-shape); border-radius: calc(4px * var(--omvra-corner-scale)); background: rgb(0 0 0 / .05); padding: 0 4px; font-family: var(--omvra-font-family-mono); font-size: 12.5px; }
 .omvra-onboarding-copy b { color: #3d3d42; font-weight: 600; }
 .omvra-onboarding-chapters { display: flex; align-items: center; gap: 10px; }
 .omvra-onboarding-welcome-mark { display: grid; place-items: center; gap: 18px; color: #76879d; font-size: 14px; }
@@ -20,14 +20,14 @@
 .omvra-onboarding-progress span { width: 20px; height: 4px; border-radius: 4px; background: #e4e0e0; }
 .omvra-onboarding-progress span.is-active { background: #76879d; }
 .omvra-onboarding-actions { display: flex; gap: 8px; }
-.omvra-onboarding-footer > button, .omvra-onboarding-actions button { display: inline-flex; align-items: center; gap: 6px; border-radius: 10px; padding: 8px 12px; font-size: 14px; font-weight: 500; }
+.omvra-onboarding-footer > button, .omvra-onboarding-actions button { display: inline-flex; align-items: center; gap: 6px; corner-shape: var(--omvra-corner-shape); border-radius: calc(10px * var(--omvra-corner-scale)); padding: 8px 12px; font-size: 14px; font-weight: 500; }
 .omvra-onboarding-secondary { border: 1px solid #e4e0e0; background: #fff; color: #667085; }
 .omvra-onboarding-primary { border: 1px solid #76879d; background: #76879d; color: #fff; }
 .omvra-onboarding-footer > button:disabled, .omvra-onboarding-actions button:disabled { visibility: hidden; }
 .omvra-onboarding-actions button:focus-visible, .omvra-onboarding-close:focus-visible { outline: 2px solid #76879d; outline-offset: 2px; }
-.omvra-onboarding-start { display: inline-flex; align-items: center; gap: 6px; margin-top: 18px; border-radius: 10px; padding: 10px 14px; font-weight: 600; }
+.omvra-onboarding-start { display: inline-flex; align-items: center; gap: 6px; margin-top: 18px; corner-shape: var(--omvra-corner-shape); border-radius: calc(10px * var(--omvra-corner-scale)); padding: 10px 14px; font-weight: 600; }
 /* "Let's get you started" checklist — Figma node 1733:25815 (popupGettofirstvalue). */
-.omvra-onboarding-checklist { position: fixed; right: 24px; bottom: 24px; z-index: 60; display: flex; flex-direction: column; gap: 16px; width: min(320px, calc(100vw - 32px)); padding: 16px; overflow: clip; border-radius: 24px; color: light-dark(#404045, var(--omvra-color-text-heading)); background: linear-gradient(180deg, rgb(184 203 217 / .2) 0%, light-dark(rgb(255 255 255 / .2), transparent) 37%), var(--omvra-color-surface-default); box-shadow: 0 4px 12px rgb(0 0 0 / .05), 0 8px 16px 4px rgb(0 0 0 / .05), 0 0 0 1px light-dark(rgb(0 0 0 / .06), var(--omvra-color-border-default)), 0 1px 2px -1px rgb(0 0 0 / .06), 0 2px 4px rgb(0 0 0 / .04); }
+.omvra-onboarding-checklist { position: fixed; right: 24px; bottom: 24px; z-index: 60; display: flex; flex-direction: column; gap: 16px; width: min(320px, calc(100vw - 32px)); padding: 16px; overflow: clip; corner-shape: var(--omvra-corner-shape); border-radius: calc(24px * var(--omvra-corner-scale)); color: light-dark(#404045, var(--omvra-color-text-heading)); background: linear-gradient(180deg, rgb(184 203 217 / .2) 0%, light-dark(rgb(255 255 255 / .2), transparent) 37%), var(--omvra-color-surface-default); box-shadow: 0 4px 12px rgb(0 0 0 / .05), 0 8px 16px 4px rgb(0 0 0 / .05), 0 0 0 1px light-dark(rgb(0 0 0 / .06), var(--omvra-color-border-default)), 0 1px 2px -1px rgb(0 0 0 / .06), 0 2px 4px rgb(0 0 0 / .04); }
 .omvra-onboarding-checklist h2 { margin: 0; font-size: 16px; font-weight: 500; line-height: 24px; }
 .omvra-onboarding-checklist-status { display: grid; gap: 6px; }
 .omvra-onboarding-checklist-status p { margin: 0; color: light-dark(#6a7282, var(--omvra-color-text-secondary)); font-size: 12px; line-height: 16px; }
@@ -36,13 +36,13 @@
 .omvra-onboarding-checklist-progress span.is-done { background: light-dark(#4a850b, var(--omvra-color-indicator-positive)); }
 .omvra-onboarding-checklist ol { display: grid; gap: 8px; margin: 0; padding: 0 0 8px; list-style: none; }
 .omvra-onboarding-checklist li { display: flex; align-items: center; gap: 8px; }
-.omvra-onboarding-check { display: grid; flex: none; place-items: center; width: 16px; height: 16px; border: 1px solid light-dark(rgb(0 0 0 / .15), var(--omvra-color-border-control)); border-radius: 6px; background: var(--omvra-color-surface-default); }
+.omvra-onboarding-check { display: grid; flex: none; place-items: center; width: 16px; height: 16px; border: 1px solid light-dark(rgb(0 0 0 / .15), var(--omvra-color-border-control)); corner-shape: var(--omvra-corner-shape-tight); border-radius: calc(6px * var(--omvra-corner-scale-tight)); background: var(--omvra-color-surface-default); }
 .omvra-onboarding-checklist li.is-done .omvra-onboarding-check { border: 0; background: #4eb145; filter: drop-shadow(0 2px 2px rgb(0 0 0 / .04)) drop-shadow(0 1px 1px rgb(0 0 0 / .06)); }
 .omvra-onboarding-checklist-text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 .omvra-onboarding-checklist-label { overflow: hidden; color: light-dark(#4a4a4f, var(--omvra-color-text-body)); font-size: 13px; font-weight: 500; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
 .omvra-onboarding-checklist li.is-done .omvra-onboarding-checklist-label { color: light-dark(#b0b0b5, var(--omvra-color-text-muted)); text-decoration: line-through; }
 .omvra-onboarding-checklist-detail { color: light-dark(#58585e, var(--omvra-color-text-secondary)); font-size: 12px; line-height: 16px; letter-spacing: .06px; }
-.omvra-onboarding-checklist-continue { position: relative; display: flex; align-items: center; justify-content: center; height: 32px; padding: 4px 12px; border: 0; border-radius: 8px; color: #fff; font-size: 14px; font-weight: 600; background: linear-gradient(180deg, rgb(255 255 255 / .25) 0%, rgb(255 255 255 / 0) 85%), linear-gradient(90deg, #4a850b 0%, #7ac500 100%); box-shadow: 0 2px 2px rgb(0 0 0 / .05), 0 2px 6px rgb(0 0 0 / .1), 0 0 0 1px rgb(35 64 5 / .7), inset 0 1px 0 rgb(255 255 255 / .2), inset 0 0 1px 1px rgb(255 255 255 / .1); cursor: pointer; transition: filter .15s ease, transform .1s ease; }
+.omvra-onboarding-checklist-continue { position: relative; display: flex; align-items: center; justify-content: center; height: 32px; padding: 4px 12px; border: 0; corner-shape: var(--omvra-corner-shape); border-radius: calc(8px * var(--omvra-corner-scale)); color: #fff; font-size: 14px; font-weight: 600; background: linear-gradient(180deg, rgb(255 255 255 / .25) 0%, rgb(255 255 255 / 0) 85%), linear-gradient(90deg, #4a850b 0%, #7ac500 100%); box-shadow: 0 2px 2px rgb(0 0 0 / .05), 0 2px 6px rgb(0 0 0 / .1), 0 0 0 1px rgb(35 64 5 / .7), inset 0 1px 0 rgb(255 255 255 / .2), inset 0 0 1px 1px rgb(255 255 255 / .1); cursor: pointer; transition: filter .15s ease, transform .1s ease; }
 .omvra-onboarding-checklist-continue:hover { filter: brightness(1.05); }
 .omvra-onboarding-checklist-continue:active { transform: scale(.98); }
 .omvra-onboarding-checklist-continue:focus-visible { outline: 2px solid #4a850b; outline-offset: 2px; }

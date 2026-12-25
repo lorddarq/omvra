@@ -1,7 +1,7 @@
 /* EmptyStateCard. A page fills a view. A row sits inside a dialog section or a board. */
 .empty-state { display: flex; align-items: center; color: var(--omvra-color-text-secondary); font-family: var(--omvra-font-family); }
 .empty-state-picture, .empty-state-icon { flex: none; }
-.empty-state-icon { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: 0.625rem; background: var(--omvra-color-surface-control); }
+.empty-state-icon { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; corner-shape: var(--omvra-corner-shape); border-radius: calc(0.625rem * var(--omvra-corner-scale)); background: var(--omvra-color-surface-control); }
 .empty-state-text { min-width: 0; }
 
 .empty-state[data-variant='page'] {
@@ -12,7 +12,7 @@
   padding: 2rem;
   flex-direction: column;
   gap: 2rem;
-  border-radius: var(--omvra-radius-dialog);
+  corner-shape: var(--omvra-corner-shape); border-radius: calc(var(--omvra-radius-dialog) * var(--omvra-corner-scale));
   text-align: center;
 }
 .empty-state[data-variant='page'] .empty-state-title { font: var(--omvra-font-weight-medium) var(--omvra-text-headline-small) var(--omvra-font-family); }
@@ -22,7 +22,7 @@
   flex-wrap: wrap;
   gap: 0.75rem 1rem;
   padding: 0.75rem 0.75rem 0.75rem 1rem;
-  border-radius: var(--omvra-radius-surface);
+  corner-shape: var(--omvra-corner-shape); border-radius: calc(var(--omvra-radius-surface) * var(--omvra-corner-scale));
   background: var(--omvra-color-surface-canvas);
   text-align: left;
 }

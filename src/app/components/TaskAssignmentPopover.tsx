@@ -217,7 +217,7 @@ export function TaskAssignmentPopover({ value, people, onApply, onOpenChange, lo
                 closePopover();
                 window.requestAnimationFrame(() => triggerRef.current?.focus());
               }}
-              className="flex max-h-[min(560px,var(--radix-popover-content-available-height))] w-[min(420px,calc(100vw-32px))] flex-col overflow-hidden rounded-[var(--omvra-radius-dialog)] border-0 p-0 shadow-[var(--omvra-elevation-dialog)]"
+              className="flex max-h-[min(560px,var(--radix-popover-content-available-height))] w-[min(420px,calc(100vw-32px))] flex-col overflow-hidden rounded-smooth-[length:var(--omvra-radius-dialog)] border-0 p-0 shadow-[var(--omvra-elevation-dialog)]"
             >
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
                 <div className="relative space-y-1 pr-8">

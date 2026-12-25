@@ -104,7 +104,7 @@ export function DialogSurfaceSection({
   return (
     <section
       className={cn(
-        'rounded-[24px] border border-ink/6 bg-card/70 p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_10px_24px_rgba(15,23,42,0.05)]',
+        'rounded-smooth-[24px] border border-ink/6 bg-card/70 p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_10px_24px_rgba(15,23,42,0.05)]',
         className,
       )}
       {...props}

@@ -37,7 +37,7 @@
 .projects-row td > span { display: flex; min-width: 0; align-items: center; gap: 0.5rem; white-space: nowrap; }
 .projects-name { display: flex; min-width: 0; align-items: center; gap: 0.625rem; }
 .projects-name button { font: inherit; overflow: hidden; flex: 0 1 auto; cursor: pointer; text-overflow: ellipsis; white-space: nowrap; }
-.projects-name button::after { position: absolute; z-index: 1; inset: 0; border-radius: 0.375rem; content: ''; }
+.projects-name button::after { position: absolute; z-index: 1; inset: 0; corner-shape: var(--omvra-corner-shape); border-radius: calc(0.375rem * var(--omvra-corner-scale)); content: ''; }
 .projects-name button:focus-visible { outline: none; }
 .projects-name button:focus-visible::after { box-shadow: inset var(--omvra-focus-ring); }
 .projects-name > span:last-child:not(:first-child), .projects-health > span:last-child:not(:first-child) { min-width: 0; overflow: hidden; flex: 1 1 0; color: var(--omvra-color-text-secondary); font: var(--omvra-font-weight-medium) var(--omvra-text-description) var(--omvra-font-family); text-overflow: ellipsis; }
@@ -53,7 +53,7 @@
 .projects-all { margin-top: 0.25rem; color: var(--omvra-color-text-secondary); font: var(--omvra-font-weight-medium) var(--omvra-text-body-small) var(--omvra-font-family); }
 .projects-all:focus-visible { outline: none; box-shadow: var(--omvra-focus-ring); }
 .projects-header.projects-header { justify-content: flex-start; gap: 0.625rem; }
-.projects-header h1 { overflow: hidden; flex: 0 1 auto; border-radius: 0.25rem; text-overflow: ellipsis; white-space: nowrap; }
+.projects-header h1 { overflow: hidden; flex: 0 1 auto; corner-shape: var(--omvra-corner-shape); border-radius: calc(0.25rem * var(--omvra-corner-scale)); text-overflow: ellipsis; white-space: nowrap; }
 .projects-header h1:focus-visible { outline: none; box-shadow: var(--omvra-focus-ring); }
 .projects-header p { min-width: 0; overflow: hidden; flex: 1 1 0; color: var(--omvra-color-text-secondary); font: var(--omvra-font-weight-medium) var(--omvra-text-description) var(--omvra-font-family); text-overflow: ellipsis; white-space: nowrap; }
 .projects-header > button { flex: none; }
@@ -75,7 +75,7 @@
 .projects-details-heading { display: flex; align-items: center; justify-content: space-between; }
 .projects-details-heading button, .projects-defaults button { flex: none; }
 .projects-risks li { padding: 0.125rem 0; color: var(--omvra-color-text-body); font: var(--omvra-font-weight-medium) var(--omvra-text-description) var(--omvra-font-family); }
-.projects-milestones button { display: flex; width: calc(100% + 1rem); flex-direction: column; gap: 0.375rem; margin-inline: -0.5rem; padding: 0.5rem; border-radius: 0.5rem; text-align: left; cursor: pointer; }
+.projects-milestones button { display: flex; width: calc(100% + 1rem); flex-direction: column; gap: 0.375rem; margin-inline: -0.5rem; padding: 0.5rem; corner-shape: var(--omvra-corner-shape); border-radius: calc(0.5rem * var(--omvra-corner-scale)); text-align: left; cursor: pointer; }
 .projects-milestones button:hover { background: var(--omvra-color-surface-hover); }
 .projects-milestones button:focus-visible { outline: none; box-shadow: var(--omvra-focus-ring); }
 .projects-milestones .allocation-meter { width: 100%; flex: none; }
@@ -108,7 +108,7 @@
 .allocation-table thead th:nth-child(2) { width: 8%; }
 .allocation-table thead th:nth-child(3) { width: 23%; }
 .allocation-section th { padding: 0.5rem 0 0; }
-.allocation-section th > div { display: flex; align-items: center; gap: 0.625rem; padding-right: 0.75rem; border-radius: 0.5rem; background: var(--omvra-color-surface-subtle); }
+.allocation-section th > div { display: flex; align-items: center; gap: 0.625rem; padding-right: 0.75rem; corner-shape: var(--omvra-corner-shape); border-radius: calc(0.5rem * var(--omvra-corner-scale)); background: var(--omvra-color-surface-subtle); }
 .allocation-section .people-group-toggle { width: auto; min-width: 0; background: transparent; }
 .allocation-section-crew { margin-left: auto; font: var(--omvra-font-weight-medium) var(--omvra-text-description) var(--omvra-font-family); white-space: nowrap; }
 .allocation-section .allocation-split { width: 7.5rem; flex: none; }

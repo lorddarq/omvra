@@ -38,7 +38,7 @@ export function TaskCheckboxControl({
         onChange={(event) => onCheckedChange(event.target.checked)}
         className="peer sr-only"
       />
-      <span className="pointer-events-none rounded-[6px]">
+      <span className="pointer-events-none rounded-tight-[6px]">
         <TaskCheckboxIndicator checked={checked} disabled={disabled} />
       </span>
     </span>

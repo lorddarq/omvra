@@ -4,7 +4,7 @@
     flex-direction: column;
     gap: 12px;
     padding: 16px;
-    border-radius: 24px;
+    corner-shape: var(--omvra-corner-shape); border-radius: calc(24px * var(--omvra-corner-scale));
     background: light-dark(#f6f6f6, var(--omvra-color-surface-muted));
   }
 
@@ -18,7 +18,7 @@
     min-width: 0;
     height: 40px;
     padding: 0 12px;
-    border-radius: 8px;
+    corner-shape: var(--omvra-corner-shape); border-radius: calc(8px * var(--omvra-corner-scale));
     background: var(--omvra-color-surface-default);
     box-shadow: 0 0 0 1px light-dark(#0000000f, #ffffff1a), 0 2px 4px #0000000a;
     font-size: 14px;
@@ -27,7 +27,7 @@
 
   .omvra-data-folder-facts {
     padding: 10px 16px;
-    border-radius: 16px;
+    corner-shape: var(--omvra-corner-shape); border-radius: calc(16px * var(--omvra-corner-scale));
     background: light-dark(#f6f6f6, var(--omvra-color-surface-muted));
     font-size: 12px;
     line-height: 16px;
@@ -45,7 +45,7 @@
     gap: 12px;
     padding: 12px 14px;
     border: 1px solid var(--omvra-color-border-default);
-    border-radius: 12px;
+    corner-shape: var(--omvra-corner-shape); border-radius: calc(12px * var(--omvra-corner-scale));
     background: var(--omvra-color-surface-default);
     cursor: pointer;
   }

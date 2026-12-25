@@ -29,7 +29,7 @@
   align-items: center;
   gap: 0.125rem;
   padding: 0.125rem;
-  border-radius: 0.625rem;
+  corner-shape: var(--omvra-corner-shape-tight); border-radius: calc(0.625rem * var(--omvra-corner-scale-tight));
   background: var(--omvra-color-surface-hover);
 }
 
@@ -317,7 +317,7 @@
   pointer-events: none;
   border: 1px solid color-mix(in srgb, var(--omvra-color-action-primary) 32%, transparent);
   background-color: color-mix(in srgb, var(--omvra-color-action-primary) 8%, transparent);
-  border-radius: 0.5rem;
+  corner-shape: var(--omvra-corner-shape); border-radius: calc(0.5rem * var(--omvra-corner-scale));
   animation: timeline-selection-enter 120ms var(--timeline-ease-out) both;
 }
 
@@ -360,7 +360,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 0.25rem;
+  corner-shape: var(--omvra-corner-shape); border-radius: calc(0.25rem * var(--omvra-corner-scale));
   transition-property: background-color, transform;
   transition-duration: 140ms;
   transition-timing-function: ease;
@@ -425,7 +425,7 @@
   /* Not `hidden`: that would stop the label from following the view. */
   overflow: clip;
   padding: 0 0.875rem;
-  border-radius: 0.5rem;
+  corner-shape: var(--omvra-corner-shape); border-radius: calc(0.5rem * var(--omvra-corner-scale));
   background-image: var(--task-bar-shine);
   box-shadow: var(--timeline-bar-shadow);
   font: var(--omvra-font-weight-medium) var(--omvra-text-body) var(--omvra-font-family);
@@ -466,7 +466,7 @@
   height: 1.125rem;
   align-items: center;
   justify-content: center;
-  border-radius: 0.25rem;
+  corner-shape: var(--omvra-corner-shape); border-radius: calc(0.25rem * var(--omvra-corner-scale));
   background: var(--omvra-color-surface-default);
 }
 
@@ -550,7 +550,7 @@
 .roadmap-sidebar-footer { display: flex; min-width: 0; align-items: center; gap: 0.75rem; }
 .roadmap-sidebar-health { display: inline-flex; flex: none; align-items: center; gap: 0.375rem; color: var(--omvra-color-text-body); font: var(--omvra-font-weight-medium) var(--omvra-text-description) var(--omvra-font-family); }
 .roadmap-sidebar-projects { display: flex; min-width: 0; flex: 1; justify-content: flex-end; gap: 0.25rem; }
-.roadmap-sidebar-project { display: inline-flex; min-width: 0; align-items: center; gap: 0.25rem; padding: 0.125rem 0.5rem; border-radius: var(--omvra-radius-control); background: var(--omvra-color-surface-hover); color: var(--omvra-color-text-secondary); font: var(--omvra-font-weight-medium) var(--omvra-text-description-small) var(--omvra-font-family); }
+.roadmap-sidebar-project { display: inline-flex; min-width: 0; align-items: center; gap: 0.25rem; padding: 0.125rem 0.5rem; corner-shape: var(--omvra-corner-shape-tight); border-radius: calc(var(--omvra-radius-control) * var(--omvra-corner-scale-tight)); background: var(--omvra-color-surface-hover); color: var(--omvra-color-text-secondary); font: var(--omvra-font-weight-medium) var(--omvra-text-description-small) var(--omvra-font-family); }
 
 .milestone-progress { display: flex; height: 0.375rem; gap: 2px; }
 .milestone-progress > span { min-width: 2px; flex: 1 1 0; border-radius: 3px; }
@@ -568,7 +568,7 @@
   gap: 0.375rem;
   padding: 0.1875rem 0.5rem;
   transform: translateX(-50%);
-  border-radius: var(--omvra-radius-control);
+  corner-shape: var(--omvra-corner-shape-tight); border-radius: calc(var(--omvra-radius-control) * var(--omvra-corner-scale-tight));
   background: var(--omvra-color-surface-default);
   box-shadow: var(--omvra-elevation-surface);
   color: var(--omvra-color-text-secondary);
@@ -589,7 +589,7 @@
   align-items: center;
   gap: 0.25rem;
   padding: 0.0625rem 0.375rem;
-  border-radius: 0.25rem;
+  corner-shape: var(--omvra-corner-shape); border-radius: calc(0.25rem * var(--omvra-corner-scale));
   background: var(--omvra-color-surface-default);
   color: var(--omvra-color-feedback-info);
   font: var(--omvra-font-weight-semibold) var(--omvra-text-description-micro) var(--omvra-font-family);

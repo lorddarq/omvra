@@ -73,7 +73,7 @@ export function MilestoneSummaryCard({
     <>
       <section className="space-y-4">
         <h3 className="text-[14px] font-semibold text-[var(--omvra-color-text-secondary)]">Basic Information</h3>
-        <DialogSurfaceSection className="grid grid-cols-1 gap-3 rounded-[12px] border-0 bg-[rgba(113,113,122,0.05)] px-4 py-4 shadow-none sm:grid-cols-2 sm:gap-x-10 sm:gap-y-3">
+        <DialogSurfaceSection className="grid grid-cols-1 gap-3 rounded-smooth-[12px] border-0 bg-[rgba(113,113,122,0.05)] px-4 py-4 shadow-none sm:grid-cols-2 sm:gap-x-10 sm:gap-y-3">
           <div className="space-y-3">
             <div>
               <div className="text-[12px] font-medium text-[var(--omvra-color-text-secondary)]">Projects:</div>
@@ -132,7 +132,7 @@ export function MilestoneSummaryCard({
 
       <section className="space-y-4">
         <h3 className="text-[14px] font-semibold text-[var(--omvra-color-text-secondary)]">Status Composition</h3>
-        <DialogSurfaceSection className="rounded-[12px] border-0 bg-[rgba(113,113,122,0.05)] px-4 py-4 shadow-none">
+        <DialogSurfaceSection className="rounded-smooth-[12px] border-0 bg-[rgba(113,113,122,0.05)] px-4 py-4 shadow-none">
           <MilestoneStatusComposition
             counts={summary.counts}
             totalTasks={summary.totalTasks}

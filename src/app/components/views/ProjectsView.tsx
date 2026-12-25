@@ -342,7 +342,7 @@ function ProjectPage({
   return (
     <div className="people-card">
       <header className="people-toolbar projects-header">
-        <ProjectColorDot project={project} className="size-3 shrink-0 rounded-[4px]" />
+        <ProjectColorDot project={project} className="size-3 shrink-0 rounded-smooth-[4px]" />
         <h1 ref={headingRef} tabIndex={-1} title={project.name}>{project.name}</h1>
         <HealthPill health={report.health} />
         <p title={risks.join('. ')}>{risks[0]}{risks.length > 1 && ` +${risks.length - 1} more`}</p>

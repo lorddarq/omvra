@@ -17,13 +17,13 @@
   align-items: stretch;
   justify-content: center;
   border-color: rgb(147 197 253);
-  border-radius: 0.5rem;
+  corner-shape: var(--omvra-corner-shape); border-radius: calc(0.5rem * var(--omvra-corner-scale));
   background: rgb(59 130 246 / 0.2);
 }
 
 .reserved-slot--kanban-task {
   border-color: rgb(147 197 253);
-  border-radius: 0.5rem;
+  corner-shape: var(--omvra-corner-shape); border-radius: calc(0.5rem * var(--omvra-corner-scale));
   background: rgb(59 130 246 / 0.2);
 }
 
@@ -31,7 +31,7 @@
   position: absolute;
   z-index: 30;
   height: 34px;
-  border-radius: 0.5rem;
+  corner-shape: var(--omvra-corner-shape); border-radius: calc(0.5rem * var(--omvra-corner-scale));
   background: rgb(59 130 246 / 0.3);
   box-shadow:
     0 1px 2px rgb(15 23 42 / 0.08),
@@ -40,6 +40,6 @@
 
 .reserved-slot--timeline-swimlane {
   border-color: rgb(147 197 253);
-  border-radius: 0.375rem;
+  corner-shape: var(--omvra-corner-shape); border-radius: calc(0.375rem * var(--omvra-corner-scale));
   background: rgb(59 130 246 / 0.2);
 }

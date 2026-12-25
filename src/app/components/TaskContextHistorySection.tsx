@@ -94,7 +94,7 @@ export function TaskContextHistorySection({ taskId, expectedRevision = 0 }: Task
       <div aria-live="polite">
         {history.state === 'loading' && history.entries.length === 0 && <div className="omvra-surface px-4 py-5 text-sm text-[var(--omvra-color-text-secondary)]">Loading context history…</div>}
         {history.state === 'unavailable' && <EmptyStateCard compact {...EMPTY_STATES.taskHistoryUnavailable} />}
-        {history.state === 'error' && <div className="rounded-[14px] border border-[#dc2626]/20 bg-[#dc2626]/[0.03] px-4 py-4 text-sm text-[light-dark(#991b1b,var(--omvra-color-feedback-danger))]">{history.error}<Button variant="link" className="ml-2" type="button" onClick={() => void history.refresh()}>Retry</Button></div>}
+        {history.state === 'error' && <div className="rounded-smooth-[14px] border border-[#dc2626]/20 bg-[#dc2626]/[0.03] px-4 py-4 text-sm text-[light-dark(#991b1b,var(--omvra-color-feedback-danger))]">{history.error}<Button variant="link" className="ml-2" type="button" onClick={() => void history.refresh()}>Retry</Button></div>}
         {history.state === 'ready' && history.entries.length === 0 && <EmptyStateCard compact {...EMPTY_STATES.taskHistory} />}
       </div>
 

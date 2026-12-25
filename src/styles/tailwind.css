@@ -1,2 +1,20 @@
 @import 'tailwindcss';
 @source '../**/*.{js,ts,jsx,tsx}';
+
+/* A squircle corner from its Figma radius, such as `rounded-smooth-[24px]`. */
+@utility rounded-smooth-* {
+  corner-shape: var(--omvra-corner-shape);
+  border-radius: calc(--value([length]) * var(--omvra-corner-scale));
+}
+
+/* The same for parts too short for the full curve, such as a tooltip. */
+@utility rounded-tight-* {
+  corner-shape: var(--omvra-corner-shape-tight);
+  border-radius: calc(--value([length]) * var(--omvra-corner-scale-tight));
+}
+
+/* rounded-sm to rounded-2xl are already scaled in theme.css. Circles, pills and hairline corners stay round. */
+@layer utilities {
+  :where([class*='rounded-']) { corner-shape: var(--omvra-corner-shape); }
+  .rounded-full, .rounded-none, .rounded-xs, [class*='rounded-[2px]'], [class*='rounded-[3px]'] { corner-shape: round; }
+}

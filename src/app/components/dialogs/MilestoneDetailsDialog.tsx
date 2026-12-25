@@ -238,7 +238,7 @@ export function MilestoneDetailsDialog({
                   ) : null}
                 </div>
                 {normalizedNotes ? (
-                  <DialogSurfaceSection className={`relative overflow-hidden rounded-[12px] border border-ink/10 bg-card px-4 py-4 shadow-none ${isLongDescription && !isDescriptionExpanded ? 'max-h-[300px]' : ''}`}>
+                  <DialogSurfaceSection className={`relative overflow-hidden rounded-smooth-[12px] border border-ink/10 bg-card px-4 py-4 shadow-none ${isLongDescription && !isDescriptionExpanded ? 'max-h-[300px]' : ''}`}>
                     <MarkdownContent content={normalizedNotes} />
                   </DialogSurfaceSection>
                 ) : (

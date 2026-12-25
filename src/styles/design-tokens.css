@@ -138,6 +138,15 @@
   --omvra-text-terminal: 0.75rem/1.125rem;
   --omvra-text-terminal-small: 0.6875rem/1rem;
 
+  /* Squircle corners, for every rounded part except circles, pills and corners of 3px or less.
+     Figma's smoothed curve starts twice as far from the corner, so the radius is doubled; the
+     exponent makes it pass through the same middle point. Use both together. The tight pair is for
+     parts whose radius is over a quarter of their height, where the full curve does not fit. */
+  --omvra-corner-shape: round;
+  --omvra-corner-scale: 1;
+  --omvra-corner-shape-tight: round;
+  --omvra-corner-scale-tight: 1;
+
   --omvra-radius-control: 0.5rem;
   --omvra-radius-toast: 0.75rem;
   --omvra-radius-textarea: 0.875rem;
@@ -325,4 +334,8 @@ code, kbd, pre, samp {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
   }
+}
+
+@supports (corner-shape: superellipse(2)) {
+  :root { --omvra-corner-shape: superellipse(2.13); --omvra-corner-scale: 2; --omvra-corner-shape-tight: superellipse(1.48); --omvra-corner-scale-tight: 1.333; }
 }

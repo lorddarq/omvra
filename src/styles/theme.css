@@ -83,10 +83,11 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-sm: calc((var(--radius) - 4px) * var(--omvra-corner-scale));
+  --radius-md: calc((var(--radius) - 2px) * var(--omvra-corner-scale));
+  --radius-lg: calc(var(--radius) * var(--omvra-corner-scale));
+  --radius-xl: calc((var(--radius) + 4px) * var(--omvra-corner-scale));
+  --radius-2xl: calc(1rem * var(--omvra-corner-scale));
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);

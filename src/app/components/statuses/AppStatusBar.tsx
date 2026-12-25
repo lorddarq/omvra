@@ -104,7 +104,7 @@ function SessionDockStatus({ sessionDock, onOpen }: { sessionDock: ReturnType<ty
         aria-expanded={expanded}
         aria-label={accessibleLabel}
         title={`${detail}. ${label}`}
-        className="group flex min-h-8 min-w-0 max-w-[calc(100vw-8rem)] items-center gap-2 rounded-lg bg-[light-dark(#f0f2f5,var(--omvra-color-surface-muted))] px-2 py-1 text-left text-[var(--omvra-color-text-secondary)] transition-colors hover:bg-gray-200/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--omvra-color-focus)] focus-visible:ring-offset-1"
+        className="group flex min-h-8 min-w-0 max-w-[calc(100vw-8rem)] items-center gap-2 rounded-tight-[10px] bg-[light-dark(#f0f2f5,var(--omvra-color-surface-muted))] px-2 py-1 text-left text-[var(--omvra-color-text-secondary)] transition-colors hover:bg-gray-200/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--omvra-color-focus)] focus-visible:ring-offset-1"
       >
         <span className={`flex size-4 shrink-0 items-center justify-center rounded-full ${getStatusLedClass(attention)}`} aria-hidden="true">
           <span className="size-2 rounded-full bg-current" />
@@ -119,7 +119,7 @@ function SessionDockStatus({ sessionDock, onOpen }: { sessionDock: ReturnType<ty
       </button>
 
       </PopoverTrigger>
-      <PopoverContent side="top" align="end" sideOffset={8} aria-label="Agent tasks" className="relative w-[min(381px,calc(100vw-2rem))] overflow-hidden rounded-xl border-ink/10 bg-card p-0 shadow-[0_0_1px_1px_rgba(0,0,0,0.1),0_4px_12px_rgba(0,0,0,0.04)]">
+      <PopoverContent side="top" align="end" sideOffset={8} aria-label="Agent tasks" className="relative w-[min(381px,calc(100vw-2rem))] overflow-hidden rounded-smooth-[12px] border-ink/10 bg-card p-0 shadow-[0_0_1px_1px_rgba(0,0,0,0.1),0_4px_12px_rgba(0,0,0,0.04)]">
         <div className="pointer-events-none absolute -left-[200px] top-1/2 size-[220px] -translate-y-1/2 rounded-full bg-[light-dark(#e5d9cf,var(--omvra-color-surface-muted))] blur-[100px]" aria-hidden="true" />
         <div className="relative flex items-center justify-between px-5 pb-4 pt-6">
           <span className="text-sm font-medium tracking-[-0.14px] text-[var(--omvra-color-text-secondary)]">Agent tasks</span>

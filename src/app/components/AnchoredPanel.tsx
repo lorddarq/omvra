@@ -166,7 +166,7 @@ export function AnchoredPanel({
           onSelect={scrollToSection}
           onBack={onBack}
         />
-        <div className="omvra-settings-content relative h-full min-h-0 overflow-hidden rounded-[14px] bg-card shadow-[0_0_1px_rgba(0,0,0,0.20)]">
+        <div className="omvra-settings-content relative h-full min-h-0 overflow-hidden rounded-smooth-[14px] bg-card shadow-[0_0_1px_rgba(0,0,0,0.20)]">
           <div className="pointer-events-none absolute -left-px -right-px -top-px z-10 flex h-[82px] items-start gap-4 bg-gradient-to-b from-card via-card to-card/0 px-8 pt-[17px]">
             <div className="min-w-0 flex-1 truncate text-sm font-semibold leading-[22px] text-[var(--omvra-color-text-secondary)]">
               {title}
@@ -246,7 +246,7 @@ export function AnchoredPanelNav({ groups, activeAnchor, onSelect, onBack }: Anc
                     aria-current={activeAnchor === item.id ? 'true' : undefined}
                     onClick={() => onSelect(item.id)}
                     className={cn(
-                      'flex h-8 w-full items-center gap-2 rounded-xl px-2 text-left text-xs font-medium outline-none transition-colors',
+                      'flex h-8 w-full items-center gap-2 rounded-smooth-[8px] px-2 text-left text-xs font-medium outline-none transition-colors',
                       'omvra-settings-nav-item',
                       'focus-visible:ring-2 focus-visible:ring-[var(--omvra-color-focus)] focus-visible:ring-offset-2',
                       activeAnchor === item.id

@@ -1,85 +1,108 @@
-export interface ParsedUpdateReleaseNotes {
-  items: string[];
-  hasMore: boolean;
-  summary: string | null;
-  rawLines: string[];
+export interface ReleaseNote {
+  /** The words the notes put in bold first, such as the name of a feature. */
+  lead: string | null;
+  text: string;
 }
 
-export function parseUpdateReleaseNotes(
-  releaseNotes: string | null | undefined,
-  options: { maxItems?: number } = {}
-): ParsedUpdateReleaseNotes {
-  if (!releaseNotes) {
-    return {
-      items: [],
-      hasMore: false,
-      summary: null,
-      rawLines: [],
-    };
-  }
+export interface ReleaseNoteSection {
+  title: string | null;
+  notes: ReleaseNote[];
+}
 
-  const maxItems = Number.isFinite(options.maxItems) ? Math.max(1, Number(options.maxItems)) : 3;
-  const sourceLines = releaseNotes
-    .replace(/<p\b[^>]*>([\s\S]*?)<\/p>/gi, '$1')
-    .replace(/<[^>]*>/g, '')
-    .split('\n')
-    .map(line => ({
-      explicitListItem: isExplicitListItem(line),
-      value: normalizeReleaseNoteLine(line),
-    }))
-    .filter(({ value }) => value)
-    .filter(({ value }) => isUsefulReleaseNoteLine(value));
+const LIST_ITEM = /^\s*(?:[-*•]|\d+\.)\s+(.*)$/;
+const HEADING = /^\s*#{1,6}\s+(.*)$/;
+const NOT_NEWS = /^(?:(?:changes|what['’]s new|whats new|release notes?):?|version\s+v?\d[\w.-]*)$/i;
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 
-  const uniqueLines = Array.from(new Map(sourceLines.map(item => [item.value, item])).values());
-  const hasExplicitList = uniqueLines.some(item => item.explicitListItem);
-  const candidateItems = hasExplicitList
-    ? uniqueLines.reduce<string[]>((items, item) => {
-      if (item.explicitListItem || items.length === 0) {
-        items.push(item.value);
-      } else {
-        items[items.length - 1] = `${items[items.length - 1]} ${item.value}`;
-      }
-      return items;
-    }, [])
-    : [uniqueLines.map(item => item.value).join(' ')].filter(Boolean);
-  const items = candidateItems.slice(0, maxItems);
-  const summary = uniqueLines.find(line => !looksLikeListItem(line.value))?.value || items[0] || null;
+/**
+ * Release notes as sections with separate notes. They are written in Markdown, but
+ * the updater gets them from GitHub as HTML, so the structure is read from both.
+ */
+export function parseReleaseNotes(source: string | null | undefined): ReleaseNoteSection[] {
+  const sections: ReleaseNoteSection[] = [];
+  const seen = new Set<string>();
+  let section: ReleaseNoteSection = { title: null, notes: [] };
+  let open: string[] | null = null;
 
-  return {
-    items,
-    hasMore: candidateItems.length > items.length,
-    summary,
-    rawLines: uniqueLines.map(item => item.value),
+  const finishNote = () => {
+    const note = open && toNote(open.join(' '));
+    open = null;
+    if (!note?.text && !note?.lead) return;
+    const key = `${note.lead ?? ''} ${note.text}`;
+    if (NOT_NEWS.test(key.trim()) || seen.has(key)) return;
+    seen.add(key);
+    section.notes.push(note);
   };
+  const finishSection = () => {
+    finishNote();
+    if (section.notes.length > 0) sections.push(section);
+  };
+
+  for (const line of htmlToLines(source ?? '').split('\n')) {
+    const heading = HEADING.exec(line);
+    const item = LIST_ITEM.exec(line);
+    if (heading) {
+      finishSection();
+      const title = plain(heading[1]);
+      section = { title: title && !NOT_NEWS.test(title) ? title : null, notes: [] };
+    } else if (item) {
+      finishNote();
+      open = [item[1]];
+    } else if (!line.trim()) finishNote();
+    else if (NOT_NEWS.test(plain(line))) finishNote();
+    else (open ??= []).push(line.trim());
+  }
+  finishSection();
+  return sections;
 }
 
-function isExplicitListItem(line: string) {
-  return /^\s*(?:[-*•]\s+|\d+\.\s+)/.test(line);
+/**
+ * A few notes for a small space. A list above the first heading is the author's own
+ * choice. Without one: the first note of each section, then the next ones.
+ */
+export function pickHighlights(allSections: ReleaseNoteSection[], count = 3): ReleaseNote[] {
+  const sections = allSections[0]?.title === null ? allSections.slice(0, 1) : allSections;
+  const highlights: ReleaseNote[] = [];
+  const longest = Math.max(0, ...sections.map(section => section.notes.length));
+  for (let index = 0; index < longest; index += 1) {
+    for (const { notes } of sections) {
+      if (highlights.length === count) return highlights;
+      if (notes[index]) highlights.push({ ...notes[index], text: firstSentence(notes[index].text) });
+    }
+  }
+  return highlights;
 }
 
-function normalizeReleaseNoteLine(line: string) {
-  return line
-    .trim()
-    .replace(/^#{1,6}\s*/, '')
-    .replace(/^[-*•]\s*/, '')
-    .replace(/^\d+\.\s*/, '')
-    .replace(/^\[(.+)\]\(.+\)$/, '$1')
-    .replace(/`/g, '')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
-    .trim();
+export function releasePageUrl(version: string) {
+  return `https://github.com/lorddarq/omvra/releases/tag/${encodeURIComponent(`v${version}`)}`;
 }
 
-function looksLikeListItem(line: string) {
-  return /^[A-Z0-9][^.!?]*$/.test(line) || line.length <= 80;
+/** Turns the tags that carry structure into their Markdown, and drops the rest. */
+function htmlToLines(source: string) {
+  return source
+    .replace(/\r\n?/g, '\n')
+    .replace(/<h[1-6]\b[^>]*>\s*/gi, '\n\n## ')
+    .replace(/<li\b[^>]*>\s*(?:<p\b[^>]*>\s*)?/gi, '\n- ')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/?(?:strong|b)>/gi, '**')
+    .replace(/<\/(?:h[1-6]|li|ul|ol|p|div)>/gi, '\n\n')
+    .replace(/<\/?[a-z][^>]*>/gi, '')
+    .replace(/&(?:#(\d+)|#x([\da-f]+)|([a-z]+));/gi, (match, decimal, hex, name) => {
+      if (name) return ENTITIES[name.toLowerCase()] ?? match;
+      const code = decimal ? Number(decimal) : Number.parseInt(hex, 16);
+      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match;
+    });
 }
 
-function isUsefulReleaseNoteLine(line: string) {
-  if (!line) return false;
-  if (/^(changes|what's new|whats new|release notes?)[:]?$/i.test(line)) return false;
-  if (/^version\s+/i.test(line)) return false;
-  return true;
+function toNote(source: string): ReleaseNote {
+  const match = /^\*\*(.+?)\*\*\s*(.*)$/.exec(source.trim());
+  return match ? { lead: plain(match[1]), text: plain(match[2]) } : { lead: null, text: plain(source) };
+}
+
+function plain(source: string) {
+  return source.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*\*|`/g, '').replace(/\s+/g, ' ').trim();
+}
+
+function firstSentence(text: string) {
+  return /^.*?[.!?](?=\s+\p{Lu}|$)/u.exec(text)?.[0] ?? text;
 }

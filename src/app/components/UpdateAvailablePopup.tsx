@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { CircleCheck, FolderOpen, RefreshCw, TriangleAlert, WandSparkles, X } from 'lucide-react';
 import { useAppUpdateState } from '../hooks/useAppUpdateState.ts';
-import { parseUpdateReleaseNotes } from '../utils/updateReleaseNotes.ts';
+import { parseReleaseNotes, pickHighlights, releasePageUrl } from '../utils/updateReleaseNotes.ts';
 import { DialogSurface } from './dialogs/DialogSurface';
+import { ReleaseNoteList } from './ReleaseNotes';
 import { Button } from './ui/button';
 import { Dialog, DialogTitle } from './ui/dialog';
 
@@ -73,7 +74,8 @@ export function UpdateAvailablePopup({ updateChannel, onUpdateChannelChange, onE
   }
   if (status !== 'available' || isAvailableDismissedForSession) return null;
 
-  const highlights = parseUpdateReleaseNotes(updateState.update?.releaseNotes, { maxItems: 3 });
+  const version = updateState.update?.version;
+  const highlights = pickHighlights(parseReleaseNotes(updateState.update?.releaseNotes));
   return (
     <UpdateCard
       tint="warning"
@@ -82,11 +84,9 @@ export function UpdateAvailablePopup({ updateChannel, onUpdateChannelChange, onE
       action={<Button variant="ghost" size="sm" type="button" className="text-[var(--omvra-color-text-accent)]" onClick={() => void handleRemindLater()}>Skip</Button>}
       onClose={close}
     >
-      <p className="font-medium text-[var(--omvra-color-text-body)]">{updateState.update?.version ? `${updateState.update.version} changes:` : 'Changes:'}</p>
-      {highlights.items.length > 0
-        ? <ul className="ml-4 list-disc space-y-0.5">{highlights.items.map(item => <li key={item}>{item}</li>)}</ul>
-        : <p>{highlights.summary || 'Improvements and fixes.'}</p>}
-      {highlights.hasMore && <p>…and more</p>}
+      {version && <p>Version {version}</p>}
+      {highlights.length > 0 ? <ReleaseNoteList notes={highlights} /> : <p>Improvements and fixes.</p>}
+      {version && <Button variant="link" type="button" className="-ml-1.5 self-start justify-self-start" onClick={() => void window.electron?.openExternal?.(releasePageUrl(version))}>See all changes</Button>}
       <Button variant="primary" type="button" className="w-full" onClick={() => { setDownloading(true); void handleUpdatePrimaryAction(); }}>Update now</Button>
     </UpdateCard>
   );

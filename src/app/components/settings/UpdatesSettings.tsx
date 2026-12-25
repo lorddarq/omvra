@@ -1,5 +1,6 @@
 import { useAppUpdateState } from '../../hooks/useAppUpdateState.ts';
-import { parseUpdateReleaseNotes } from '../../utils/updateReleaseNotes.ts';
+import { parseReleaseNotes } from '../../utils/updateReleaseNotes.ts';
+import { ReleaseNoteList } from '../ReleaseNotes';
 import { Button } from '../ui/button';
 import { SettingsCard, SettingsPage } from './SettingsLayout';
 
@@ -21,7 +22,7 @@ export function UpdatesSettings({ updateChannel, onUpdateChannelChange, onExport
   const { status, update, error } = updateState;
   const canDownload = status === 'available';
   const canInstall = status === 'downloaded';
-  const notes = parseUpdateReleaseNotes(update?.releaseNotes, { maxItems: 4 });
+  const sections = parseReleaseNotes(update?.releaseNotes);
 
   return (
     <SettingsPage title="Updates" description="See if there is a new version of Omvra.">
@@ -51,13 +52,12 @@ export function UpdatesSettings({ updateChannel, onUpdateChannelChange, onExport
         )}
       >
         {update && <p className="omvra-hint">Version {update.version}{update.releaseDate ? ` · ${formatUpdateDate(update.releaseDate)}` : ''}</p>}
-        {(notes.summary || notes.items.length > 0) && (
-          <div className="omvra-hint space-y-2">
-            {notes.summary && !notes.items.includes(notes.summary) && <p>{notes.summary}</p>}
-            {notes.items.length > 0 && <ul className="ml-[18px] list-disc space-y-1">{notes.items.map(item => <li key={item}>{item}</li>)}</ul>}
-            {notes.hasMore && <p>There is more in the full release notes.</p>}
-          </div>
-        )}
+        {sections.map(({ title, notes }, index) => (
+          <section key={title ?? index} className="omvra-hint space-y-1.5">
+            {title && <h5 className="font-medium text-[var(--omvra-color-text-heading)]">{title}</h5>}
+            <ReleaseNoteList notes={notes} />
+          </section>
+        ))}
         {error && <p role="alert" className="settings-error">{error}</p>}
         {installBlocked && <p className="omvra-notice omvra-notice--sm omvra-tone-warning">Save a backup before you install this early version.</p>}
         {backupExportedAt && <p className="omvra-notice omvra-notice--sm omvra-tone-positive">Backup saved for this update.</p>}

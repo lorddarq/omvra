@@ -532,7 +532,8 @@ function createWindow() {
     width: 1200,
     height: 800,
     backgroundColor: getWindowBackground(nativeTheme),
-    icon: path.join(__dirname, 'assets', 'icon.png'),
+    // An installed Mac or Windows app has its own icon, so only the others ship this file.
+    ...(!app.isPackaged || process.platform === 'linux' ? { icon: path.join(__dirname, 'assets', 'icon.png') } : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       nodeIntegration: false,
@@ -540,8 +541,8 @@ function createWindow() {
     },
   });
 
-  // Set macOS dock icon at runtime if the .icns file exists
-  if (process.platform === 'darwin') {
+  // During development the Dock would show Electron's icon.
+  if (process.platform === 'darwin' && !app.isPackaged) {
     const dockIconCandidates = [path.join(__dirname, 'assets', 'app.icns'), path.join(__dirname, 'assets', 'icon.icns')];
     try {
       for (const dockIcon of dockIconCandidates) {

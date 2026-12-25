@@ -180,6 +180,8 @@ Authoritative contracts:
 - **Tailwind CSS v4 Vite Plugin**
 - **Electron Builder**: macOS (dmg, pkg), Windows (nsis), Linux (AppImage)
 - **Icons**: generated via `npm run generate:icons` before `dist`
+- **Package contents**: updates download only the changed parts, so keep the package small. `dependencies` holds only the libraries the main process loads (`electron/scripts/packaged-files.test.cjs` checks this). Vite bundles the interface, so its libraries go in `devDependencies`. Tests, build scripts and icons under `electron/` are left out of the package (`build.files`); a file the installed app reads at runtime must not match those exclusions
+- **Electron upgrades** make almost the whole update download again: keep them out of small fix releases, except for security updates
 - App ID: `com.omvra.app`, Product Name: `Omvra`
 
 ## Important Implementation Notes

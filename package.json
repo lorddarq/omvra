@@ -171,6 +171,9 @@
         "nsis"
       ]
     },
+    "nsis": {
+      "artifactName": "${productName}-Setup-${version}.${ext}"
+    },
     "linux": {
       "icon": "electron/assets/icon.png",
       "target": [

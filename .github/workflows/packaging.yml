@@ -313,6 +313,22 @@ jobs:
           name: electron-artifacts-ubuntu-latest
           path: ./artifacts/linux
 
+      # GitHub changes spaces in file names, and an update then fails with "not found".
+      - name: Check that the update files name real downloads
+        shell: bash
+        run: |
+          set -euo pipefail
+          for folder in macos windows linux; do
+            names="$(sed -nE 's/^ *(- )?(url|path): *//p' ./artifacts/"${folder}"/latest*.yml | tr -d "\r'\"" | sort -u)"
+            [[ -n "${names}" ]] || { echo "No update file for ${folder}." >&2; exit 1; }
+            while IFS= read -r name; do
+              if [[ ! -f "./artifacts/${folder}/${name}" || ! "${name}" =~ ^[A-Za-z0-9._-]+$ ]]; then
+                echo "The ${folder} update file names a download that will not exist: ${name}" >&2
+                exit 1
+              fi
+            done <<< "${names}"
+          done
+
       - name: Create or update release metadata
         shell: bash
         env:

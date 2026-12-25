@@ -2,6 +2,14 @@
 
 All notable changes for Omvra release candidates should be documented in this file.
 
+## 2.1.1 - 2026-12-25
+
+Fixes updating on Windows.
+
+### Updates
+
+- **Windows updates work again:** Omvra looked for the new version under the wrong file name, so updating from inside the app failed. If it still fails, download Omvra once from the release page.
+
 ## 2.1.0 - 2026-12-25
 
 Answer your agents and review their work in one place.

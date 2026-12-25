@@ -8,7 +8,7 @@ export function WhatsNewPreview() {
   const first = Number(params.get('step') ?? 0);
   return (
     <TourDialog
-      open id="omvra-whats-new" closeLabel="Close What’s new" eyebrow="What’s new in Omvra" skipLabel="Skip" onClose={() => {}}
+      open id="omvra-whats-new" closeLabel="Close What’s new" eyebrow="What’s new since Omvra 1.0" skipLabel="Skip" onClose={() => {}}
       steps={whatsNewSteps.slice(first)}
       groups={whatsNewGroups.slice(0, whatsNewSteps.length - first)}
       renderScene={({ index, playKey }) => <WhatsNewScene index={index + first} playKey={playKey} freezeAt={freezeAt} />}

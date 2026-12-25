@@ -111,11 +111,54 @@ export function buildNotifications<Session extends SupervisedSession>({ people, 
 
 const groupOf = (kind: NotificationKind): NotificationGroupId => (kind === 'working' || kind === 'earlier' ? kind : 'needs-you');
 
-export function groupNotifications<Item extends NotificationItem>(items: Item[]) {
+export type NotificationPeriod = 'any' | 'today' | 'week' | 'month' | 'older';
+export interface NotificationFilters {
+  query: string;
+  /** A project's id, or one of the values below. */
+  project: string;
+  period: NotificationPeriod;
+}
+export const ALL_PROJECTS = '__all__', NO_PROJECT = '__none__', WORKFLOWS = '__workflows__';
+export const NO_NOTIFICATION_FILTERS: NotificationFilters = { query: '', project: ALL_PROJECTS, period: 'any' };
+export const isFilteringNotifications = ({ query, project, period }: NotificationFilters) => Boolean(query.trim()) || project !== ALL_PROJECTS || period !== 'any';
+
+const placesOf = (item: NotificationItem): string[] => {
+  if (!item.task) return [WORKFLOWS];
+  const ids = getTaskProjectIds(item.task);
+  return ids.length > 0 ? ids : [NO_PROJECT];
+};
+
+function isInPeriod(at: string, period: NotificationPeriod, now: Date): boolean {
+  if (period === 'any') return true;
+  const time = Date.parse(at);
+  if (Number.isNaN(time)) return false;
+  // Whole days here, so "Last 7 days" is today and the six days before it.
+  const startOf = (days: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - days + 1).getTime();
+  if (period === 'older') return time < startOf(30);
+  return time >= startOf(period === 'today' ? 1 : period === 'week' ? 7 : 30);
+}
+
+/** Every word has to be somewhere in the title, agent, project or state. */
+export function filterNotifications<Item extends NotificationItem>(items: Item[], { query, project, period }: NotificationFilters, now: Date): Item[] {
+  const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  return items.filter(item => {
+    const text = `${item.title}\n${item.agentName}\n${item.project ?? ''}\n${item.label}`.toLocaleLowerCase();
+    return words.every(word => text.includes(word)) && (project === ALL_PROJECTS || placesOf(item).includes(project)) && isInPeriod(item.at, period, now);
+  });
+}
+
+/** Only projects with something to show. The chosen one stays, also when its last item leaves. */
+export function notificationProjects(items: NotificationItem[], projects: TimelineSwimlane[], chosen: string): Array<{ id: string; name: string }> {
+  const used = new Set([...items.flatMap(placesOf), chosen]);
+  return [...projects.map(({ id, name }) => ({ id, name })), { id: WORKFLOWS, name: 'Workflows' }, { id: NO_PROJECT, name: 'No project' }].filter(option => used.has(option.id));
+}
+
+/** `total` can be more than the items: the list starts with the latest of what was dealt with. */
+export function groupNotifications<Item extends NotificationItem>(items: Item[], showAll = false) {
   return ([['needs-you', 'Needs you'], ['working', 'Working now'], ['earlier', 'Earlier']] as const)
     .map(([id, label]) => {
       const own = items.filter(item => groupOf(item.kind) === id);
-      return { id, label, items: id === 'earlier' ? own.slice(0, MAX_EARLIER) : own };
+      return { id, label, total: own.length, items: id === 'earlier' && !showAll ? own.slice(0, MAX_EARLIER) : own };
     })
     .filter(group => group.items.length > 0);
 }

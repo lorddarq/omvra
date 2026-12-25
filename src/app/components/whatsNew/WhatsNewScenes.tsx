@@ -4,9 +4,12 @@ import type { TerminalRow, TerminalStep } from '../../utils/agentRuntimeDelivery
 import { describeFolder, folderLabel } from '../../utils/dataFolder';
 import { projectReportSetup } from '../../utils/projectPdfExport';
 import { describeSession, type SessionStateId } from '../../utils/sessionView.ts';
+import { countNeedsYou } from '../../domain/notifications.ts';
+import { AgentSessionSupervisorContext, type AgentSessionSupervisorContextValue } from '../AgentSessionSupervisor';
 import { AppSidebar } from '../AppSidebar';
 import { ReportPreview } from '../dialogs/ReportDialog';
 import { FolderStateIcon } from '../FolderStateIcon';
+import { NotificationsContext } from '../NotificationsProvider';
 import { FolderIcon } from '../icons/FolderIcon';
 import { Column, route, type SceneProps } from '../onboarding/OnboardingScenes';
 import { appear, prog, StoryCursor, StoryPulse, StoryTrace, typed, useStoryClock } from '../onboarding/story';
@@ -16,10 +19,10 @@ import { SessionTerminal } from '../session/SessionTerminal';
 import { TerminalRequest } from '../session/TerminalRequest';
 import { TaskCard } from '../TaskCard';
 import { TaskSessionComposer } from '../TaskSessionComposer';
-import { AgentProfile } from '../views/AgentsView';
 import { CalendarView } from '../views/CalendarView';
+import { NotificationsView } from '../views/NotificationsView';
 import { ProjectPage } from '../views/ProjectsView';
-import { buildSampleWorkspace, PLANNER, SAMPLE_PEOPLE, SAMPLE_PROJECTS } from './sampleWorkspace';
+import { buildSampleNotifications, buildSampleWorkspace, PLANNER, SAMPLE_PEOPLE, SAMPLE_PROJECTS } from './sampleWorkspace';
 import './whats-new-scenes.css';
 
 const noop = () => {};
@@ -99,39 +102,7 @@ export function ProjectReportScene({ playKey, freezeAt }: SceneProps) {
   );
 }
 
-/* ───────────── 3 · An agent profile fills in: its AI, its skills, how it works ───────────── */
-
-/** When the AI, the skills and the instructions are filled in, in ms. */
-const FILLED_AT = [700, 1500, 2300];
-
-export function AgentProfileScene({ playKey, freezeAt }: SceneProps) {
-  const t = useStoryClock(playKey, 3400, freezeAt);
-  const { tasks, statusColumns, agentReport } = useSample();
-  const step = FILLED_AT.filter(at => t >= at).length;
-  const profile = useMemo(() => {
-    const agent = {
-      ...PLANNER,
-      ...(step < 1 && { modelPreference: undefined, providerPreference: undefined }),
-      ...(step < 2 && { preferredSkills: undefined }),
-      ...(step < 3 && { agentInstructions: undefined, agentOperationalInstructions: undefined }),
-    };
-    return (
-      <div className="people-view"><div className="people-card">
-        <AgentProfile
-          entry={{ agent, state: 'idle', badge: null, work: [] }} tasks={tasks} statusColumns={statusColumns} loadStatuses={{ execution: ['in-progress'], pipeline: ['open', 'in-progress'] }}
-          report={agentReport} history="ready" headingRef={{ current: null }} editRef={{ current: null }} onRetry={noop} onEdit={noop} onReport={noop} onDelete={noop}
-        />
-      </div></div>
-    );
-  }, [agentReport, statusColumns, step, tasks]);
-  return (
-    <Stage>
-      <Frame width={880} height={440} scale={0.75}>{profile}</Frame>
-    </Stage>
-  );
-}
-
-/* ───────────── 4 · A live session: watch, answer, steer ───────────── */
+/* ───────────── 3 · A live session: watch, answer, steer ───────────── */
 
 const row = (id: string, content: Omit<Extract<TerminalRow, { kind: 'action' }>, 'id' | 'version' | 'kind'> | { text: string; prompt?: boolean }): TerminalRow => (
   'text' in content ? { id, version: 1, kind: content.prompt ? 'prompt' : 'text', text: content.text } : { id, version: 1, kind: 'action', ...content });
@@ -174,6 +145,35 @@ export function LiveSessionScene({ playKey, freezeAt }: SceneProps) {
         </SessionTerminal>
       </div>
       <StoryCursor t={t} keys={[[1500, 480, 300], [2400, 160, 209, true], [2700, 160, 209]]} />
+    </Stage>
+  );
+}
+
+/* ───────────── 4 · Finished work is accepted, and the next item opens ───────────── */
+
+const NO_SESSIONS: AgentSessionSupervisorContextValue = { requestTask: noop, sessionDock: { state: 'none' }, sessions: [], sessionsStatus: 'ready', openSession: noop, openSessionInPlace: noop, closeInPlace: noop, setInPlaceHost: noop };
+
+export function NotificationsScene({ playKey, freezeAt }: SceneProps) {
+  const t = useStoryClock(playKey, 4000, freezeAt);
+  const { statusColumns } = useSample();
+  const [now] = useState(() => new Date());
+  const accepted = t >= 2000;
+  const value = useMemo(() => {
+    const items = buildSampleNotifications(now, accepted);
+    return { items, needsYou: countNeedsYou(items), now };
+  }, [accepted, now]);
+  const view = useMemo(() => (
+    <AgentSessionSupervisorContext.Provider value={NO_SESSIONS}>
+      <NotificationsContext.Provider value={value}>
+        <AppSidebar currentView="notifications" needsYou={value.needsYou} onViewChange={noop} collapsed onCollapsedChange={noop} onOpenPreferences={noop} />
+        <NotificationsView projects={SAMPLE_PROJECTS} milestones={[]} statusColumns={statusColumns} onOpenTask={noop} onMoveTask={noop} onAddComment={noop} />
+      </NotificationsContext.Provider>
+    </AgentSessionSupervisorContext.Provider>
+  ), [statusColumns, value]);
+  return (
+    <Stage>
+      <Frame width={1100} height={550} scale={0.6} style={{ display: 'flex' }}>{view}</Frame>
+      <StoryCursor t={t} keys={[[500, 330, 200], [1700, 455, 304, true], [2000, 455, 304]]} />
     </Stage>
   );
 }

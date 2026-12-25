@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { CircleAlert, CircleCheck } from 'lucide-react';
+import { CircleAlert, CircleCheck, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatMinutes } from '../../domain/allocationReport';
 import { formatSince } from '../../domain/agents';
-import { describeEnding, describeSince, groupNotifications, splitTaskNotes, statusForStage } from '../../domain/notifications';
-import type { ProjectMilestone, StatusColumn, Task, TaskStatus } from '../../types';
+import {
+  ALL_PROJECTS, countNeedsYou, describeEnding, describeSince, filterNotifications, groupNotifications, isFilteringNotifications, NO_NOTIFICATION_FILTERS, notificationProjects, splitTaskNotes, statusForStage,
+  type NotificationFilters, type NotificationPeriod,
+} from '../../domain/notifications';
+import type { ProjectMilestone, StatusColumn, Task, TaskStatus, TimelineSwimlane } from '../../types';
 import { getMilestoneForTask } from '../../utils/roadmap';
 import { extractTaskCardContent } from '../../utils/taskNotes';
 import { AgentAvatar } from '../AgentAvatar';
 import { useAgentSessionSupervisor, useSessionPeek, type SessionDockItem } from '../AgentSessionSupervisor';
 import { EmptyStateCard } from '../EmptyStateCard';
-import { EMPTY_STATES, nothingNeedsYou } from '../emptyStates';
+import { EMPTY_STATES, nothingNeedsYou, notificationsNoMatch } from '../emptyStates';
+import { FilterSelect } from '../FilterSelect';
 import { MarkdownContent } from '../MarkdownContent';
 import { useNotifications, type AppNotification } from '../NotificationsProvider';
 import type { RuntimePermissionField, RuntimePermissionRequest } from '../RuntimePermissionCard';
@@ -19,6 +23,8 @@ import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { NativeCheckbox } from '../ui/native-checkbox';
+import { SearchInput } from '../ui/search-input';
+import { SelectItem } from '../ui/select';
 import { Textarea } from '../ui/textarea';
 import { moveInList } from '../ViewList';
 
@@ -26,6 +32,7 @@ const MAX_CHECKS = 8;
 const MAX_ASKED = 320;
 const HEADINGS: Partial<Record<AppNotification['kind'], string>> = { review: 'Ready for review' };
 const BADGES = { info: 'info', warning: 'warning', danger: 'destructive', positive: 'positive' } as const;
+const PERIODS: Array<[NotificationPeriod, string]> = [['any', 'Any date'], ['today', 'Today'], ['week', 'Last 7 days'], ['month', 'Last 30 days'], ['older', 'Older']];
 // What someone was typing outlives a look at another view, but not the app.
 const drafts = new Map<string, string>();
 
@@ -36,6 +43,7 @@ function useDraft(key: string): [string, (text: string) => void] {
 }
 
 interface NotificationsViewProps {
+  projects: TimelineSwimlane[];
   milestones: ProjectMilestone[];
   statusColumns: StatusColumn[];
   onOpenTask: (task: Task) => void;
@@ -43,12 +51,18 @@ interface NotificationsViewProps {
   onAddComment: (taskId: string, content: string) => void;
 }
 
-export function NotificationsView({ milestones, statusColumns, onOpenTask, onMoveTask, onAddComment }: NotificationsViewProps) {
+export function NotificationsView({ projects, milestones, statusColumns, onOpenTask, onMoveTask, onAddComment }: NotificationsViewProps) {
   const { items, now } = useNotifications();
   const { sessionsStatus } = useAgentSessionSupervisor();
   const [selectedId, setSelectedId] = useState('');
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const groups = groupNotifications(items);
+  const [filters, setFilters] = useState(NO_NOTIFICATION_FILTERS);
+  const [showAllEarlier, setShowAllEarlier] = useState(false);
+  const change = (next: Partial<NotificationFilters>) => setFilters(current => ({ ...current, ...next }));
+  const clearFilters = () => setFilters(NO_NOTIFICATION_FILTERS);
+  const isFiltering = isFilteringNotifications(filters);
+  // Someone who looks for something gets everything that matches.
+  const groups = groupNotifications(filterNotifications(items, filters, now), isFiltering || showAllEarlier);
   const needsYou = groups.find(group => group.id === 'needs-you')?.items ?? [];
   const working = groups.find(group => group.id === 'working')?.items[0];
   const selected = groups.flatMap(group => group.items).find(item => item.id === selectedId) ?? needsYou[0];
@@ -60,12 +74,13 @@ export function NotificationsView({ milestones, statusColumns, onOpenTask, onMov
 
   return (
     <div className="people-view">
-      {groups.length > 0 && (
+      {items.length > 0 && (
         <nav className="people-list notifications-list" aria-label="Notifications" onKeyDown={moveInList}>
+          <SearchInput className="!h-9" value={filters.query} placeholder="Search notifications" aria-label="Search notifications" onChange={event => change({ query: event.target.value })} />
           <div className="people-list-scroll">
             {groups.map(group => (
               <section key={group.id} aria-labelledby={`notifications-${group.id}`}>
-                <h2 id={`notifications-${group.id}`} className="people-list-heading">{group.label} <span>{group.items.length}</span></h2>
+                <h2 id={`notifications-${group.id}`} className="people-list-heading">{group.label} <span>{group.total}</span></h2>
                 <ul>
                   {group.items.map(item => (
                     <li key={item.id}>
@@ -83,13 +98,29 @@ export function NotificationsView({ milestones, statusColumns, onOpenTask, onMov
                     </li>
                   ))}
                 </ul>
+                {group.total > group.items.length && <Button type="button" variant="link" className="notifications-more" onClick={() => setShowAllEarlier(true)}>Show all {group.total}</Button>}
               </section>
             ))}
+            {groups.length === 0 && <p className="people-no-match" role="status">No notifications match.</p>}
           </div>
         </nav>
       )}
       <div className="people-card">
-        <header className="people-toolbar"><h1 ref={headingRef} tabIndex={-1} className="outline-none">Notifications</h1></header>
+        <header className="people-toolbar">
+          <h1 ref={headingRef} tabIndex={-1} className="outline-none">Notifications</h1>
+          {items.length > 0 && (
+            <div className="notifications-filters">
+              <FilterSelect value={filters.project} label="Project" onValueChange={project => change({ project })}>
+                <SelectItem value={ALL_PROJECTS}>All projects</SelectItem>
+                {notificationProjects(items, projects, filters.project).map(project => <SelectItem key={project.id} value={project.id}>{project.name}</SelectItem>)}
+              </FilterSelect>
+              <FilterSelect value={filters.period} label="Date" onValueChange={period => change({ period: period as NotificationPeriod })}>
+                {PERIODS.map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+              </FilterSelect>
+              {isFiltering && <Button type="button" variant="ghost" size="icon-sm" aria-label="Clear search and filters" title="Clear search and filters" onClick={clearFilters}><X className="size-4" /></Button>}
+            </div>
+          )}
+        </header>
         {selected ? (
           <div className="people-body notifications-body">
             <div key={selected.id} className="notifications-main">
@@ -111,7 +142,9 @@ export function NotificationsView({ milestones, statusColumns, onOpenTask, onMov
           </div>
         ) : (
           <div className="people-empty">
-            {groups.length > 0
+            {isFiltering && items.length > 0
+              ? <EmptyStateCard {...notificationsNoMatch(groups.length > 0, countNeedsYou(items))} onAction={clearFilters} />
+              : groups.length > 0
               ? <EmptyStateCard {...nothingNeedsYou(working && { agent: working.agentName, title: working.title })} />
               : sessionsStatus === 'loading' ? <p role="status" className="omvra-hint">Finding out what your agents are doing…</p> : <EmptyStateCard {...EMPTY_STATES.notifications} />}
           </div>

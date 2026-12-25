@@ -191,7 +191,7 @@ export const AppMainViews = React.memo(function AppMainViews({
     <div className="flex-1 min-h-0 overflow-hidden">
       <React.Suspense fallback={<div className="flex h-full items-center justify-center text-sm text-[var(--omvra-color-text-secondary)]" role="status">Loading…</div>}>
         {currentView === 'notifications' && (
-          <NotificationsView key={`notifications-${frame.viewRefreshKey}`} milestones={milestones} statusColumns={statusColumns} {...notifications} />
+          <NotificationsView key={`notifications-${frame.viewRefreshKey}`} projects={timelineSwimlanes} milestones={milestones} statusColumns={statusColumns} {...notifications} />
         )}
 
         {currentView === 'timeline' && (

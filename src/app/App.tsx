@@ -11,7 +11,7 @@ import { Toaster } from './components/ui/sonner';
 import { SyncNotice } from './components/SyncNotice';
 import { DataFolderDialogs } from './components/dialogs/DataFolderDialogs';
 import { OnboardingDialog } from './components/OnboardingDialog.tsx';
-import { getFirstWindow, persistWhatsNewSeen } from './utils/onboarding.ts';
+import { getFirstWindow, isWhatsNewSeen, persistWhatsNewSeen } from './utils/onboarding.ts';
 import { lazy, Profiler, Suspense, useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import type { Person, ProjectMilestone, StatusColumn, Task, TimelineSwimlane } from './types.ts';
 import { AgentSessionSupervisorProvider } from './components/AgentSessionSupervisor';
@@ -28,7 +28,11 @@ function AppContent({ performanceLoggingEnabled }: { performanceLoggingEnabled: 
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
   const firstWindowHandledRef = useRef(false);
-  const closeOnboarding = useCallback(() => setOnboardingOpen(false), []);
+  const closeOnboarding = useCallback((ledSomewhere: boolean) => {
+    setOnboardingOpen(false);
+    // Not over the first task someone is about to write. Then it waits for the next start.
+    if (!ledSomewhere) void isWhatsNewSeen().then(seen => { if (!seen) setWhatsNewOpen(true); });
+  }, []);
   const closeWhatsNew = useCallback(() => { void persistWhatsNewSeen(); setWhatsNewOpen(false); }, []);
 
   useEffect(() => {
@@ -38,10 +42,7 @@ function AppContent({ performanceLoggingEnabled }: { performanceLoggingEnabled: 
       if (cancelled || firstWindowHandledRef.current) return;
       firstWindowHandledRef.current = true;
       if (first === 'whats-new') setWhatsNewOpen(true);
-      if (first !== 'onboarding') return;
-      // Everything is new to a new user, so the tour is enough.
-      void persistWhatsNewSeen();
-      setOnboardingOpen(true);
+      if (first === 'onboarding') setOnboardingOpen(true);
     });
     return () => { cancelled = true; };
   }, [appShell.isHydrated]);

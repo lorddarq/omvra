@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { getFirstWindow, persistOnboardingStatus, persistWhatsNewSeen } from './onboarding.ts';
+import { getFirstWindow, isWhatsNewSeen, persistOnboardingStatus, persistWhatsNewSeen } from './onboarding.ts';
 
 const utilsDirectory = dirname(fileURLToPath(import.meta.url));
 
@@ -25,13 +25,16 @@ function useEmptyStorage(entries: Record<string, unknown> = {}) {
   return values;
 }
 
-test('a new user gets the tour, and never What’s new after it', async () => {
+test('a new user gets the tour first, and What’s new once after it', async () => {
   const values = useEmptyStorage();
   assert.equal(await getFirstWindow(), 'onboarding');
-  await persistWhatsNewSeen();
   assert.equal(await getFirstWindow(), 'onboarding', 'an unfinished tour comes back');
   await persistOnboardingStatus('dismissed');
+  assert.equal(await getFirstWindow(), 'whats-new');
+  assert.equal(await isWhatsNewSeen(), false);
+  await persistWhatsNewSeen();
   assert.equal(await getFirstWindow(), null);
+  assert.equal(await isWhatsNewSeen(), true);
   assert.deepEqual(JSON.parse(values.get('omvra.onboarding.v1')!), { version: 2, status: 'dismissed' });
 });
 

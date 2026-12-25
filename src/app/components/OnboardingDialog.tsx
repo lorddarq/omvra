@@ -6,12 +6,13 @@ import { pickDataFolder } from '../hooks/useDataFolder.ts';
 import { persistOnboardingStatus } from '../utils/onboarding.ts';
 import { Button } from './ui/button';
 
-export function OnboardingDialog({ open, onClose, onStartFirstTask }: { open: boolean; onClose: () => void; onStartFirstTask: () => void }) {
+/** `onClose` says whether the tour led somewhere: to a first task or an existing workspace. */
+export function OnboardingDialog({ open, onClose, onStartFirstTask }: { open: boolean; onClose: (ledSomewhere: boolean) => void; onStartFirstTask: () => void }) {
   const [client, setClient] = useState<AgentClient>('claude-desktop');
-  const leave = (finished = false) => { void persistOnboardingStatus(finished ? 'completed' : 'dismissed'); onClose(); };
-  const startFirstTask = () => { leave(); onStartFirstTask(); };
+  const leave = (finished: boolean, ledSomewhere = false) => { void persistOnboardingStatus(finished ? 'completed' : 'dismissed'); onClose(ledSomewhere); };
+  const startFirstTask = () => { leave(false, true); onStartFirstTask(); };
   const openExistingWorkspace = async () => {
-    if (await pickDataFolder().catch(() => false)) leave();
+    if (await pickDataFolder().catch(() => false)) leave(false, true);
   };
   return (
     <TourDialog
@@ -27,7 +28,7 @@ export function OnboardingDialog({ open, onClose, onStartFirstTask }: { open: bo
           {window.electron?.workspaceFolder && <button type="button" className="omvra-onboarding-secondary" onClick={() => { void openExistingWorkspace(); }}>Open an existing workspace folder</button>}
         </div>
       )}
-      onClose={leave}
+      onClose={finished => leave(finished)}
     />
   );
 }

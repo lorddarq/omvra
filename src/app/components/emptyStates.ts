@@ -176,6 +176,18 @@ export const EMPTY_STATES = {
   },
 } satisfies Record<string, EmptyStateMessage>;
 
+/** Notifications when a search or filter hides what needs an answer. `hidden` is how many still do. */
+export function notificationsNoMatch(hasMatches: boolean, hidden: number): EmptyStateMessage {
+  return {
+    picture: 'tasks-small',
+    title: hasMatches ? 'Nothing here needs you' : 'No notifications match',
+    description: hidden > 0
+      ? `${hidden} ${hidden === 1 ? 'item needs' : 'items need'} you outside your search and filters.`
+      : hasMatches ? 'Pick one on the left to read it.' : 'Change the search or filters to bring notifications back.',
+    actionLabel: 'Clear filters',
+  };
+}
+
 /** Notifications when everything was answered. `working` is an agent that is busy right now. */
 export function nothingNeedsYou(working?: { agent: string; title: string }): EmptyStateMessage {
   return {

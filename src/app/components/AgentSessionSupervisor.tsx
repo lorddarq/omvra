@@ -60,7 +60,7 @@ interface AgentSessionRequest {
   requestId: number;
 }
 
-interface AgentSessionSupervisorContextValue {
+export interface AgentSessionSupervisorContextValue {
   requestTask: (task: Task, options?: { repositoryFolder?: string; startOnRequest?: boolean }) => void;
   sessionDock: SessionDockProjection;
   /** Every session that was read, newest first. */
@@ -105,7 +105,7 @@ type AgentSessionSupervisorGlobal = typeof globalThis & {
 // Vite can refresh this module while preserving mounted children. Keep the
 // context identity stable so those children do not lose access to the provider.
 const agentSessionSupervisorGlobal = globalThis as AgentSessionSupervisorGlobal;
-const AgentSessionSupervisorContext = agentSessionSupervisorGlobal.__omvraAgentSessionSupervisorContext
+export const AgentSessionSupervisorContext = agentSessionSupervisorGlobal.__omvraAgentSessionSupervisorContext
   || (agentSessionSupervisorGlobal.__omvraAgentSessionSupervisorContext = createContext<AgentSessionSupervisorContextValue | null>(null));
 const AgentSessionLauncherContext = agentSessionSupervisorGlobal.__omvraAgentSessionLauncherContext
   || (agentSessionSupervisorGlobal.__omvraAgentSessionLauncherContext = createContext<AgentSessionLauncherContextValue | null>(null));

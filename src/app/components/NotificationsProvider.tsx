@@ -7,9 +7,10 @@ import type { Person, StatusColumn, Task, TimelineSwimlane } from '../types';
 import { useAgentSessionSupervisor, type SessionDockItem } from './AgentSessionSupervisor';
 
 export type AppNotification = NotificationItem<SessionDockItem>;
-interface NotificationsValue { items: AppNotification[]; needsYou: number; now: Date }
+export interface NotificationsValue { items: AppNotification[]; needsYou: number; now: Date }
 
-const NotificationsContext = createContext<NotificationsValue>({ items: [], needsYou: 0, now: new Date() });
+/** Exported for What's new, which shows the view with made-up work. */
+export const NotificationsContext = createContext<NotificationsValue>({ items: [], needsYou: 0, now: new Date() });
 
 export const useNotifications = () => useContext(NotificationsContext);
 

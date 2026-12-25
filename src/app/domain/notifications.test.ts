@@ -3,7 +3,7 @@ import test from 'node:test';
 import type { GoalRecord, Person, StatusColumn, Task, TimelineSwimlane } from '../types.ts';
 import { resolveAgentTaskAttention } from '../utils/agentRuntimeActivity.ts';
 import type { SupervisedSession } from './agents.ts';
-import { buildNotifications, countNeedsYou, describeEnding, describeSince, groupNotifications, splitTaskNotes, statusForStage } from './notifications.ts';
+import { buildNotifications, countNeedsYou, describeEnding, describeSince, filterNotifications, groupNotifications, NO_NOTIFICATION_FILTERS, NO_PROJECT, notificationProjects, splitTaskNotes, statusForStage, WORKFLOWS, type NotificationFilters } from './notifications.ts';
 
 const now = new Date(2026, 11, 24, 12);
 const ago = (hours: number) => new Date(now.getTime() - hours * 3_600_000).toISOString();
@@ -73,4 +73,36 @@ test('the handover is told apart from what was asked', () => {
   const notes = 'Make it reconnect.\n\n<!-- MCP_COMPLETION_START -->\n### Agent Completion\n- It reconnects now.\n<!-- MCP_COMPLETION_END -->';
   assert.deepEqual(splitTaskNotes(notes), { asked: 'Make it reconnect.', handover: 'It reconnects now.' });
   assert.deepEqual(splitTaskNotes(undefined), { asked: '', handover: '' });
+});
+
+test('search, project and date narrow the list together', () => {
+  const goals = [{ id: 'g', title: 'Weekly report', elements: [{ id: 'e', assigneeId: 'edgar' }] }] as unknown as GoalRecord[];
+  const items = build(
+    [session('1', undefined, 'ready', 'waiting-input', { scope: { kind: 'goal-node', taskId: undefined, goalId: 'g', goalElementId: 'e' }, request: 'input' })],
+    [task('Fix login', '177', { mcpUpdatedAt: ago(2) }), task('Login page', '177', { mcpUpdatedAt: ago(5 * 24), projectIds: ['web', 'desk'] }), task('Old menu', '177', { mcpUpdatedAt: ago(40 * 24), projectIds: [] })],
+    goals,
+  );
+  const found = (filters: Partial<NotificationFilters>) => filterNotifications(items, { ...NO_NOTIFICATION_FILTERS, ...filters }, now).map(item => item.title);
+  assert.equal(found({}).length, 4);
+  assert.deepEqual(found({ query: ' LOGIN  ted ' }), ['Fix login', 'Login page']);
+  assert.deepEqual(found({ query: 'question' }), ['Weekly report']);
+  assert.deepEqual([found({ project: 'web' }), found({ project: NO_PROJECT }), found({ project: WORKFLOWS })], [['Login page'], ['Old menu'], ['Weekly report']]);
+  assert.deepEqual([found({ period: 'today' }), found({ period: 'week' }), found({ period: 'older' })], [['Weekly report', 'Fix login'], ['Weekly report', 'Fix login', 'Login page'], ['Old menu']]);
+  assert.deepEqual(found({ query: 'login', project: 'desk', period: 'today' }), ['Fix login']);
+  const names = (chosen: string) => notificationProjects(items, [...projects, { id: 'gone', name: 'Unused', color: '' }] as TimelineSwimlane[], chosen).map(option => option.name);
+  assert.deepEqual(names('x'), ['Desktop', 'Workflows', 'No project']);
+  assert.deepEqual(names('gone'), ['Desktop', 'Unused', 'Workflows', 'No project']);
+});
+
+test('dates count whole days', () => {
+  const at = (days: number, hour: number) => new Date(2026, 11, 24 - days, hour).toISOString();
+  const items = build([], [['a', at(0, 0)], ['b', at(1, 23)], ['c', at(6, 0)], ['d', at(7, 23)], ['e', at(29, 0)], ['f', at(30, 23)]].map(([id, mcpUpdatedAt]) => task(id, '177', { mcpUpdatedAt })));
+  const found = (period: NotificationFilters['period']) => filterNotifications(items, { ...NO_NOTIFICATION_FILTERS, period }, now).map(item => item.title).join('');
+  assert.deepEqual([found('today'), found('week'), found('month'), found('older')], ['a', 'abc', 'abcde', 'f']);
+});
+
+test('earlier work starts with the latest ten and says how many there are', () => {
+  const items = build([], Array.from({ length: 14 }, (_, index) => task(`t${index}`, 'done', { completedAt: ago(index + 1) })));
+  const sizes = (showAll: boolean) => groupNotifications(items, showAll).map(group => [group.items.length, group.total]);
+  assert.deepEqual([sizes(false), sizes(true)], [[[10, 14]], [[14, 14]]]);
 });

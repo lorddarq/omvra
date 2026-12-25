@@ -11,7 +11,7 @@ export function HelpSettings({ onReplayOnboarding, onShowWhatsNew }: { onReplayO
   return (
     <SettingsPage title="Help" description="Learn the basics and find answers.">
       <SettingsCard tone="plain" title="Welcome tour" description="A two-minute walk through the basics." control={<Button type="button" variant="tertiary" onClick={onReplayOnboarding} aria-label="Start the welcome tour">Start tour</Button>} />
-      <SettingsCard tone="plain" title="What’s new" description="See the main features of this release again." control={<Button type="button" variant="tertiary" onClick={onShowWhatsNew} aria-label="Show what’s new">Show</Button>} />
+      <SettingsCard tone="plain" title="What’s new" description="See the main features since Omvra 1.0 again." control={<Button type="button" variant="tertiary" onClick={onShowWhatsNew} aria-label="Show what’s new">Show</Button>} />
 
       <SettingsCard title="Guides" description="Longer guides, on GitHub. Some parts are technical.">
         {helpContent.resources.length === 0 ? <p className="omvra-hint">No guides here yet.</p> : (

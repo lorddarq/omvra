@@ -1,10 +1,11 @@
 // Made-up work for the What's new pictures. It is only ever passed to components as props:
 // nothing here reads or writes the person's own workspace.
 import { swimlanes } from '../../constants/swimlanes.ts';
-import { buildAgentsReport } from '../../domain/agents.ts';
 import { calculateFigures, type WorkHistory } from '../../domain/figures.ts';
+import { buildNotifications } from '../../domain/notifications.ts';
 import { buildProjectReport } from '../../domain/projects.ts';
 import type { Person, ProjectMilestone, Task, TimelineSwimlane } from '../../types.ts';
+import { resolveAgentTaskAttention } from '../../utils/agentRuntimeActivity.ts';
 import { startOfWeek, toLocalISODate } from '../../utils/date.ts';
 import { addCalendarDays } from '../../utils/timeSurface.ts';
 
@@ -66,6 +67,27 @@ export function buildSampleWorkspace(today: Date) {
   return {
     tasks, statusColumns,
     projectReport: buildProjectReport({ ...shared, project: SAMPLE_PROJECTS[0], figures, history: 'ready' })!,
-    agentReport: buildAgentsReport({ ...shared, agentId: PLANNER.id, figures, history: 'ready', work: history }),
   };
+}
+
+/** Two finished tasks, one that is still going, and one from before. `accepted` moves the first one on. */
+export function buildSampleNotifications(now: Date, accepted: boolean) {
+  const ago = (minutes: number) => new Date(now.getTime() - minutes * 60_000).toISOString();
+  const task = (id: string, title: string, status: string, assigneeId: string, extra: Partial<Task>): Task => ({ id, title, status: status as Task['status'], assigneeId, projectIds: ['launch'], ...extra });
+  const handover = (asked: string, did: string) => `${asked}\n\n<!-- MCP_COMPLETION_START -->\n### Agent Completion\n- ${did}\n<!-- MCP_COMPLETION_END -->`;
+  const brief = task('brief', 'Prepare launch brief', 'in-progress', 'planner', {});
+  const tasks = [
+    task('faq', 'Draft pricing FAQ', accepted ? 'done' : 'under-review', 'reviewer', {
+      mcpUpdatedAt: ago(4), completedAt: accepted ? ago(0) : undefined,
+      notes: handover('Answer the questions people ask before they buy.\n\n- [x] Cover refunds\n- [x] Keep each answer short', 'The FAQ answers the eight most common questions, each in two sentences.'),
+    }),
+    task('names', 'Compare product names', 'under-review', 'planner', { mcpUpdatedAt: ago(26), notes: handover('Find three names that are easy to say.', 'Three names are ready, with the reasons for each.') }),
+    brief,
+    task('press', 'Update press kit', 'done', 'reviewer', { completedAt: ago(26 * 60) }),
+  ];
+  const binding = { id: 'sample', state: 'ready', updatedAt: ago(9), scope: { kind: 'task', taskId: 'brief' }, turn: { id: 'turn', state: 'active' } };
+  return buildNotifications({
+    people: SAMPLE_PEOPLE, tasks, projects: SAMPLE_PROJECTS, statusColumns: swimlanes, goals: [], attempts: [], now,
+    sessions: [{ binding, task: brief, attention: resolveAgentTaskAttention({ binding, taskStatus: brief.status }) }],
+  });
 }

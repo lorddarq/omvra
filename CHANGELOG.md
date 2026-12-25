@@ -2,6 +2,37 @@
 
 All notable changes for Omvra release candidates should be documented in this file.
 
+## 2.0.0 - 2026-12-25
+
+### New look and wording
+
+- **What's new** shows a short tour of the main 2.0 features once after you update. Open it again from Settings, Help.
+- **Plain wording** throughout the app: labels, Help, empty states and error messages. Workflows and their steps now go by the same names everywhere.
+- **New app icon and logo.**
+- **Smoother corners** on cards, buttons, menus and dialogs.
+- **First-run guide** has a refreshed design and clearer steps.
+
+### Two computers (Data folder, Beta)
+
+- **Faster syncing:** Omvra saves a copy 3 seconds after your last change, and at once when you leave the window or quit.
+- **Clear status:** the status bar says what was saved and where. It says "Synced with iCloud" only when macOS confirms the upload. Version 1.1.0 could never confirm it.
+- **Shared preferences:** automatic archiving, workload columns, missing-skill behavior and Markdown style now travel with the workspace. All other preferences stay on each computer.
+
+**Update Omvra on every linked computer.** One that still runs 1.1.0 can still undo changes, as described under Fixes.
+
+### Agents
+
+- **Session preview** shows the last lines of an agent session, and whether it needs you, without opening it.
+
+### Fixes
+
+- Keep later changes when both computers sync at the same moment. Before, a reopened task could return to Done, and a deleted task could come back.
+- Add up time logged on both computers when the amounts are equal, or when it is the first time logged on a task. Totals that are already wrong are not changed.
+- Count logged time once when Omvra stops while loading a copy.
+- Keep new tasks visible on a filtered Kanban board. They now get the project and assignee you filtered by.
+- Shorten long names in dropdowns so they no longer overflow, and give the Status field more room.
+- Say clearly when workflow limits were reset after restoring a backup.
+
 ## 1.1.0 - 2026-12-25
 
 ### Planning and navigation

@@ -6,7 +6,7 @@ Plan task 9 (`task-29e83074-29d0-4730-ac1c-18d4bfa9bd6e`), gaps D1 to D5. Tested
 
 - **One computer: safe.** 568 random kills plus 8 kills of the packaged app lost no saved change.
 - **Switching from one computer to the other: safe.** Sorin's two linked computers work, and ten switches through real iCloud Drive lost nothing.
-- **Working on both computers at the same time: safe after two fixes.** Both bugs below are fixed in the working copy, not in a release. Version 1.1.0 still has them.
+- **Working on both computers at the same time: safe after two fixes.** Both bugs below are fixed in 2.0.0. Version 1.1.0 still has them.
 - **Leaks: none found.**
 
 **Recommendation:** release the fixes, and update both computers: one that still runs 1.1.0 can still combine wrongly. Sorin decides whether the folder feature leaves Beta.
@@ -62,11 +62,11 @@ The JSON file is still the default until Sorin approves the move to the database
 
 ## Not tested, and not promised
 
-- **The two fixes in the packaged app, or on two real computers.** They were tested with the crash test and the automated tests. The packaged checks ran before the fixes.
+- **Both computers combining at the same moment, on two real computers.** The crash test and the automated tests cover it. The packaged checks passed again with the fixes, but they switch from one computer to the other.
 - **Windows, Linux, and iCloud for Windows.**
 - **Dropbox, OneDrive, Google Drive, Syncthing.** The app names only iCloud Drive. In other folders it never says "uploaded" or "safe to switch".
 - **Losing power.** Killing the app is not the same: the system still finishes its writes. The database asks the disk to confirm each save.
-- **A release build with Apple's signature.** The packaged app was built from commit `eaa619a` with a local signature. Its upload helper worked: macOS confirmed the upload after 6.3 s.
+- **A release build with Apple's signature.** The packaged app was built from commit `eaa619a`, and again from `6182a39` with the fixes, with a local signature. Its upload helper worked: macOS confirmed the upload after 6.3 s.
 
 ## For Sorin, on the second computer
 

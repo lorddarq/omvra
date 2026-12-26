@@ -444,6 +444,8 @@
 #landing-rest .rest-reasons p { margin: 8px 0 0; max-width: 44ch; text-wrap: pretty; }
 #landing-rest .rest-wide .rest-note { margin-top: 44px; max-width: none; font-size: 14px; }
 #landing-rest .rest-note a { display: inline; font: inherit; }
+#landing-rest .rest-wide .rest-note + .rest-note { margin-top: 12px; }
+#landing-rest .rest-reasons a { display: inline-block; margin-top: 10px; font: 500 14px/20px geist, sans-serif; }
 @media (max-width: 900px) { .rest-reasons { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .rest-reasons { grid-template-columns: minmax(0, 1fr); gap: 28px; margin-top: 36px; } }
 #landing-rest a.rest-label.rest-label {

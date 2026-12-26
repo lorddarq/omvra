@@ -8,6 +8,8 @@ on:
       - 'pages/**'
       # The changelog page is made from this file.
       - 'CHANGELOG.md'
+      # The skill downloads are made from these files.
+      - 'src/skills/omvra/**'
       # The pictures use the app's own components and fonts.
       - 'src/app/components/**'
       - 'src/styles/**'

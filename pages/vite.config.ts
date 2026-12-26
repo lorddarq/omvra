@@ -2,7 +2,7 @@ import { defineConfig } from 'vite'
 import path from 'path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { sitePages } from './site-pages'
+import { sitePages, skillDownloads } from './site-pages'
 
 export default defineConfig({
   // GitHub Pages will serve from /omvra/ path
@@ -17,6 +17,7 @@ export default defineConfig({
   },
   plugins: [
     sitePages(),
+    skillDownloads(),
     react(),
     tailwindcss(),
   ],

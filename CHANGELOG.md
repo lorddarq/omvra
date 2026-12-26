@@ -2,6 +2,20 @@
 
 All notable changes for Omvra release candidates should be documented in this file.
 
+## 2.2.2 - 2026-12-26
+
+Fixes scrolling in Notifications and cut-off comment cards.
+
+### Fixes
+
+- **Notifications stay in the window:** a long review with a checklist could stretch the whole page, so you could scroll far past the end. The lists and profiles in People, Projects and Agents are protected from the same problem.
+- **Whole comment cards:** the outline of a task comment was cut off at the sides, top and bottom.
+
+### Agents
+
+- **Model name check:** Omvra asks Claude Code which models it offers. If you type another name, you see a warning and a suggestion. Your name is still used as you wrote it.
+- **Long task descriptions:** only the first 12,000 characters are sent with a task. Omvra now warns you when a description is longer, and the agent is told to read the rest before it starts.
+
 ## 2.2.1 - 2026-12-25
 
 See who does what when you assign a task.

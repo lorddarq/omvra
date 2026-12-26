@@ -51,7 +51,8 @@ export function TaskCommentsSection({
       </div>
 
       {comments.length > 0 ? (
-        <div className="max-h-96 space-y-2 overflow-y-auto pr-1">
+        // The padding leaves room for the outline and shadow of the cards, which the scroll area would cut off.
+        <div className="-mx-1 -mb-2 -mt-1 max-h-96 space-y-2 overflow-y-auto px-1 pb-2 pt-1">
           {comments.map((comment) => (
             <div key={comment.id} className="omvra-surface min-w-0 px-4 py-3">
               <div className="flex min-w-0 items-center justify-between gap-3">

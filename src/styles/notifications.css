@@ -17,7 +17,8 @@
 .notifications-title > :last-child:not(h2) { flex: none; }
 .notifications-header p, .notifications-quiet, .notifications-command p { color: var(--omvra-color-text-secondary); font: var(--omvra-font-weight-medium) var(--omvra-text-description) var(--omvra-font-family); }
 
-.notifications-content { display: flex; min-height: 0; flex: 1; flex-direction: column; gap: 1.5rem; overflow-y: auto; margin-inline: -0.25rem; padding: 0.125rem 0.25rem; }
+/* Positioned, like the scroll areas in people.css, so hidden labels scroll in here and don't make the whole page longer. */
+.notifications-content { position: relative; display: flex; min-height: 0; flex: 1; flex-direction: column; gap: 1.5rem; overflow-y: auto; margin-inline: -0.25rem; padding: 0.125rem 0.25rem; }
 .notifications-content > * { flex: none; }
 .notifications-content > section { max-width: 46rem; }
 .notifications-content h3, .notifications-context h3, .notifications-choices legend, .notifications-field > span, .notifications-check > span { font: var(--omvra-font-weight-medium) var(--omvra-text-body-small) var(--omvra-font-family); }

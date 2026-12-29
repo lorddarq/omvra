@@ -2,6 +2,16 @@
 
 All notable changes for Omvra release candidates should be documented in this file.
 
+## 2.3.1 - 2026-12-30
+
+See what agents in other apps change.
+
+### Agents
+
+- **Agents in other apps light up too:** when an agent changes a task over MCP, the task lights up once in Kanban and Timeline, its project in Projects and its milestone in Milestones. New tasks an agent adds light up as well.
+- **Changes close together share one rainbow,** so a busy agent doesn’t fill the screen. There is at most one every 4 seconds.
+- **Sessions you start in Omvra** work as before: the rainbow repeats every 10 seconds while the agent is working.
+
 ## 2.3.0 - 2026-12-29
 
 See at a glance what your agents are working on.

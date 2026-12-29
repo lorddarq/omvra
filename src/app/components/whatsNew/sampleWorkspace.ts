@@ -65,7 +65,7 @@ export function buildSampleWorkspace(today: Date) {
   const shared = { tasks, projects: SAMPLE_PROJECTS, milestones, people: SAMPLE_PEOPLE, statusColumns, today };
   const figures = calculateFigures({ ...shared, history });
   return {
-    tasks, statusColumns,
+    tasks, statusColumns, milestones, history, figures,
     projectReport: buildProjectReport({ ...shared, project: SAMPLE_PROJECTS[0], figures, history: 'ready' })!,
   };
 }

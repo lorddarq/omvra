@@ -26,8 +26,23 @@
 /* On a phone the pictures keep the parts of a toolbar that fit. */
 .omvra-site-phone .kanban-toolbar-search,
 .omvra-site-phone .kanban-toolbar-actions { display: none; }
-.omvra-site-phone .projects-header > .omvra-button--primary,
-.omvra-site-phone .projects-header > .omvra-button + .omvra-button { display: none; }
+/* On a phone, Notifications stands in one column: what needs you, and then the first item. */
+.omvra-site-phone .people-view { flex-direction: column; }
+.omvra-site-phone .notifications-list.people-list { width: 100%; }
+.omvra-site-phone .notifications-list section:not(:first-child),
+.omvra-site-phone .people-view .people-toolbar,
+.omvra-site-phone .notifications-header > button,
+.omvra-site-phone .people-context.notifications-context { display: none; }
+.omvra-site-phone .people-body.notifications-body { display: flex; overflow: hidden; }
+.omvra-site-phone .notifications-main { gap: 1rem; }
+.omvra-site-phone .notifications-content { gap: 1rem; }
+.omvra-site-phone .notifications-answer textarea { min-height: 0; height: 62px; }
+/* A report as a sheet of paper, cut off by its lower edge. */
+.omvra-site-report { position: absolute; overflow: hidden; border-radius: 12px; background: #fff; }
+.omvra-site-report .report-preview { display: block; width: 100%; height: 100%; padding: 0; background: none; }
+.omvra-site-report .report-preview iframe { height: 960px; transform: scale(var(--sheet)); }
+/* The app's short message about syncing. */
+.omvra-site-notice { position: absolute; right: 8px; bottom: 8px; left: 8px; display: flex; height: 34px; align-items: center; gap: 6px; padding: 0 12px; border-radius: 10px; background: #fff; box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.06), 0 6px 18px rgba(15, 23, 42, 0.12); color: #58585e; font-size: 12px; font-weight: 500; }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation: none !important; transition: none !important; }
 }

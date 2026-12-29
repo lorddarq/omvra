@@ -12,6 +12,8 @@ const SCENES: Record<string, () => Promise<SceneSpec>> = {
   board: () => import('./HeroScenes').then(module => module.board),
   review: () => import('./TaskScenes').then(module => module.review),
   chat: () => import('./TaskScenes').then(module => module.chat),
+  notifications: () => import('./NotificationsScene').then(module => module.notifications),
+  limits: () => import('./LimitsScene').then(module => module.limits),
   agents: () => import('./ViewScenes').then(module => module.agents),
   calendar: () => import('./ViewScenes').then(module => module.calendar),
   report: () => import('./ViewScenes').then(module => module.report),

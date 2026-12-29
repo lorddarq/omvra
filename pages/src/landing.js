@@ -606,7 +606,7 @@ function showProvider(provider) {
       ? "codex mcp add omvra --url " +
         mcpUrl +
         " --bearer-token-env-var OMVRA_MCP_TOKEN"
-      : "claude mcp add --transport http omvra " +
+      : "claude mcp add --scope user --transport http omvra " +
         mcpUrl +
         ' --header "Authorization: Bearer $OMVRA_MCP_TOKEN"';
   mcpCommand.scrollLeft = 0;

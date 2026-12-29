@@ -11,8 +11,9 @@ import { TaskCard } from '../../../src/app/components/TaskCard';
 import { Badge } from '../../../src/app/components/ui/badge';
 import { Button } from '../../../src/app/components/ui/button';
 import { CalendarView } from '../../../src/app/components/views/CalendarView';
-import { ProjectPage } from '../../../src/app/components/views/ProjectsView';
 import { buildSampleWorkspace, SAMPLE_PEOPLE, SAMPLE_PROJECTS } from '../../../src/app/components/whatsNew/sampleWorkspace';
+import { buildAgentsReport } from '../../../src/app/domain/agents.ts';
+import { agentReportSetup } from '../../../src/app/utils/agentPdfExport.ts';
 import { describeFolder, folderLabel } from '../../../src/app/utils/dataFolder';
 import { startOfWeek, toLocalISODate } from '../../../src/app/utils/date.ts';
 import { addCalendarDays } from '../../../src/app/utils/timeSurface.ts';
@@ -20,8 +21,8 @@ import { projectReportSetup } from '../../../src/app/utils/projectPdfExport';
 import { AGENT, noop, taskWith, type SceneProps, type SceneSpec } from './parts';
 
 // The sample's work, in the words of the rest of the page.
-const PROJECTS = SAMPLE_PROJECTS.map(project => (project.id === 'launch' ? { ...project, name: 'Billing app' } : { ...project, name: 'Website' }));
-const PEOPLE = SAMPLE_PEOPLE.map(person => (person.id === 'planner' ? { ...person, name: AGENT, role: 'Architect' } : person.id === 'reviewer' ? { ...person, name: 'Rupert', role: 'Writer' } : person));
+export const PROJECTS = SAMPLE_PROJECTS.map(project => (project.id === 'launch' ? { ...project, name: 'Billing app' } : { ...project, name: 'Website' }));
+export const PEOPLE = SAMPLE_PEOPLE.map(person => (person.id === 'planner' ? { ...person, name: AGENT, role: 'Architect' } : person.id === 'reviewer' ? { ...person, name: 'Rupert', role: 'Writer' } : person));
 
 const TITLES: Record<string, string> = { brief: 'Build billing API', faq: 'Update documentation', photos: 'Fix CSV export', email: 'Review release notes', feedback: 'Build billing settings', video: 'Record the demo', press: 'Define billing plans', home: 'Test both billing cycles' };
 /** First and last day in the sample week, counted from Monday. */
@@ -52,7 +53,7 @@ function useSample() {
 }
 
 /** A whole view at its real size, cut off by the edge of its card. */
-function View({ width, height, scale = 1, style, children }: { width: number; height: number; scale?: number; style?: CSSProperties; children: ReactNode }) {
+export function View({ width, height, scale = 1, style, children }: { width: number; height: number; scale?: number; style?: CSSProperties; children: ReactNode }) {
   return <div className="omvra-scene-surface omvra-whats-new-frame omvra-site-lift" style={{ width, height, transform: `scale(${scale})`, ...style }}>{children}</div>;
 }
 
@@ -136,31 +137,26 @@ function CalendarScene({ playKey, freezeAt, narrow }: SceneProps) {
 }
 export const calendar: SceneSpec = { Scene: CalendarScene, wide: [1040, 400], narrow: [340, 420], maxScale: 1.1 };
 
-/* ───────────── A project page becomes a report to share ───────────── */
+/* ───────────── Reports: one about the project, one about its agents ───────────── */
 
-function ReportScene({ playKey, freezeAt, narrow }: SceneProps) {
-  const t = useStoryClock(playKey, 3400, freezeAt);
-  const { projectReport } = useSample();
-  const html = useMemo(() => projectReportSetup(projectReport).buildHtml({ covers: 'all', include: ['summary', 'milestones', 'open'], names: true }), [projectReport]);
-  const page = useMemo(() => (
-    <div className="people-view">
-      <ProjectPage
-        report={projectReport} history="ready" tab="allocation" headingRef={{ current: null }}
-        onTabChange={noop} onRetry={noop} onAddMilestone={noop} onMilestoneClick={noop} onTaskClick={noop} onOpenAgentSettings={noop} onEdit={noop} onAddTask={noop} onDelete={noop}
-      />
-    </div>
-  ), [projectReport]);
-  const preview = useMemo(() => <ReportPreview html={html} />, [html]);
-  const out = prog(t, 1500, 2200, 'out');
+function ReportsScene({ playKey, freezeAt, narrow }: SceneProps) {
+  const t = useStoryClock(playKey, 1900, freezeAt);
+  const { projectReport, tasks, statusColumns, milestones, history, figures } = useSample();
+  const sheets = useMemo(() => {
+    const options = { covers: 'all', include: ['summary', 'milestones', 'open'], names: true };
+    const agentsReport = () => buildAgentsReport({ people: PEOPLE, tasks, projects: PROJECTS, milestones, statusColumns, figures, history: 'ready', work: history, today: new Date() });
+    return [projectReportSetup(projectReport).buildHtml(options), agentReportSetup([], agentsReport).buildHtml(options)].map(html => <ReportPreview html={html} />);
+  }, [figures, history, milestones, projectReport, statusColumns, tasks]);
+  const width = narrow ? 340 : 508, height = narrow ? 262 : 470;
   return (
-    <div className={`omvra-site-stage ${narrow ? 'omvra-site-phone' : ''}`}>
-      <View width={narrow ? 340 : 560} height={narrow ? 420 : 400}>{page}</View>
-      <div className="omvra-whats-new-report" style={{ right: narrow ? 0 : 0, top: narrow ? 210 : 150, opacity: Math.min(1, out * 2), transform: `translateY(${(1 - out) * 50}px) rotate(${2 * out}deg)` }}>{preview}</div>
-      <StoryCursor t={t} keys={[[300, 300, 240], [1200, 474, 25, true], [1500, 474, 25]]} />
+    <div className="omvra-site-stage">
+      {sheets.map((sheet, index) => (
+        <div key={index} className="omvra-site-report omvra-site-lift" style={{ left: narrow ? 0 : index * 532, top: narrow ? index * 278 : 0, width, height, '--sheet': width / 608, ...appear(t, 150 + index * 650, 600) } as CSSProperties}>{sheet}</div>
+      ))}
     </div>
   );
 }
-export const report: SceneSpec = { Scene: ReportScene, wide: [600, 440], narrow: [340, 500], maxScale: 1 };
+export const report: SceneSpec = { Scene: ReportsScene, wide: [1040, 470], narrow: [340, 540], maxScale: 1.1 };
 
 /* ───────────── The same workspace on a second computer ───────────── */
 
@@ -173,7 +169,7 @@ function Computer({ name, style, state, savedAt, children }: { name: string; sty
     <div className="omvra-scene-surface omvra-scene-window omvra-site-lift absolute" style={style}>
       <div className="omvra-scene-titlebar"><span /><span /><span /><b style={{ color: '#58585e' }}>{name}</b></div>
       {children}
-      <div className="omvra-whats-new-status"><FolderStateIcon tone={folder.tone} />{folder.short}</div>
+      <div className="omvra-site-notice"><FolderStateIcon tone={folder.tone} />{folder.short}</div>
     </div>
   );
 }
@@ -186,7 +182,7 @@ function ComputersScene({ playKey, freezeAt, narrow }: SceneProps) {
   const second = narrow ? { left: 40, top: 324 } : { left: 338, top: 100 };
   const up = narrow ? 'M110 236V256' : 'M262 60H338Q344 60 344 54';
   const down = narrow ? 'M110 304V324' : '';
-  const column = { left: 8, top: 38, width: width - 18, height: height - 80 };
+  const column = { left: 8, top: 38, width: width - 18, height: height - 88 };
   return (
     <div className="omvra-site-stage">
       {narrow && <svg className="omvra-scene-traces"><StoryTrace t={t} d={up} onAt={1300} /><StoryTrace t={t} d={down} onAt={2500} /></svg>}

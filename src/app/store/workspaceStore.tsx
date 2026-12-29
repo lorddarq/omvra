@@ -126,7 +126,8 @@ export interface WorkspaceStoreValue {
   resetWorkspaceData: () => void;
 }
 
-const WorkspaceStoreContext = createContext<WorkspaceSubscriptionStore | null>(null);
+/** Exported for the website, which shows views with made-up work and must not save anything. */
+export const WorkspaceStoreContext = createContext<WorkspaceSubscriptionStore | null>(null);
 
 export function createDefaultAppPreferences(
   statusColumns: StatusColumnState[] = defaultSwimlanes

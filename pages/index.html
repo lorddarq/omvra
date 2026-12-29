@@ -207,7 +207,7 @@
               ><span>Choose your agent and the project folder.</span></li
             ><li
               ><strong>Review the result</strong
-              ><span>Read what the agent did, then mark the task complete or ask for changes.</span></li
+              ><span>Read what the agent did, then accept it or ask for changes.</span></li
             ></ol
           ></div
         >
@@ -287,8 +287,8 @@
                   >
                     <path d="m4 10 4 4 8-8" /></svg></button></div
               ><small id="mcp-command-note"
-                >Start MCP in Omvra and set OMVRA_MCP_TOKEN in your shell.
-                Update the local URL if your settings differ.</small
+                >Turn on MCP in Omvra first. Settings, Connected apps gives you
+                this command with your own address and access token.</small
               ></div></details
             ><div
               class="provider-more"
@@ -312,14 +312,24 @@
           ></figure
         >
       </section>
+      <section class="rest-wide" id="notifications" aria-labelledby="notifications-title"
+        ><a class="rest-label" href="changelog/#v2.1.0">New in 2.1</a
+          ><h2 id="notifications-title">Know when you’re needed.</h2
+        ><p
+          >Notifications collects your agents’ questions, permission requests and finished work. Answer, accept the work or ask for changes, without opening the session.</p
+        ><p
+          >To find something older, search or filter by project and date.</p
+        ><figure class="rest-art"><div class="live" data-scene="notifications" data-narrow="700" role="img" aria-label="In Notifications, two finished tasks need you and one agent is working. Fix CSV export shows what Igor did and its three checks. You accept it, and Update documentation opens next." style="--wide: 1040 / 494; --narrow: 340 / 660"></div></figure
+        ></section
+      >
       <section class="rest-layout" id="agents" aria-labelledby="agents-title"
         ><div
           ><a class="rest-label" href="changelog/#v2.0.0">New in 2.0</a
-          ><h2 id="agents-title">See which agent needs you.</h2
+          ><h2 id="agents-title">See what each agent is working on.</h2
           ><p
             >The Agents view lists every session and marks the ones waiting for an answer. Point at one to read its last lines without opening it.</p
           ><p
-            >Open it to allow a step, or send a note while the agent works. Each agent keeps its own model, skills and instructions.</p
+            >Open it to allow a step, or send a note while the agent works. Each agent keeps its own model, skills and instructions, and you see its role when you assign a task.</p
           ></div
         ><figure class="rest-art"><div class="live" data-scene="agents" data-narrow="560" role="img" aria-label="Igor’s list of sessions. Fix CSV export needs your permission, and a preview shows that Igor wants to run npm test." style="--wide: 608 / 402; --narrow: 340 / 420"></div></figure
         ></section
@@ -350,14 +360,25 @@
         ><figure class="rest-art"><div class="live" data-scene="calendar" data-narrow="700" role="img" aria-label="The Calendar in its week view, with Build billing API, Update documentation and other tasks on their days." style="--wide: 1040 / 400; --narrow: 340 / 420"></div></figure
         ></section
       >
-      <section class="rest-layout rest-reverse" id="reports" aria-labelledby="reports-title"
+      <section class="rest-layout rest-reverse" id="limits" aria-labelledby="limits-title"
         ><div
-          ><a class="rest-label" href="changelog/#v1.1.0">New in 1.1</a
-          ><h2 id="reports-title">Turn a project into a report.</h2
+          ><h2 id="limits-title">Give each workflow a budget.</h2
           ><p
-            >Each project has a page with its tasks, milestones, health and risks. It also shows how the work is split between people and agents.</p
-          ><p>When someone asks how it’s going, export the page as a PDF.</p></div
-        ><figure class="rest-art"><div class="live" data-scene="report" data-narrow="560" role="img" aria-label="The project page for Billing app, and the PDF report made from it." style="--wide: 600 / 440; --narrow: 340 / 500"></div></figure
+            >Workflows split bigger work into steps, with points where a person approves. Limit cost, tokens, tries and retries for all workflows, or set stricter limits for one.</p
+          ><p
+            ><strong>Who keeps to the limits</strong><br />Agents get them with the work. Omvra stops extra tries and retries itself. It can’t measure spending while an agent works, so cost and token limits depend on the agent.</p
+          ></div
+        ><figure class="rest-art"><div class="live" data-scene="limits" data-narrow="560" role="img" aria-label="The limits for every workflow: a cost of 10 dollars, 100,000 tokens and 2 retries." style="--wide: 540 / 412; --narrow: 340 / 430"></div></figure
+        ></section
+      >
+      <section class="rest-wide" id="reports" aria-labelledby="reports-title"
+        ><a class="rest-label" href="changelog/#v1.1.0">New in 1.1</a
+          ><h2 id="reports-title">Reports for your projects and agents.</h2
+        ><p
+          >A project report shows health, progress, milestones and open work, and how the work is split between people and agents. An agent report shows tasks, logged time and estimated tokens.</p
+        ><p
+          >Choose what to include, leave out names if you share it outside your team, and save it as a PDF.</p
+        ><figure class="rest-art"><div class="live" data-scene="report" data-narrow="700" role="img" aria-label="Two reports. The project report for Billing app shows its health, progress and milestones. The agent report shows the tasks, logged time and estimated tokens of Igor and Rupert." style="--wide: 1040 / 470; --narrow: 340 / 540"></div></figure
         ></section
       >
       <section class="rest-layout" id="privacy" aria-labelledby="privacy-title">
@@ -610,7 +631,7 @@
           ><p
             >Keep a copy of your workspace in a folder you already sync, such as one in iCloud Drive. Omvra saves there 3 seconds after your last change, and your other computer picks it up.</p
           ><p
-            >The status bar shows when the copy is ready. If both computers changed the same thing, you choose which version to keep.</p
+            >A short message shows when the copy is saved, and Settings always shows its full status. If both computers changed the same thing, you choose which version to keep.</p
           ></div
         ><figure class="rest-art"><div class="live" data-scene="computers" data-narrow="560" role="img" aria-label="The task Fix CSV export is saved at the studio, goes through iCloud Drive and appears on the computer at home." style="--wide: 600 / 400; --narrow: 340 / 560"></div></figure
         ></section

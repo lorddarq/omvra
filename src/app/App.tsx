@@ -166,7 +166,7 @@ function AppSessions({ children, statusColumns, agentWorkPulseEnabled, ...props 
   const { openPreferences } = useUiLayoutStore();
   return (
     <AgentSessionSupervisorProvider {...props} onOpenMcpSettings={() => openPreferences('mcp')}>
-      {agentWorkPulseEnabled && <AgentWorkPulse milestones={props.milestones} />}
+      {agentWorkPulseEnabled && <AgentWorkPulse tasks={props.tasks} milestones={props.milestones} />}
       <NotificationsProvider tasks={props.tasks} people={props.people} projects={props.projects} statusColumns={statusColumns}>{children}</NotificationsProvider>
     </AgentSessionSupervisorProvider>
   );

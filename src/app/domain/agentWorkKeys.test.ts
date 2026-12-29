@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ProjectMilestone, Task } from '../types.ts';
-import { getAgentWorkKeys } from './agentWorkKeys.ts';
+import { getAgentWorkKeys, takeAgentChangedTasks } from './agentWorkKeys.ts';
 
 const task = (id: string, extra: Partial<Task> = {}): Task => ({ id, title: id, status: 'in-progress', ...extra });
 const milestone = (id: string, extra: Partial<ProjectMilestone> = {}): ProjectMilestone => ({ id, title: id, projectIds: [], endDate: '2026-12-31', ...extra });
@@ -21,4 +21,21 @@ test('Nothing lights up while no agent is working', () => {
 
 test('A workflow step without a task still lights up its agent', () => {
   assert.deepEqual(getAgentWorkKeys([session('active')], []), ['session:s1']);
+});
+
+test('A change by an agent is reported once, and the newest comes first', () => {
+  const seen = new Map<string, string>();
+  const since = '2026-12-30T10:00:00.000Z';
+  const old = task('old', { mcpUpdatedAt: '2026-12-29T10:00:00.000Z' });
+  const ids = (tasks: Task[]) => takeAgentChangedTasks(tasks, seen, since).map(({ id }) => id);
+  assert.deepEqual(ids([old, task('own')]), [], 'opening a workspace is not a change');
+  const changed = [{ ...old, mcpUpdatedAt: '2026-12-30T10:01:00.000Z' }, task('own', { mcpUpdatedAt: '2026-12-30T10:02:00.000Z' })];
+  assert.deepEqual(ids(changed), ['own', 'old']);
+  assert.deepEqual(ids(changed.map(item => ({ ...item, title: 'Edited by a person' }))), [], 'a person does not set it off');
+  assert.deepEqual(ids([...changed, task('new', { mcpUpdatedAt: '2026-12-30T10:03:00.000Z' })]), ['new'], 'a task an agent adds');
+});
+
+test('What Omvra writes itself when a session starts is not a change by an agent', () => {
+  const seen = new Map([['t1', '']]);
+  assert.deepEqual(takeAgentChangedTasks([task('t1', { mcpUpdatedAt: '2026-12-30T10:00:00.000Z', mcpLastActor: 'agent-runtime' })], seen, ''), []);
 });

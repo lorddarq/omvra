@@ -2,6 +2,19 @@
 
 All notable changes for Omvra release candidates should be documented in this file.
 
+## 2.3.0 - 2026-12-29
+
+See at a glance what your agents are working on.
+
+### Agents
+
+- **See where agents work:** a rainbow rises through a task, project, milestone or agent the moment work starts, and every 10 seconds while it goes on. It plays in Projects, Kanban, Timeline, Agents and Milestones, for sessions you start in Omvra.
+- **Notice changes to an open task:** the task you have open lights up when an agent changes it, also when the agent works in another app. Your own changes don’t set it off.
+
+### Settings
+
+- **Turn it off:** switch off “Light up what agents work on” in Settings › General to save power on a slower computer. If your system is set to reduce motion, you only see a soft light.
+
 ## 2.2.2 - 2026-12-26
 
 Fixes scrolling in Notifications and cut-off comment cards.

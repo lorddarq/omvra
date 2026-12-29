@@ -7,6 +7,8 @@ import { TASK_PRIORITY_ICONS } from './taskPriorityIcons';
 const VISIBLE_PROJECT_COUNT = 2;
 
 interface TaskCardProps {
+  /** Set where the card stands for a real task, so it can show that an agent is working on it. */
+  taskId?: string;
   title: string;
   notes?: string;
   color?: string;
@@ -18,7 +20,7 @@ interface TaskCardProps {
   onEdit?: () => void;
 }
 
-function TaskCardComponent({ title, notes, color, project, priority = 'normal', orchestratorName, contributorCount = 0, onClick, onEdit }: TaskCardProps) {
+function TaskCardComponent({ taskId, title, notes, color, project, priority = 'normal', orchestratorName, contributorCount = 0, onClick, onEdit }: TaskCardProps) {
   const projectLabels = project
     ? project.split(',').map(label => label.trim()).filter(Boolean)
     : [];
@@ -45,6 +47,7 @@ function TaskCardComponent({ title, notes, color, project, priority = 'normal', 
       } : {})}
       className="kanban-task-card-ui"
       data-priority={priority}
+      data-agent-work={taskId && `task:${taskId}`}
     >
       <div className="kanban-task-header">
         <img src={priorityIcon.src} alt="" aria-hidden="true" className="size-4 shrink-0" />

@@ -127,6 +127,7 @@ export function DraggableTimelineTask({
           role="button"
           tabIndex={0}
           aria-label={accessibleLabel}
+          data-agent-work={`task:${task.id}`} data-agent-work-surface="color"
           className={`timeline-task-bar ${backgroundClass} ${textClass} ${
             isResizing ? 'is-resizing z-10' : ''
           } ${isDragging ? 'is-dragging opacity-0' : ''}`}

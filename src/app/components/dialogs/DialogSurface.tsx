@@ -1,10 +1,10 @@
-import { useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
+import { useRef, useState, type ComponentProps, type ComponentPropsWithoutRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { Button } from '../ui/button';
 import { DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { cn } from '../ui/utils';
 
-interface DialogSurfaceProps extends ComponentPropsWithoutRef<typeof DialogContent> {
+interface DialogSurfaceProps extends ComponentProps<typeof DialogContent> {
   /** The soft color at the top. `danger` is for deletes. */
   tint?: 'info' | 'danger' | 'positive' | 'warning' | 'none';
   /** Set when this opens on top of another dialog, so that one is dimmed too. */

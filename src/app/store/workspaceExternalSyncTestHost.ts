@@ -36,6 +36,7 @@ function makeDefaultPreferences(): AppPreferences {
     skillRoots: [],
     skillFallback: 'chain',
     customScrollbarsEnabled: true,
+    agentWorkPulseEnabled: true,
     appearance: 'light',
     performanceLoggingEnabled: false,
     updateChannel: 'stable' as const,

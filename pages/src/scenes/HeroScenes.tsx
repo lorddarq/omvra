@@ -3,7 +3,7 @@ import { Column, route } from '../../../src/app/components/onboarding/Onboarding
 import { prog, StoryCursor, StoryPulse, StoryTrace, typed, useStoryClock } from '../../../src/app/components/onboarding/story';
 import { TaskCard } from '../../../src/app/components/TaskCard';
 import type { SessionStateId } from '../../../src/app/utils/sessionView.ts';
-import { action, AGENT, CHECKS, FIX, note, PASSED, READ, says, SessionWindow, steps, taskWith, TEST, type SceneProps, type SceneSpec } from './parts';
+import { action, AGENT, AgentPulse, CHECKS, FIX, note, PASSED, READ, says, SessionWindow, steps, taskWith, TEST, type SceneProps, type SceneSpec } from './parts';
 
 const useSince = (milliseconds: number) => useState(() => new Date(Date.now() - milliseconds).toISOString())[0];
 
@@ -27,7 +27,7 @@ function FlowScene({ playKey, freezeAt, narrow }: SceneProps) {
     return (
       <div className="omvra-site-stage">
         <svg className="omvra-scene-traces" viewBox="0 0 340 600"><StoryTrace t={t} d={down} onAt={FLOW.sent} /></svg>
-        <div className="absolute inset-x-0 top-0 omvra-scene-focus rounded-xl"><TaskCard {...taskWith(done)} orchestratorName={AGENT} /></div>
+        <div className="absolute inset-x-0 top-0 omvra-scene-focus rounded-md"><AgentPulse t={t} at={FLOW.started} corner="rounded-md"><TaskCard {...taskWith(done)} orchestratorName={AGENT} /></AgentPulse></div>
         <SessionWindow state={state} rows={rows} steps={list} since={since} style={{ left: 0, top: 232, width: 340, height: 368 }} />
         <StoryPulse t={t} d={down} a={FLOW.sent} b={FLOW.started} />
       </div>
@@ -38,10 +38,10 @@ function FlowScene({ playKey, freezeAt, narrow }: SceneProps) {
   return (
     <div className="omvra-site-stage">
       <svg className="omvra-scene-traces" viewBox="0 0 984 380"><StoryTrace t={t} d={out} onAt={FLOW.sent} /><StoryTrace t={t} d={home} onAt={FLOW.review} /></svg>
-      <div className="omvra-scene-focus absolute rounded-xl" style={{ left: 0, top: 84, width: 232 }}><TaskCard {...taskWith(done)} orchestratorName={AGENT} onEdit={() => {}} /></div>
+      <div className="omvra-scene-focus absolute rounded-md" style={{ left: 0, top: 84, width: 232 }}><AgentPulse t={t} at={FLOW.started} corner="rounded-md"><TaskCard {...taskWith(done)} orchestratorName={AGENT} onEdit={() => {}} /></AgentPulse></div>
       <SessionWindow state={state} rows={rows} steps={list} since={since} style={{ left: 262, top: 0, width: 460, height: 380 }} />
       <Column status="under-review" count={back > 0.5 ? 2 : 1} style={{ left: 752, top: 34, width: 232, height: 312 }}>
-        <div className="omvra-scene-focus rounded-xl" style={{ opacity: back, transform: `translateX(${(1 - back) * -20}px)` }}><TaskCard title="Fix CSV export" project="Billing app" priority="urgent" orchestratorName={AGENT} /></div>
+        <div className="omvra-scene-focus rounded-md" style={{ opacity: back, transform: `translateX(${(1 - back) * -20}px)` }}><TaskCard title="Fix CSV export" project="Billing app" priority="urgent" orchestratorName={AGENT} /></div>
         <div style={{ transform: `translateY(${(1 - back) * -116}px)` }}><TaskCard title="Review release notes" notes="Check the links." project="Billing app" priority="normal" /></div>
       </Column>
       <StoryPulse t={t} d={out} a={FLOW.sent} b={FLOW.started} />
@@ -111,7 +111,7 @@ function BoardScene({ playKey, freezeAt, narrow }: SceneProps) {
         <CardRoom open={move} />
         <div className="shrink-0"><TaskCard title="Review release notes" notes="Check the links." project="Billing app" priority="normal" /></div>
       </Column>
-      <div className="omvra-scene-focus absolute z-10 rounded-xl" style={{ left: from + 9 + (to - from) * move, top: 83, width: column - 18, transform: `rotate(${Math.sin(move * Math.PI) * 1.5}deg)` }}><TaskCard {...taskWith(3)} orchestratorName={AGENT} /></div>
+      <div className="omvra-scene-focus absolute z-10 rounded-md" style={{ left: from + 9 + (to - from) * move, top: 83, width: column - 18, transform: `rotate(${Math.sin(move * Math.PI) * 1.5}deg)` }}><TaskCard {...taskWith(3)} orchestratorName={AGENT} /></div>
       <StoryCursor t={t} keys={[[200, from + 90, 300], [600, from + 120, 120, true], [1500, to + 120, 120, true], [1800, to + 120, 120]]} />
     </div>
   );

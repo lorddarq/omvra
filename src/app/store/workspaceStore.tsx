@@ -64,6 +64,7 @@ export interface AppPreferences {
   skillRoots: SkillRoot[];
   skillFallback: SkillFallback;
   customScrollbarsEnabled: boolean;
+  agentWorkPulseEnabled: boolean;
   appearance: Appearance;
   performanceLoggingEnabled: boolean;
   updateChannel: 'stable' | 'rc';
@@ -113,6 +114,7 @@ export interface WorkspaceStoreValue {
   setSkillFallback: (fallback: SkillFallback) => void;
   setAppearance: (appearance: Appearance) => void;
   setCustomScrollbarsEnabled: (enabled: boolean) => void;
+  setAgentWorkPulseEnabled: (enabled: boolean) => void;
   setPerformanceLoggingEnabled: (enabled: boolean) => void;
   updateGoalPolicy: (updates: Parameters<typeof updateGoalPolicy>[1]) => void;
   resetGoalPolicy: () => void;
@@ -141,6 +143,7 @@ export function createDefaultAppPreferences(
     skillRoots: [],
     skillFallback: 'chain',
     customScrollbarsEnabled: true,
+    agentWorkPulseEnabled: true,
     appearance: 'light',
     performanceLoggingEnabled: false,
     updateChannel: 'stable',

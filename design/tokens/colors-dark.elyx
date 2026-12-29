@@ -1,0 +1,88 @@
+import "./colors.elyx" as base
+
+@context(appearance=dark)
+file {}
+
+export color-ink = tokens : base.color-ink {
+  default: #ffffff
+}
+
+export color-surface = tokens : base.color-surface {
+  canvas: #18181b,
+  default: #27272a,
+  subtle: #222225,
+  muted: #3f3f46,
+  alternate: #222225,
+  hover: rgba(255, 255, 255, 0.06),
+  accent-subtle: rgba(227, 114, 0, 0.18),
+  control: rgba(255, 255, 255, 0.12),
+  control-hover: rgba(255, 255, 255, 0.18),
+  control-pressed: rgba(255, 255, 255, 0.24),
+  create: rgba(81, 143, 246, 0.12),
+  create-hover: rgba(81, 143, 246, 0.18),
+  create-pressed: rgba(81, 143, 246, 0.24)
+}
+
+export color-text = tokens : base.color-text {
+  primary: #f4f4f5,
+  heading: #f4f4f5,
+  body: #e4e4e7,
+  secondary: #d4d4d8,
+  muted: #bdbdc5,
+  disabled: #85858d,
+  accent: #ffb066,
+  create: #a9c8ff
+}
+
+export color-icon = tokens : base.color-icon {
+  primary: #f4f4f5,
+  strong: #e4e4e7,
+  default: #c4c4ca,
+  muted: #9a9aa3,
+  create: #a9c8ff,
+  positive: #8ad9a0,
+  warning: #f0c777,
+  danger: #ffb3ab,
+  info: #a9c8ff
+}
+
+export color-border = tokens : base.color-border {
+  subtle: rgba(255, 255, 255, 0.08),
+  default: rgba(255, 255, 255, 0.14),
+  strong: rgba(255, 255, 255, 0.22),
+  divider: #3f3f46,
+  control: #85858d,
+  selected: #e4e4e7,
+  positive: #4f9a68,
+  warning: #a8843f,
+  danger: #b8574e
+}
+
+export color-feedback = tokens : base.color-feedback {
+  positive: #8ad9a0,
+  positive-surface: #1d3626,
+  warning: #f0c777,
+  warning-surface: #3a2f16,
+  danger: #ffb3ab,
+  danger-surface: #421f1c,
+  info: #a9c8ff,
+  info-surface: #1b2d47,
+  neutral-surface: #3f3f46
+}
+
+export color-indicator = tokens : base.color-indicator {
+  warning: #f0c777,
+  danger: #ff7a6e,
+  info: #8ab8ff,
+  neutral: #9a9aa3,
+  progress: #c4c4ca
+}
+
+export color-focus = tokens : base.color-focus {
+  default: rgba(255, 150, 50, 0.8),
+  surface: color-surface.accent-subtle
+}
+
+export color-action = tokens : base.color-action {
+  disabled: color-surface.control
+}

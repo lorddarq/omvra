@@ -1,0 +1,42 @@
+{
+  "name": "Omvra",
+  "canvasColor": {
+    "file": "design/tokens/colors.elyx",
+    "token": "color-surface.canvas"
+  },
+  "files": {
+    "include": [
+      ".",
+      "dist/assets"
+    ]
+  },
+  "assets": {
+    "include": [
+      "design/assets",
+      "src/app/images",
+      "src/img",
+      "pages/public"
+    ]
+  },
+  "fonts": {
+    "include": [
+      "public/fonts"
+    ]
+  },
+  "code": {
+    "include": [
+      "src/app/components"
+    ]
+  },
+  "defaults": {
+    "text": {
+      "font": {
+        "family": "Geist",
+        "style": "Regular"
+      }
+    }
+  },
+  "git": {
+    "flow": "relaxed"
+  }
+}

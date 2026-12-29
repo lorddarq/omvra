@@ -546,6 +546,7 @@ export function useAppShell(): AppShellState {
         preferences: {
           ...repaired.preferences,
           customScrollbarsEnabled: preferences.customScrollbarsEnabled,
+          agentWorkPulseEnabled: repaired.preferences.agentWorkPulseEnabled ?? preferences.agentWorkPulseEnabled,
           skillRoots: repaired.preferences.skillRoots ?? preferences.skillRoots,
           skillFallback: repaired.preferences.skillFallback ?? preferences.skillFallback,
           appearance: repaired.preferences.appearance ?? preferences.appearance,

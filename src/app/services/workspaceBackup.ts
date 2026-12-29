@@ -63,6 +63,8 @@ export interface WorkspacePreferences {
   skillFallback?: SkillFallback;
   appearance?: Appearance;
   performanceLoggingEnabled?: boolean;
+  /** Missing in backups from before it existed. */
+  agentWorkPulseEnabled?: boolean;
   mcpAgentAccessEnabled: boolean;
   mcpCapabilityProfile: 'read_only' | 'task_write' | 'admin';
   mcpBindHost: string;
@@ -515,6 +517,7 @@ export function sanitizePreferences(
     skillFallback: sanitizeSkillFallback(preferences.skillFallback),
     appearance: sanitizeAppearance(preferences.appearance),
     performanceLoggingEnabled: preferences.performanceLoggingEnabled === true,
+    agentWorkPulseEnabled: typeof preferences.agentWorkPulseEnabled === 'boolean' ? preferences.agentWorkPulseEnabled : undefined,
     mcpAgentAccessEnabled: Boolean(preferences.mcpAgentAccessEnabled),
     mcpCapabilityProfile:
       preferences.mcpCapabilityProfile === 'task_write' || preferences.mcpCapabilityProfile === 'admin'
@@ -921,6 +924,7 @@ export function createDefaultWorkspacePreferences(
     skillFallback: sanitizeSkillFallback(overrides.skillFallback),
     appearance: sanitizeAppearance(overrides.appearance),
     performanceLoggingEnabled: overrides.performanceLoggingEnabled === true,
+    agentWorkPulseEnabled: overrides.agentWorkPulseEnabled !== false,
     mcpAgentAccessEnabled: Boolean(overrides.mcpAgentAccessEnabled),
     mcpCapabilityProfile:
       overrides.mcpCapabilityProfile === 'task_write' || overrides.mcpCapabilityProfile === 'admin'

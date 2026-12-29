@@ -188,10 +188,10 @@ function ComputersScene({ playKey, freezeAt, narrow }: SceneProps) {
       {narrow && <svg className="omvra-scene-traces"><StoryTrace t={t} d={up} onAt={1300} /><StoryTrace t={t} d={down} onAt={2500} /></svg>}
       {!narrow && <svg className="omvra-scene-traces"><StoryTrace t={t} d={route(262, 50, 424, 50)} onAt={1300} /><StoryTrace t={t} d="M469 76V100" onAt={2500} /></svg>}
       <Computer name="At the studio" style={{ left: 0, top: 0, width, height }} state={uploaded ? 'uploaded' : 'saving'} savedAt={savedAt}>
-        <Column status="in-progress" count={1} style={column}><div className="omvra-scene-focus rounded-xl" style={appear(t, 200)}><TaskCard {...taskWith(1)} /></div></Column>
+        <Column status="in-progress" count={1} style={column}><div className="omvra-scene-focus rounded-md" style={appear(t, 200)}><TaskCard {...taskWith(1)} /></div></Column>
       </Computer>
       <Computer name="At home" style={{ ...second, width, height }} state={arrived ? 'uploaded' : 'waiting'} savedAt={savedAt}>
-        <Column status="in-progress" count={arrived ? 1 : 0} style={column}><div className="omvra-scene-focus rounded-xl" style={appear(t, 3200)}><TaskCard {...taskWith(1)} /></div></Column>
+        <Column status="in-progress" count={arrived ? 1 : 0} style={column}><div className="omvra-scene-focus rounded-md" style={appear(t, 3200)}><TaskCard {...taskWith(1)} /></div></Column>
       </Computer>
       <div className="absolute flex items-center gap-2 text-xs font-medium text-[#58585e]" style={narrow ? { left: 60, top: 264, height: 32 } : { left: 430, top: 26, height: 48 }}><FolderIcon className="size-7" />{folderLabel(FOLDER).split(' / ')[0]}</div>
       {narrow ? <><StoryPulse t={t} d={up} a={1300} b={1900} /><StoryPulse t={t} d={down} a={2500} b={3200} /></> : <><StoryPulse t={t} d={route(262, 50, 424, 50)} a={1300} b={1900} /><StoryPulse t={t} d="M469 76V100" a={2500} b={3200} /></>}

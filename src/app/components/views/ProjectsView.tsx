@@ -239,7 +239,7 @@ function DirectoryGroup({ group, isOpen, onToggle, onSelect, actionsFor }: Pick<
       {isOpen && group.projects.map(({ project, figure, nextMilestone, team }) => {
         const description = project.description || project.subtitle;
         return (
-          <tr key={project.id} className="projects-row">
+          <tr key={project.id} className="projects-row" data-agent-work={`project:${project.id}`}>
             <th scope="row">
               <span className="projects-name">
                 <ProjectColorDot project={project} className="size-2.5 shrink-0 rounded-[3px]" />
@@ -289,7 +289,7 @@ function ProjectList({ entries, selectedId, onSelect, onShowAll }: { entries: Pr
             <ul>
               {group.projects.map(({ project, openTasks }) => (
                 <li key={project.id}>
-                  <button type="button" className="people-person" aria-current={project.id === selectedId || undefined} onClick={() => onSelect(project.id)}>
+                  <button type="button" className="people-person" aria-current={project.id === selectedId || undefined} data-agent-work={`project:${project.id}`} onClick={() => onSelect(project.id)}>
                     <ProjectColorDot project={project} className="mx-0.5 size-2.5 shrink-0 rounded-[3px]" />
                     <span className="people-person-name min-w-0 flex-1" title={project.name}>{project.name}</span>
                     {openTasks > 0 && <span className="projects-count">{openTasks}<span className="sr-only"> open tasks</span></span>}
@@ -381,6 +381,7 @@ export function ProjectPage({
                       isLate={item.late !== null}
                       lateReason={item.late ?? undefined}
                       onTaskClick={onTaskClick}
+                      showsAgentWork
                       owner={(
                         <span className="projects-owner" title={item.owner?.name}>
                           {item.owner ? <><ContributorAvatar name={item.owner.name} kind={item.owner.kind} size="small" /><span>{item.owner.name}</span></> : <span className="projects-quiet">No one</span>}

@@ -72,6 +72,7 @@ export function RoadmapMilestoneSidebar({
                 type="button"
                 onClick={() => onMilestoneClick(milestone)}
                 className="roadmap-sidebar-row"
+                data-agent-work={`milestone:${milestone.id}`}
                 style={{ top: top - headerHeight, height }}
               >
                 <span className="roadmap-sidebar-heading">

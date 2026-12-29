@@ -56,7 +56,8 @@ button.agents-work-row { cursor: pointer; }
 /* A session opened in place of the profile, and the card that shows one without opening it. */
 .agents-session { display: flex; min-width: 0; flex: 1; }
 .omvra-session-in-place { display: flex; min-width: 0; min-height: 0; flex: 1; flex-direction: column; gap: 0.75rem; padding: 1rem 1.25rem; outline: none; color: var(--omvra-color-text-body); }
-.agents-peek.omvra-menu { display: flex; width: 23.75rem; flex-direction: column; gap: 0.75rem; padding: 0.875rem; color: var(--omvra-color-text-body); font-family: var(--omvra-font-family); }
+/* The outer corner is the button's corner plus the padding, so the two curves run side by side. */
+.agents-peek.omvra-menu { display: flex; width: 23.75rem; flex-direction: column; gap: 0.75rem; padding: 0.875rem; border-radius: calc((var(--omvra-radius-control) + 0.875rem) * var(--omvra-corner-scale)); color: var(--omvra-color-text-body); font-family: var(--omvra-font-family); }
 @container people-card (max-width: 54rem) { .agents-session { height: 100%; min-height: 26rem; } }
 
 /* Import */

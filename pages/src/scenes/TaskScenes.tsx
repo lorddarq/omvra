@@ -8,7 +8,7 @@ import { TaskCard } from '../../../src/app/components/TaskCard';
 import { TaskCommentsSection } from '../../../src/app/components/TaskCommentsSection';
 import { Badge } from '../../../src/app/components/ui/badge';
 import { Button } from '../../../src/app/components/ui/button';
-import { AGENT, CHECKS, noop, taskWith, type SceneProps, type SceneSpec } from './parts';
+import { AGENT, AgentPulse, CHECKS, noop, taskWith, type SceneProps, type SceneSpec } from './parts';
 
 /* ───────────── Review: the brief, the result and your answer, all in one task window ───────────── */
 
@@ -28,24 +28,26 @@ function ReviewScene({ playKey, freezeAt, narrow }: SceneProps) {
   );
   return (
     <div className="omvra-site-stage">
-      <div className="omvra-scene-surface omvra-site-lift absolute" style={{ left: 0, top: 0, width, height }}>
-        <div className="relative z-10 flex h-[46px] items-center gap-2 border-b border-[var(--omvra-color-border-divider)] bg-white px-4">
-          <p className="text-[0.9375rem] font-medium leading-5 text-[var(--omvra-color-text-body)]">Fix CSV export</p>
-          <Badge variant="warning">Ready for review</Badge>
+      <AgentPulse t={t} at={REVIEW.result} corner="rounded-smooth-[14px]">
+        <div className="omvra-scene-surface omvra-site-lift" style={{ width, height }}>
+          <div className="relative z-10 flex h-[46px] items-center gap-2 border-b border-[var(--omvra-color-border-divider)] bg-white px-4">
+            <p className="text-[0.9375rem] font-medium leading-5 text-[var(--omvra-color-text-body)]">Fix CSV export</p>
+            <Badge variant="warning">Ready for review</Badge>
+          </div>
+          <div className="space-y-5 px-4 pb-4 pt-4">
+            <AnchoredPanelSection id="site-description" title="Description" className="!space-y-2.5">{description}</AnchoredPanelSection>
+            <AnchoredPanelSection id="site-run" title="Last agent run" className="!space-y-2.5" headerAction={<Button variant="tertiary" size="sm" type="button">Open run</Button>}>
+              <div style={appear(t, REVIEW.result, 420)}>
+                <p className="text-sm leading-5 text-[var(--omvra-color-text-body)]">Quoted fields keep their commas now. I added a test for it, and all 26 tests pass.</p>
+                <p className="mt-2 text-xs text-[var(--omvra-color-text-secondary)]">{AGENT}’s last message. Kept on this computer.</p>
+              </div>
+            </AnchoredPanelSection>
+            <AnchoredPanelSection id="site-comments" title="Comments" className="omvra-site-comments !space-y-2.5">
+              <TaskCommentsSection comments={added ? [{ id: 'you', author: 'You', content: COMMENT, createdAt: '' }] : []} newComment={added ? '' : typed(COMMENT, t, REVIEW.typing, REVIEW.typed)} onNewCommentChange={noop} onAddComment={noop} formatDate={() => 'Just now'} canAddComment />
+            </AnchoredPanelSection>
+          </div>
         </div>
-        <div className="space-y-5 px-4 pb-4 pt-4">
-          <AnchoredPanelSection id="site-description" title="Description" className="!space-y-2.5">{description}</AnchoredPanelSection>
-          <AnchoredPanelSection id="site-run" title="Last agent run" className="!space-y-2.5" headerAction={<Button variant="tertiary" size="sm" type="button">Open run</Button>}>
-            <div style={appear(t, REVIEW.result, 420)}>
-              <p className="text-sm leading-5 text-[var(--omvra-color-text-body)]">Quoted fields keep their commas now. I added a test for it, and all 26 tests pass.</p>
-              <p className="mt-2 text-xs text-[var(--omvra-color-text-secondary)]">{AGENT}’s last message. Kept on this computer.</p>
-            </div>
-          </AnchoredPanelSection>
-          <AnchoredPanelSection id="site-comments" title="Comments" className="omvra-site-comments !space-y-2.5">
-            <TaskCommentsSection comments={added ? [{ id: 'you', author: 'You', content: COMMENT, createdAt: '' }] : []} newComment={added ? '' : typed(COMMENT, t, REVIEW.typing, REVIEW.typed)} onNewCommentChange={noop} onAddComment={noop} formatDate={() => 'Just now'} canAddComment />
-          </AnchoredPanelSection>
-        </div>
-      </div>
+      </AgentPulse>
       <StoryCursor t={t} keys={[[REVIEW.typing - 500, width / 2, height - 82], [REVIEW.add - 60, width - 46, height - 128, true], [REVIEW.add + 300, width - 46, height - 128]]} />
     </div>
   );

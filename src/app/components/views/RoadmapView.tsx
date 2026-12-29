@@ -469,6 +469,7 @@ export function RoadmapView({
                     <div key={row.milestone.id}>
                       <div
                         className="roadmap-row"
+                        data-agent-work={`milestone:${row.milestone.id}`}
                         style={{ left: 0, top: row.top, width: timelineWidth, height: row.height }}
                       >
                         <button

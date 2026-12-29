@@ -61,6 +61,12 @@ interface AgentsViewProps {
   onDeletePerson: (personId: string, handOverTo?: string) => boolean;
 }
 
+/** Same key as `getAgentWorkKeys`, while one of the agent's sessions is running. */
+function getRunningSessionKey(work: Entry['work']): string | undefined {
+  const running = work.find(item => item.group === 'now');
+  return running && `session:${running.session.binding.id}`;
+}
+
 export function AgentsView({
   people, tasks, projects, milestones, statusColumns, loadStatuses, initialState, onStateChange, connectedApps, onAddPerson, onUpdatePerson, onDeletePerson,
 }: AgentsViewProps) {
@@ -126,9 +132,9 @@ export function AgentsView({
               <section key={group.id} aria-labelledby={`agents-group-${group.id}`}>
                 <h2 id={`agents-group-${group.id}`} className="people-list-heading">{group.label} <span>{group.agents.length}</span></h2>
                 <ul>
-                  {group.agents.map(({ agent, badge }) => (
+                  {group.agents.map(({ agent, badge, work: agentWork }) => (
                     <li key={agent.id}>
-                      <button type="button" className="people-person" aria-current={agent.id === selected.agent.id || undefined} onClick={() => select(agent.id)}>
+                      <button type="button" className="people-person" aria-current={agent.id === selected.agent.id || undefined} data-agent-work={isKnown ? getRunningSessionKey(agentWork) : undefined} onClick={() => select(agent.id)}>
                         <AgentAvatar agent={agent} />
                         <span className="min-w-0 flex-1">
                           <span className="people-person-name">{agent.name}</span>

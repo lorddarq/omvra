@@ -70,6 +70,7 @@ test('sanitizePreferences preserves rc update channel and falls back to stable',
       executionLoadStatusIds: ['in-progress'],
       pipelineLoadStatusIds: ['open'],
       performanceLoggingEnabled: true,
+      agentWorkPulseEnabled: false,
     },
     statusColumns,
     fallback
@@ -87,6 +88,8 @@ test('sanitizePreferences preserves rc update channel and falls back to stable',
   assert.equal(rcPreferences.updateChannel, 'rc');
   assert.equal(rcPreferences.performanceLoggingEnabled, true);
   assert.equal(stablePreferences.updateChannel, 'stable');
+  assert.equal(rcPreferences.agentWorkPulseEnabled, false);
+  assert.equal(stablePreferences.agentWorkPulseEnabled, true, 'The pulse is on until someone turns it off');
 });
 
 test('sanitizeStatusColumns preserves trimmed descriptions', () => {

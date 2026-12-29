@@ -1,12 +1,14 @@
-import type { ComponentType, ReactNode } from 'react';
+import { useEffect, useRef, type ComponentType, type ReactNode } from 'react';
 import type { TerminalRow, TerminalStep } from '../../../src/app/utils/agentRuntimeDelivery.ts';
 import type { RuntimePermissionRequest } from '../../../src/app/components/RuntimePermissionCard';
+import { prepareAgentPulse } from '../../../src/app/components/effects/agentPulse';
 import { SessionBar } from '../../../src/app/components/session/SessionBar';
 import { SessionTerminal } from '../../../src/app/components/session/SessionTerminal';
 import { TerminalRequest } from '../../../src/app/components/session/TerminalRequest';
 import { TaskSessionComposer } from '../../../src/app/components/TaskSessionComposer';
 import { Badge } from '../../../src/app/components/ui/badge';
 import { describeSession, SESSION_BADGES, SESSION_BADGE_VARIANTS, type SessionStateId } from '../../../src/app/utils/sessionView.ts';
+import { playSitePulse } from './sitePulse';
 
 export interface SceneProps { playKey: number; freezeAt?: number | null; narrow: boolean; variant: string }
 export interface SceneSpec { Scene: ComponentType<SceneProps>; wide: [width: number, height: number]; narrow: [width: number, height: number]; maxScale?: number }
@@ -64,6 +66,24 @@ export function SessionWindow({ state, rows, steps: list, since, draft = '', ask
       >
         <TaskSessionComposer value={draft} running={state === 'working'} busy={false} disabled={state === 'needs-you' || state === 'connecting'} canSubmit={Boolean(draft)} placeholder={text.placeholder} onChange={noop} onSubmit={noop} />
       </SessionTerminal>
+    </div>
+  );
+}
+
+/** Lights up its content with the app's rainbow, at the moment an agent starts on a task or changes the open one. */
+export function AgentPulse({ t, at, corner, children }: { t: number; at: number; corner: string; children: ReactNode }) {
+  const light = useRef<HTMLDivElement>(null);
+  const lens = useRef<HTMLDivElement>(null);
+  const isPlaying = t >= at && Number.isFinite(t);
+  useEffect(() => {
+    const timer = window.setTimeout(() => lens.current && prepareAgentPulse(lens.current.getRootNode() as ShadowRoot));
+    return () => window.clearTimeout(timer);
+  }, []);
+  useEffect(() => (isPlaying && light.current && lens.current ? playSitePulse(light.current, lens.current) : undefined), [isPlaying]);
+  return (
+    <div className="relative">
+      <div className="isolate">{children}<div ref={light} className={`absolute inset-0 ${corner}`} /></div>
+      <div ref={lens} className="absolute inset-0" />
     </div>
   );
 }

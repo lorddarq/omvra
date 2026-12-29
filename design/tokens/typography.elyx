@@ -1,0 +1,41 @@
+export font-weight = tokens {
+  regular: 400,
+  medium: 500,
+  semibold: 600
+}
+
+export text-size = tokens {
+  headline-large: 24,
+  headline-medium: 20,
+  headline-small: 18,
+  subtitle-large: 16,
+  subtitle-small: 15,
+  body-relaxed: 14,
+  body: 14,
+  body-small: 13,
+  description: 12,
+  description-compact: 12,
+  description-small: 11,
+  description-micro: 10,
+  terminal-command: 14,
+  terminal: 12,
+  terminal-small: 11
+}
+
+export text-line-height = tokens {
+  headline-large: 28,
+  headline-medium: 28,
+  headline-small: 24,
+  subtitle-large: 24,
+  subtitle-small: 20,
+  body-relaxed: 24,
+  body: 20,
+  body-small: 20,
+  description: 18,
+  description-compact: 16,
+  description-small: 16,
+  description-micro: 14,
+  terminal-command: 20,
+  terminal: 18,
+  terminal-small: 16
+}

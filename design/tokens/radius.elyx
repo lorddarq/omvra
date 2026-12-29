@@ -1,0 +1,10 @@
+export radius = tokens {
+  control: 8,
+  toast: 12,
+  textarea: 14,
+  surface: 16,
+  dialog: 24,
+  window: 16,
+  sheet: 8,
+  pill: 9999
+}

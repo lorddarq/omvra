@@ -125,6 +125,7 @@ export function readInitialWorkspaceState(seeds: WorkspaceSeeds): InitialWorkspa
     skillRoots: sanitizeSkillRoots(storedPreferences.skillRoots),
     skillFallback: sanitizeSkillFallback(storedPreferences.skillFallback),
     customScrollbarsEnabled: storedPreferences.customScrollbarsEnabled !== false,
+    agentWorkPulseEnabled: storedPreferences.agentWorkPulseEnabled !== false,
     appearance: sanitizeAppearance(storedPreferences.appearance),
     performanceLoggingEnabled: storedPreferences.performanceLoggingEnabled === true,
     updateChannel: storedPreferences.updateChannel === 'rc' ? 'rc' : 'stable',

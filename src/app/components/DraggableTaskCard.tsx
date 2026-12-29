@@ -121,6 +121,7 @@ export function DraggableTaskCard({
     >
       <div>
         <TaskCard
+              taskId={task.id}
               title={task.title}
               notes={task.notes}
               color={task.color}

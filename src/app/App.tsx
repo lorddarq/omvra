@@ -15,6 +15,7 @@ import { getFirstWindow, isWhatsNewSeen, persistWhatsNewSeen } from './utils/onb
 import { lazy, Profiler, Suspense, useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import type { Person, ProjectMilestone, StatusColumn, Task, TimelineSwimlane } from './types.ts';
 import { AgentSessionSupervisorProvider } from './components/AgentSessionSupervisor';
+import { AgentWorkPulse } from './components/AgentWorkPulse';
 import { usePerformanceLogging } from './hooks/usePerformanceLogging.ts';
 import { recordReactCommit } from './services/performanceLogging.ts';
 import { areShallowValuesEqual } from './store/workspaceSelectors.ts';
@@ -161,10 +162,11 @@ function Sidebar(props: ComponentProps<typeof AppSidebar>) {
   return <AppSidebar {...props} needsYou={needsYou} />;
 }
 
-function AppSessions({ children, statusColumns, ...props }: { children: ReactNode; tasks: Task[]; projects: TimelineSwimlane[]; people: Person[]; milestones: ProjectMilestone[]; statusColumns: StatusColumn[] }) {
+function AppSessions({ children, statusColumns, agentWorkPulseEnabled, ...props }: { children: ReactNode; agentWorkPulseEnabled: boolean; tasks: Task[]; projects: TimelineSwimlane[]; people: Person[]; milestones: ProjectMilestone[]; statusColumns: StatusColumn[] }) {
   const { openPreferences } = useUiLayoutStore();
   return (
     <AgentSessionSupervisorProvider {...props} onOpenMcpSettings={() => openPreferences('mcp')}>
+      {agentWorkPulseEnabled && <AgentWorkPulse milestones={props.milestones} />}
       <NotificationsProvider tasks={props.tasks} people={props.people} projects={props.projects} statusColumns={statusColumns}>{children}</NotificationsProvider>
     </AgentSessionSupervisorProvider>
   );
@@ -179,6 +181,7 @@ function AppStoreShell() {
     milestones,
     statusColumns,
     performanceLoggingEnabled,
+    agentWorkPulseEnabled,
   } = useWorkspaceSelector(state => ({
     hasHydratedCanonicalWorkspace: state.hasHydratedCanonicalWorkspace,
     timelineSwimlanes: state.timelineSwimlanes,
@@ -187,6 +190,7 @@ function AppStoreShell() {
     milestones: state.milestones,
     statusColumns: state.statusColumns,
     performanceLoggingEnabled: state.preferences.performanceLoggingEnabled,
+    agentWorkPulseEnabled: state.preferences.agentWorkPulseEnabled,
   }), areShallowValuesEqual);
   usePerformanceLogging(performanceLoggingEnabled);
 
@@ -198,7 +202,7 @@ function AppStoreShell() {
       tasks={tasks}
       milestones={milestones}
     >
-      <AppSessions tasks={tasks} projects={timelineSwimlanes} people={people} milestones={milestones} statusColumns={statusColumns}>
+      <AppSessions tasks={tasks} projects={timelineSwimlanes} people={people} milestones={milestones} statusColumns={statusColumns} agentWorkPulseEnabled={agentWorkPulseEnabled}>
         <AppContent performanceLoggingEnabled={performanceLoggingEnabled} />
       </AppSessions>
     </UiLayoutStoreProvider>

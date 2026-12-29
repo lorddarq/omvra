@@ -1,0 +1,130 @@
+export color-ink = tokens {
+  default: .black
+}
+
+export color-brand = tokens {
+  surface: rgb(98.8235%, 99.2157%, 90.9804%),
+  surface-strong: rgb(88.2353%, 93.7255%, 40.3922%),
+  highlight: rgb(93.7255%, 96.8627%, 62.3529%),
+  accent: rgb(89.0196%, 44.7059%, 0%),
+  text: rgb(14.1176%, 17.6471%, 2.3529%),
+  border: rgb(69.0196%, 78.4314%, 10.1961%)
+}
+
+export color-text = tokens {
+  primary: rgb(21.5686%, 21.5686%, 21.5686%),
+  heading: rgb(25.098%, 25.098%, 27.0588%),
+  body: rgb(29.0196%, 29.0196%, 30.9804%),
+  secondary: rgb(44.3137%, 44.3137%, 47.8431%),
+  muted: rgb(47.8431%, 47.8431%, 51.3726%),
+  disabled: rgb(64.7059%, 64.7059%, 67.451%),
+  inverse: .white,
+  accent: rgb(74.1176%, 37.2549%, 0%),
+  create: rgb(0%, 23.5294%, 63.1373%)
+}
+
+export color-feedback = tokens {
+  positive: rgb(8.6275%, 50.1961%, 23.5294%),
+  warning: rgb(60.3922%, 40.3922%, 0%),
+  danger: rgb(70.5882%, 13.7255%, 9.4118%),
+  info: rgb(7.8431%, 34.902%, 70.1961%),
+  positive-surface: rgb(89.8039%, 94.902%, 91.3726%),
+  warning-surface: rgb(96.4706%, 93.7255%, 87.451%),
+  danger-surface: rgb(98.4314%, 91.3726%, 90.5882%),
+  info-surface: rgb(90.1961%, 93.3333%, 97.2549%),
+  neutral-surface: rgb(94.1176%, 94.1176%, 94.5098%)
+}
+
+export color-icon = tokens {
+  strong: rgb(29.0196%, 29.0196%, 30.9804%),
+  default: rgb(44.3137%, 44.3137%, 47.8431%),
+  muted: rgb(58.4314%, 58.4314%, 61.5686%),
+  inverse: .white,
+  accent: rgb(89.0196%, 44.7059%, 0%),
+  positive: rgb(8.6275%, 50.1961%, 23.5294%),
+  warning: rgb(60.3922%, 40.3922%, 0%),
+  danger: rgb(70.5882%, 13.7255%, 9.4118%),
+  info: rgb(7.8431%, 34.902%, 70.1961%),
+  create: rgb(0%, 23.5294%, 63.1373%),
+  primary: rgb(21.5686%, 21.5686%, 21.5686%)
+}
+
+export color-surface = tokens {
+  default: .white,
+  canvas: rgb(96.8627%, 96.8627%, 96.8627%),
+  subtle: rgb(98.0392%, 98.0392%, 98.0392%),
+  muted: rgb(96.4706%, 96.4706%, 96.4706%),
+  alternate: rgb(95.6863%, 95.6863%, 95.6863%),
+  hover: rgb(0%, 0%, 0%, 5%),
+  accent-subtle: rgb(89.0196%, 44.7059%, 0%, 10%),
+  inverse: rgb(10.9804%, 10.9804%, 12.549%),
+  scrim: rgb(0%, 0%, 0%, 45%),
+  control: rgb(45.4902%, 48.2353%, 53.7255%, 20%),
+  control-hover: rgb(67.451%, 69.0196%, 72.549%, 20%),
+  control-pressed: rgb(27.451%, 29.0196%, 32.549%, 25%),
+  on-dark-subtle: rgb(100%, 100%, 100%, 12%),
+  create: rgb(31.7647%, 56.0784%, 96.4706%, 6%),
+  create-hover: rgb(31.7647%, 56.0784%, 96.4706%, 12%),
+  create-pressed: rgb(31.7647%, 56.0784%, 96.4706%, 18%)
+}
+
+export color-border = tokens {
+  subtle: rgb(0%, 0%, 0%, 5%),
+  default: rgb(0%, 0%, 0%, 10%),
+  strong: rgb(0%, 0%, 0%, 15%),
+  divider: rgb(89.0196%, 89.0196%, 89.0196%),
+  accent: rgb(89.0196%, 44.7059%, 0%),
+  positive: rgb(8.6275%, 50.1961%, 23.5294%),
+  warning: rgb(60.3922%, 40.3922%, 0%),
+  danger: rgb(70.5882%, 13.7255%, 9.4118%),
+  selected: rgb(29.0196%, 29.0196%, 30.9804%),
+  control: rgb(68.2353%, 68.2353%, 68.2353%),
+  create: rgb(0%, 37.2549%, 99.2157%, 50%)
+}
+
+export color-action = tokens {
+  primary: rgb(89.0196%, 44.7059%, 0%),
+  primary-subtle: rgb(89.0196%, 44.7059%, 0%, 20%),
+  confirm: rgb(29.0196%, 52.1569%, 4.3137%),
+  danger: rgb(71.3726%, 0%, 0%),
+  disabled: color-surface.control
+}
+
+export color-indicator = tokens {
+  positive: rgb(33.3333%, 75.2941%, 26.2745%),
+  warning: rgb(60.3922%, 40.3922%, 0%),
+  danger: rgb(80.3922%, 0%, 0%),
+  info: rgb(7.8431%, 34.902%, 70.1961%),
+  neutral: rgb(44.3137%, 44.3137%, 47.8431%),
+  progress: rgb(29.0196%, 29.0196%, 30.9804%),
+  active: rgb(23.1373%, 50.9804%, 96.4706%),
+  attention: rgb(96.0784%, 74.1176%, 23.9216%)
+}
+
+export color-task = tokens {
+  fill: rgb(53.7255%, 62.3529%, 6.6667%),
+  fill-alternate: rgb(18.8235%, 44.7059%, 20%)
+}
+
+export color-focus = tokens {
+  default: rgb(89.0196%, 44.7059%, 0%, 55%),
+  surface: color-surface.accent-subtle
+}
+
+export color-terminal = tokens {
+  text: rgb(86.2745%, 86.2745%, 87.8431%),
+  text-muted: rgb(70.9804%, 70.9804%, 74.5098%),
+  accent: rgb(93.7255%, 64.7059%, 54.1176%),
+  positive: rgb(49.8039%, 81.1765%, 54.1176%),
+  danger: rgb(97.2549%, 64.3137%, 61.1765%),
+  warning: rgb(90.9804%, 76.8627%, 40.7843%),
+  info: rgb(54.1176%, 72.1569%, 100%),
+  border: rgb(100%, 100%, 100%, 12%)
+}
+
+export color-column = tokens {
+  blue: rgb(18.4314%, 48.2353%, 96.4706%),
+  amber: rgb(96.0784%, 61.9608%, 4.3137%),
+  green: rgb(12.1569%, 54.1176%, 23.1373%),
+  grey: rgb(61.1765%, 63.9216%, 68.6275%)
+}

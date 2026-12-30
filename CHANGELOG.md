@@ -2,6 +2,22 @@
 
 All notable changes for Omvra release candidates should be documented in this file.
 
+## 2.4.0 - 2026-12-30
+
+See which agent is working, by its color.
+
+### Agents
+
+- **A color for each agent:** Claude glows orange, OpenAI blue and OpenCode black (white in the dark theme). Any other agent gets a rainbow of colors.
+- **A new glow instead of the rainbow wave:** light rises from the bottom edge and stays while the agent works. It pulses twice when work starts, then every 10 seconds.
+- **It is in every view:** Kanban, Timeline, Projects, Agents, Milestones and the task you have open. It is softer in Milestones, on task bars and on agent rows, so names stay easy to read.
+- **See who is working:** Kanban cards show a label such as “Claude · Working”.
+- **Agents in other apps:** when an agent changes a task over MCP, the task glows in that agent’s color for 10 seconds, with a label such as “Claude · Updated”. If Omvra can’t tell which agent it was, you see the rainbow of colors.
+
+### Settings
+
+- **Turn it off:** switch off “Light up what agents work on” in Settings › General to save power on a slower computer. If your system is set to reduce motion, you see the glow without the pulses.
+
 ## 2.3.1 - 2026-12-30
 
 See what agents in other apps change.

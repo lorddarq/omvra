@@ -2,6 +2,7 @@ import { Button } from './ui/button';
 import React, { memo } from 'react';
 import { TaskPriority } from '../types';
 import { extractTaskCardContent } from '../utils/taskNotes';
+import { AgentWorkGlow } from './AgentWorkGlow';
 import { TASK_PRIORITY_ICONS } from './taskPriorityIcons';
 
 const VISIBLE_PROJECT_COUNT = 2;
@@ -47,7 +48,6 @@ function TaskCardComponent({ taskId, title, notes, color, project, priority = 'n
       } : {})}
       className="kanban-task-card-ui"
       data-priority={priority}
-      data-agent-work={taskId && `task:${taskId}`}
     >
       <div className="kanban-task-header">
         <img src={priorityIcon.src} alt="" aria-hidden="true" className="size-4 shrink-0" />
@@ -109,6 +109,7 @@ function TaskCardComponent({ taskId, title, notes, color, project, priority = 'n
           )}
         </div>
       )}
+      {taskId && <AgentWorkGlow workKey={`task:${taskId}`} showsAgent />}
     </div>
   );
 }

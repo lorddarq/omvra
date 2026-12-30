@@ -15,6 +15,7 @@
 @import './data-folder.css';
 @import './empty-states.css';
 @import './components.css';
+@import './agent-work.css';
 @import './onboarding.css';
 
 * {

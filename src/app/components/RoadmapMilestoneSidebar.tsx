@@ -2,6 +2,7 @@ import type { RefObject } from 'react';
 import type { ProjectMilestone, StatusColumn, TaskStatus, TimelineSwimlane } from '../types';
 import { formatShortRangeLabel } from '../utils/dateRange';
 import { getMilestoneHealthVisual, getStatusVisual, type MilestoneHealth } from '../utils/roadmap';
+import { AgentWorkGlow } from './AgentWorkGlow';
 import { MilestoneStatusComposition } from './MilestoneSections';
 import { ProjectBadge } from './ProjectBadge';
 import { Button } from './ui/button';
@@ -72,9 +73,9 @@ export function RoadmapMilestoneSidebar({
                 type="button"
                 onClick={() => onMilestoneClick(milestone)}
                 className="roadmap-sidebar-row"
-                data-agent-work={`milestone:${milestone.id}`}
                 style={{ top: top - headerHeight, height }}
               >
+                <AgentWorkGlow workKey={`milestone:${milestone.id}`} look="milestone" />
                 <span className="roadmap-sidebar-heading">
                   <span className="roadmap-sidebar-title" title={milestone.title}>{milestone.title}</span>
                   <span className="roadmap-sidebar-dates">{formatShortRangeLabel(milestone.startDate, milestone.endDate)}</span>

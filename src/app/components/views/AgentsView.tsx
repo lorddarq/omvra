@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
+import { AgentWorkGlow } from '../AgentWorkGlow';
 import { buildAgentEntries, buildAgentsReport, formatSince, groupAgents, SESSION_GROUPS, type AgentEntry, type AgentsReport, type SessionGroupId } from '../../domain/agents';
 import { countOf, type HistoryState } from '../../domain/allocationReport';
 import { DEFAULT_PERSON_ROLE, getLoad, getTasksLedBy, isFinished, isOverCapacity, type LoadStatuses } from '../../domain/people';
@@ -134,7 +135,8 @@ export function AgentsView({
                 <ul>
                   {group.agents.map(({ agent, badge, work: agentWork }) => (
                     <li key={agent.id}>
-                      <button type="button" className="people-person" aria-current={agent.id === selected.agent.id || undefined} data-agent-work={isKnown ? getRunningSessionKey(agentWork) : undefined} onClick={() => select(agent.id)}>
+                      <button type="button" className="people-person" aria-current={agent.id === selected.agent.id || undefined} onClick={() => select(agent.id)}>
+                        <AgentWorkGlow look="agent" workKey={isKnown ? getRunningSessionKey(agentWork) : undefined} />
                         <AgentAvatar agent={agent} />
                         <span className="min-w-0 flex-1">
                           <span className="people-person-name">{agent.name}</span>

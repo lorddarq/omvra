@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { TriangleAlert } from 'lucide-react';
+import { AgentWorkGlow } from '../AgentWorkGlow';
 import { ProjectMilestone, StatusColumn, Task, TimelineSwimlane } from '../../types';
 import { getProjectVisual } from '../../utils/projectVisual';
 import { LONG_BAR_WIDTH } from '../../utils/trackAllocation';
@@ -469,9 +470,9 @@ export function RoadmapView({
                     <div key={row.milestone.id}>
                       <div
                         className="roadmap-row"
-                        data-agent-work={`milestone:${row.milestone.id}`}
                         style={{ left: 0, top: row.top, width: timelineWidth, height: row.height }}
                       >
+                        <AgentWorkGlow workKey={`milestone:${row.milestone.id}`} look="milestone" />
                         <button
                           type="button"
                           onClick={() => onMilestoneClick(row.milestone)}

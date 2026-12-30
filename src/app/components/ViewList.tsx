@@ -2,6 +2,7 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { Task } from '../types';
 import { formatShortDate } from '../utils/date';
+import { AgentWorkGlow } from './AgentWorkGlow';
 import { DropdownChevron } from './icons/DropdownChevron';
 import { TASK_PRIORITY_ICONS } from './taskPriorityIcons';
 import { Button } from './ui/button';
@@ -43,14 +44,15 @@ interface TaskListRowProps {
   owner?: ReactNode;
   onTaskClick: (task: Task) => void;
   onAssign?: () => void;
-  /** Lights up now and then while an agent is working on it. */
+  /** Lights up while an agent is working on it. */
   showsAgentWork?: boolean;
 }
 
 export function TaskListRow({ task, milestone, isLate, lateReason, owner, onTaskClick, onAssign, showsAgentWork }: TaskListRowProps) {
   const priority = TASK_PRIORITY_ICONS[task.priority ?? 'normal'];
   return (
-    <li className="people-task" data-agent-work={showsAgentWork ? `task:${task.id}` : undefined}>
+    <li className="people-task">
+      {showsAgentWork && <AgentWorkGlow look="task" workKey={`task:${task.id}`} />}
       <img src={priority.src} alt={priority.label} className="size-[18px] shrink-0" />
       {/* Covers the whole row, so there is one button for it. */}
       <button type="button" className="people-task-title" title={task.title} onClick={() => onTaskClick(task)}>{task.title}</button>

@@ -3,6 +3,7 @@ import { useDrag } from 'react-dnd';
 import { Play, Trash2 } from 'lucide-react';
 import { Task } from '../types';
 import type { TimelineKeyboardDateAction } from '../utils/date';
+import { AgentWorkGlow } from './AgentWorkGlow';
 import { PenWritingIcon } from './icons/PenWritingIcon';
 import { FilesCopyIcon } from './icons/FilesCopyIcon';
 import { useAgentSessionLauncher } from './AgentSessionSupervisor';
@@ -127,7 +128,6 @@ export function DraggableTimelineTask({
           role="button"
           tabIndex={0}
           aria-label={accessibleLabel}
-          data-agent-work={`task:${task.id}`} data-agent-work-surface="color"
           className={`timeline-task-bar ${backgroundClass} ${textClass} ${
             isResizing ? 'is-resizing z-10' : ''
           } ${isDragging ? 'is-dragging opacity-0' : ''}`}
@@ -136,6 +136,7 @@ export function DraggableTimelineTask({
           onMouseUp={handleMouseUp}
           onKeyDown={handleKeyDown}
         >
+      <AgentWorkGlow look="task" workKey={`task:${task.id}`} textClass={textClass} />
       {/* Left resize handle */}
       <div
         aria-hidden="true"

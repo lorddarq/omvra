@@ -63,7 +63,7 @@ export function GeneralSettings({
             </NativeSelect>
           </div>
           <SettingsSwitch title="Custom horizontal scrollbars" description="Keep a scrollbar in view in Timeline and Milestones. Turn it off to use the standard one." checked={customScrollbarsEnabled} onChange={onCustomScrollbarsEnabledChange} />
-          <SettingsSwitch title="Light up what agents work on" description="A rainbow rises through a task, project, milestone or agent when work starts, and every 10 seconds while it goes on. Tasks also light up when an agent changes them. Turn it off to save power on a slower computer." checked={agentWorkPulseEnabled} onChange={setAgentWorkPulseEnabled} />
+          <SettingsSwitch title="Light up what agents work on" description="Tasks, projects, milestones and agents glow in the color of the agent that works on them, also when an agent in another app changes them. Turn it off to save power on a slower computer." checked={agentWorkPulseEnabled} onChange={setAgentWorkPulseEnabled} />
           <SettingsSwitch title="Record speed problems" description="Saves how long things take to a file on this computer. It holds timings only, not your work. Useful when you report a problem." checked={performanceLoggingEnabled} onChange={setPerformanceLoggingEnabled} />
         </div>
       </SettingsCard>

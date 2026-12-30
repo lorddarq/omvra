@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ComponentType, type ReactNode } from 'react';
 import type { TerminalRow, TerminalStep } from '../../../src/app/utils/agentRuntimeDelivery.ts';
 import type { RuntimePermissionRequest } from '../../../src/app/components/RuntimePermissionCard';
-import { prepareAgentPulse } from '../../../src/app/components/effects/agentPulse';
+import { prepareAgentPulse } from './agentPulse';
 import { SessionBar } from '../../../src/app/components/session/SessionBar';
 import { SessionTerminal } from '../../../src/app/components/session/SessionTerminal';
 import { TerminalRequest } from '../../../src/app/components/session/TerminalRequest';

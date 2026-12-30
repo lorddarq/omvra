@@ -1,6 +1,6 @@
 // The app's rainbow, dressed up for the website: it starts as a clear shape, and its front ends in particles.
-import { measureAgentPulse, playAgentPulseInside } from '../../../src/app/components/effects/agentPulse';
-import { MAP_REACH } from '../../../src/app/components/effects/ringMap';
+import { measureAgentPulse, playAgentPulseInside } from './agentPulse';
+import { MAP_REACH } from './ringMap';
 
 /** The opening shape, in flat steps from the outside in. The gradient starts at blue, so its other colors unfold from here. */
 const STEPS: Array<[size: number, color: string]> = [[0.6, '#a5dcff'], [0.47, '#6fbcff'], [0.33, '#2f8dff']];

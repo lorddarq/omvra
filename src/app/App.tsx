@@ -15,7 +15,7 @@ import { getFirstWindow, isWhatsNewSeen, persistWhatsNewSeen } from './utils/onb
 import { lazy, Profiler, Suspense, useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import type { Person, ProjectMilestone, StatusColumn, Task, TimelineSwimlane } from './types.ts';
 import { AgentSessionSupervisorProvider } from './components/AgentSessionSupervisor';
-import { AgentWorkPulse } from './components/AgentWorkPulse';
+import { AgentWorkTracker } from './components/AgentWorkTracker';
 import { usePerformanceLogging } from './hooks/usePerformanceLogging.ts';
 import { recordReactCommit } from './services/performanceLogging.ts';
 import { areShallowValuesEqual } from './store/workspaceSelectors.ts';
@@ -166,7 +166,7 @@ function AppSessions({ children, statusColumns, agentWorkPulseEnabled, ...props 
   const { openPreferences } = useUiLayoutStore();
   return (
     <AgentSessionSupervisorProvider {...props} onOpenMcpSettings={() => openPreferences('mcp')}>
-      {agentWorkPulseEnabled && <AgentWorkPulse tasks={props.tasks} milestones={props.milestones} />}
+      {agentWorkPulseEnabled && <AgentWorkTracker tasks={props.tasks} milestones={props.milestones} />}
       <NotificationsProvider tasks={props.tasks} people={props.people} projects={props.projects} statusColumns={statusColumns}>{children}</NotificationsProvider>
     </AgentSessionSupervisorProvider>
   );

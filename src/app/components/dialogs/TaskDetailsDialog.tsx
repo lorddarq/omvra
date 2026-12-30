@@ -9,7 +9,7 @@ import {
   DialogTitle,
 } from '@/app/components/ui/dialog';
 import { formatDateRangeLabel } from '../../utils/dateRange';
-import { useAgentChangePulse } from '../../hooks/useAgentChangePulse';
+import { AgentWorkGlow } from '../AgentWorkGlow';
 import { getTaskLoadContributionPercent, getTaskLoadPoints, PERSON_CAPACITY_POINTS } from '../../utils/taskLoad';
 import { getMilestoneForTask, getStatusLabel, getStatusVisual } from '../../utils/roadmap';
 import { formatTaskDetailsForClipboard } from '../../utils/taskClipboard';
@@ -80,7 +80,6 @@ export function TaskDetailsDialog({
   milestones = [],
   readModel,
 }: TaskDetailsDialogProps) {
-  const surface = useAgentChangePulse(task, isOpen);
   const { requestTask, sessionDock, sessions, openSession } = useAgentSessionSupervisor();
   const lastRun = sessions.find(({ binding }) => binding.scope?.taskId === task?.id && binding.latestSummaryIsMessage && binding.latestSummary)?.binding;
   const hasLastRun = Boolean(lastRun);
@@ -287,10 +286,10 @@ export function TaskDetailsDialog({
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogSurface
-        ref={surface}
         tint="none"
         className="flex h-[min(920px,calc(100vh-2rem))] min-h-0 w-[min(837px,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden rounded-smooth-[24px] border-0 bg-card p-2 shadow-[0_2px_8px_rgba(0,0,0,0.10),0_-6px_12px_rgba(0,0,0,0.10),0_14px_28px_rgba(0,0,0,0.10)] sm:max-w-none"
       >
+        {task && <AgentWorkGlow workKey={`task:${task.id}`} />}
         <div className="sr-only">
           <DialogTitle>{task?.title || 'Task details'}</DialogTitle>
           <DialogDescription>Everything about this task.</DialogDescription>
